@@ -155,3 +155,144 @@ export function formatWeightGrams(grams: number, locale: Locale): string {
 export function formatPhoneDisplay(phone: string, locale: Locale): string {
   return toLocaleDigits(phone, locale);
 }
+
+const BN_WEEKDAYS = [
+  "রবিবার",
+  "সোমবার",
+  "মঙ্গলবার",
+  "বুধবার",
+  "বৃহস্পতিবার",
+  "শুক্রবার",
+  "শনিবার",
+] as const;
+
+const EN_WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
+const BN_GREGORIAN_MONTHS = [
+  "জানুয়ারি",
+  "ফেব্রুয়ারি",
+  "মার্চ",
+  "এপ্রিল",
+  "মে",
+  "জুন",
+  "জুলাই",
+  "আগস্ট",
+  "সেপ্টেম্বর",
+  "অক্টোবর",
+  "নভেম্বর",
+  "ডিসেম্বর",
+] as const;
+
+const EN_GREGORIAN_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+const BN_BENGALI_MONTHS = [
+  "বৈশাখ",
+  "জ্যৈষ্ঠ",
+  "আষাঢ়",
+  "শ্রাবণ",
+  "ভাদ্র",
+  "আশ্বিন",
+  "কার্তিক",
+  "অগ্রহায়ণ",
+  "পৌষ",
+  "মাঘ",
+  "ফাল্গুন",
+  "চৈত্র",
+] as const;
+
+const EN_BENGALI_MONTHS = [
+  "Boishakh",
+  "Joishtho",
+  "Asharh",
+  "Srabon",
+  "Bhadro",
+  "Ashwin",
+  "Kartik",
+  "Agrahayan",
+  "Poush",
+  "Magh",
+  "Falgun",
+  "Chaitra",
+] as const;
+
+function isGregorianLeapYear(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+/**
+ * Computes the official revised Bangladesh Bangla Academy calendar day/month
+ * (Boishakh 1 = April 14; first 6 months = 31 days; Falgun = 29/30; others = 30)
+ * in Asia/Dhaka time and formats the top-left hero date pill cleanly in EN or BN.
+ *
+ * Examples:
+ *   bn -> "আজ বৃহস্পতিবার, ৩ ডিসেম্বর • ১৮ অগ্রহায়ণ"
+ *   en -> "Today, Thursday, 3 December • 18 Agrahayan"
+ */
+export function formatBanglaCalendarPill(date: Date, locale: Locale): string {
+  // Extract Gregorian calendar components in Asia/Dhaka timezone
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+  }).formatToParts(date);
+
+  const year = Number(parts.find((p) => p.type === "year")?.value || date.getFullYear());
+  const month = Number(parts.find((p) => p.type === "month")?.value || date.getMonth() + 1); // 1-12
+  const day = Number(parts.find((p) => p.type === "day")?.value || date.getDate());
+  const weekdayShort = parts.find((p) => p.type === "weekday")?.value || "Thu";
+  const weekdayMap: Record<string, number> = {
+    Sun: 0,
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6,
+  };
+  const weekdayIdx = weekdayMap[weekdayShort] ?? date.getDay();
+
+  // Compute day offset since most recent April 14 (1 Boishakh)
+  const currentUtc = Date.UTC(year, month - 1, day);
+  const startYear = month > 4 || (month === 4 && day >= 14) ? year : year - 1;
+  const boishakhStartUtc = Date.UTC(startYear, 3, 14);
+  let diffDays = Math.floor((currentUtc - boishakhStartUtc) / 86400000);
+
+  const falgunDays = isGregorianLeapYear(startYear + 1) ? 30 : 29;
+  const monthLengths = [31, 31, 31, 31, 31, 31, 30, 30, 30, 30, falgunDays, 30];
+
+  let bnMonthIdx = 0;
+  while (bnMonthIdx < 11 && diffDays >= monthLengths[bnMonthIdx]) {
+    diffDays -= monthLengths[bnMonthIdx];
+    bnMonthIdx++;
+  }
+  const bnDay = Math.max(1, diffDays + 1);
+
+  if (locale === "bn") {
+    return `আজ ${BN_WEEKDAYS[weekdayIdx]}, ${toLocaleDigits(day, "bn")} ${BN_GREGORIAN_MONTHS[month - 1]} • ${toLocaleDigits(bnDay, "bn")} ${BN_BENGALI_MONTHS[bnMonthIdx]}`;
+  }
+
+  return `Today, ${EN_WEEKDAYS[weekdayIdx]}, ${day} ${EN_GREGORIAN_MONTHS[month - 1]} • ${bnDay} ${EN_BENGALI_MONTHS[bnMonthIdx]}`;
+}

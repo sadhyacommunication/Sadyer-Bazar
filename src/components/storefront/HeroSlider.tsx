@@ -88,6 +88,8 @@ export interface HeroSliderProps {
   previewMode?: boolean;
   /** Optional locale override for Admin EN/BN live preview */
   previewLocale?: Locale;
+  /** Optional wrapper height/layout class override */
+  className?: string;
 }
 
 export default function HeroSlider({
@@ -95,6 +97,7 @@ export default function HeroSlider({
   settings: propSettings,
   previewMode = false,
   previewLocale,
+  className = "",
 }: HeroSliderProps) {
   const { heroSlides: storeSlides, heroSettings: storeSettings } = useStore();
   const { locale: ctxLocale } = useI18n();
@@ -174,7 +177,7 @@ export default function HeroSlider({
 
   return (
     <div
-      className="relative w-full h-[320px] sm:h-[400px] lg:h-[460px] xl:h-[500px] rounded-3xl overflow-hidden shadow-2xl border-2 border-emerald-700/50 bg-stone-950 select-none group"
+      className={`relative w-full h-[300px] sm:h-[380px] lg:h-[440px] rounded-3xl overflow-hidden shadow-[0_12px_36px_rgba(15,61,46,0.12)] border border-emerald-200/60 bg-[#0A2E20] select-none group ${className}`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onTouchStart={handleTouchStart}
@@ -215,11 +218,11 @@ export default function HeroSlider({
                 )}`}
               />
 
-              <div className="absolute inset-0 bg-gradient-to-t from-stone-950/95 via-stone-950/45 to-transparent sm:bg-gradient-to-r sm:from-stone-950/90 sm:via-stone-950/40 sm:to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#062E20]/90 via-[#062E20]/40 to-transparent sm:bg-gradient-to-r sm:from-[#062E20]/88 sm:via-[#062E20]/35 sm:to-transparent" />
 
-              <div className="absolute inset-x-0 bottom-0 sm:inset-y-0 sm:left-0 sm:w-3/5 lg:w-1/2 p-6 sm:p-10 lg:p-14 flex flex-col justify-end sm:justify-center text-left">
+              <div className="absolute inset-x-0 bottom-0 sm:inset-y-0 sm:left-0 sm:w-3/5 lg:w-1/2 p-6 sm:pl-16 sm:pr-8 lg:pl-16 lg:pr-10 flex flex-col justify-end sm:justify-center text-left">
                 {slideBadge && (
-                  <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-stone-900/80 border border-white/20 backdrop-blur-md text-amber-300 text-xs sm:text-sm font-bold w-fit mb-3 shadow-sm">
+                  <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#062E20]/75 border border-amber-300/35 backdrop-blur-md text-amber-300 text-xs sm:text-sm font-bold w-fit mb-3 shadow-sm">
                     {renderHeroIcon(slide.badgeIcon)}
                     <span>{slideBadge}</span>
                   </div>
@@ -230,7 +233,7 @@ export default function HeroSlider({
                 </h2>
 
                 {slideSubtitle && (
-                  <p className="text-xs sm:text-sm lg:text-base text-emerald-100/90 mt-2 line-clamp-2 max-w-lg drop-shadow-xs">
+                  <p className="text-xs sm:text-sm lg:text-base text-emerald-50/90 mt-2 line-clamp-2 max-w-lg drop-shadow-xs">
                     {slideSubtitle}
                   </p>
                 )}
@@ -240,7 +243,7 @@ export default function HeroSlider({
                     <LocaleLink
                       href={slide.ctaLink}
                       localeOverride={activeLocale}
-                      className="inline-flex items-center gap-2.5 px-5 py-3 sm:px-6 sm:py-3.5 rounded-2xl bg-[#C83E2B] hover:bg-[#b03221] text-white text-xs sm:text-sm font-bold shadow-xl shadow-black/40 transition-transform active:scale-95"
+                      className="inline-flex items-center gap-2.5 px-5 py-2.5 sm:px-6 sm:py-3 rounded-full bg-[#D97706] hover:bg-[#B45309] text-white text-xs sm:text-sm font-bold shadow-xl shadow-black/30 transition-transform active:scale-95"
                     >
                       <span>{slideCta}</span>
                       <ArrowRight className="w-4 h-4" />
@@ -278,19 +281,19 @@ export default function HeroSlider({
           <button
             type="button"
             onClick={prevSlide}
-            className="absolute left-3.5 sm:left-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-stone-950/60 hover:bg-stone-900/90 backdrop-blur-md text-white border border-white/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-200 cursor-pointer shadow-lg active:scale-90"
+            className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-stone-950/55 hover:bg-stone-950/85 backdrop-blur-md text-white border border-white/20 flex items-center justify-center opacity-80 group-hover:opacity-100 transition-all duration-200 cursor-pointer shadow-lg active:scale-90"
             aria-label={hDict.prevSlideAria}
           >
-            <ChevronLeft className="w-6 h-6" />
+            <ChevronLeft className="w-5 h-5" />
           </button>
 
           <button
             type="button"
             onClick={nextSlide}
-            className="absolute right-3.5 sm:right-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-stone-950/60 hover:bg-stone-900/90 backdrop-blur-md text-white border border-white/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-200 cursor-pointer shadow-lg active:scale-90"
+            className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-stone-950/55 hover:bg-stone-950/85 backdrop-blur-md text-white border border-white/20 flex items-center justify-center opacity-80 group-hover:opacity-100 transition-all duration-200 cursor-pointer shadow-lg active:scale-90"
             aria-label={hDict.nextSlideAria}
           >
-            <ChevronRight className="w-6 h-6" />
+            <ChevronRight className="w-5 h-5" />
           </button>
 
           <div className="absolute bottom-3.5 sm:bottom-5 inset-x-0 z-20 flex items-center justify-center gap-2.5 px-4 pointer-events-auto">

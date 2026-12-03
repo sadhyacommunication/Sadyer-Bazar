@@ -10,8 +10,8 @@ import { setLocaleCookie, switchLocaleHref } from "@/i18n/href";
 interface LanguageSwitcherProps {
   /** Compact variant for tight mobile/top bar layouts */
   compact?: boolean;
-  /** Dark surface variant (for deep forest green header bar) */
-  variant?: "light" | "dark";
+  /** Surface variant: light (white header), dark (deep forest), emerald (vibrant green utility bar) */
+  variant?: "light" | "dark" | "emerald";
   onSwitch?: () => void;
 }
 
@@ -40,17 +40,23 @@ export default function LanguageSwitcher({
   };
 
   const containerCls =
-    variant === "dark"
+    variant === "emerald"
+      ? "inline-flex items-center rounded-full bg-white/15 border border-white/25 p-0.5 backdrop-blur-xs"
+      : variant === "dark"
       ? "inline-flex items-center rounded-full bg-emerald-950/90 border border-emerald-700/80 p-0.5 shadow-xs"
       : "inline-flex items-center rounded-full bg-white border border-stone-200/90 p-0.5 shadow-2xs";
 
   const activeCls =
-    variant === "dark"
+    variant === "emerald"
+      ? "bg-white text-[#058E63] shadow-2xs"
+      : variant === "dark"
       ? "bg-amber-400 text-stone-950 shadow-2xs"
-      : "bg-[#0F3D2E] text-white shadow-2xs";
+      : "bg-[#058E63] text-white shadow-2xs";
 
   const inactiveCls =
-    variant === "dark"
+    variant === "emerald"
+      ? "text-white/90 hover:text-white"
+      : variant === "dark"
       ? "text-emerald-100 hover:text-white"
       : "text-stone-600 hover:text-stone-900";
 
@@ -63,7 +69,11 @@ export default function LanguageSwitcher({
       {!compact && (
         <Globe
           className={`w-3.5 h-3.5 ml-2 mr-1 shrink-0 ${
-            variant === "dark" ? "text-amber-300" : "text-emerald-700"
+            variant === "emerald"
+              ? "text-white"
+              : variant === "dark"
+              ? "text-amber-300"
+              : "text-[#058E63]"
           }`}
           aria-hidden="true"
         />

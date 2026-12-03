@@ -3,6 +3,13 @@ import type { pagesEn } from "../en/pages";
 
 export const pagesBn: DeepStringRecord<typeof pagesEn> = {
   home: {
+    offers: {
+      eyebrow: "আরও একটু সাশ্রয়",
+      title: "আজকের অফার",
+      offLabel: "ছাড়",
+      footerNote: "বিশেষ দাম, স্টক থাকা পর্যন্ত",
+      viewAllAria: "শপে সকল অফার দেখুন",
+    },
     batchCutoffLabel: "ব্যাচ বুকিং শেষ হতে বাকি:",
     batchCompletedFallback: "বর্তমান ব্যাচের বুকিং সম্পন্ন",
     countdownUnits: { d: "দিন", h: "ঘণ্টা", m: "মি.", s: "সে." },

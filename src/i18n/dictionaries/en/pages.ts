@@ -1,5 +1,12 @@
 export const pagesEn = {
   home: {
+    offers: {
+      eyebrow: "A LITTLE MORE SAVINGS",
+      title: "Today's offers",
+      offLabel: "OFF",
+      footerNote: "Special prices, while stocks last",
+      viewAllAria: "View all offers in shop",
+    },
     batchCutoffLabel: "Batch Cut-Off In:",
     batchCompletedFallback: "Current Batch Completed",
     countdownUnits: { d: "d", h: "h", m: "m", s: "s" },
