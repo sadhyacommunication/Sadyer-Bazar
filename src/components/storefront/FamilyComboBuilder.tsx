@@ -2,15 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Gift,
-  Sparkles,
-  Check,
-  Plus,
-  ShoppingBag,
-  Zap,
-  Tag,
-} from "lucide-react";
+import { Gift, Check, Plus, ShoppingBag, Tag, ArrowRight } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { useI18n } from "@/i18n/context";
 
@@ -92,32 +84,34 @@ export default function FamilyComboBuilder() {
   };
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div className="bg-gradient-to-br from-[#0F3D2E] via-[#124534] to-[#0a291f] text-white rounded-3xl p-6 sm:p-10 shadow-xl border border-emerald-800/70 space-y-8">
+    <section className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="bg-[#EFF8F4] text-stone-900 rounded-2xl sm:rounded-3xl p-5 sm:p-8 lg:p-10 border border-emerald-200/80 space-y-7">
         {/* Section Header */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-emerald-800/80 pb-6">
-          <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-stone-950 text-xs font-extrabold uppercase tracking-wider">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-emerald-200/70 pb-6">
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-emerald-200 text-[#058E63] text-xs font-bold">
               <Gift className="w-3.5 h-3.5" /> {cb.eyebrow}
             </span>
-            <h2 className="text-2xl sm:text-4xl font-extrabold">{cb.title}</h2>
-            <p className="text-xs sm:text-sm text-emerald-100/85 max-w-2xl">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
+              {cb.title}
+            </h2>
+            <p className="text-xs sm:text-sm text-stone-600 max-w-2xl">
               {cb.subtitleBeforeCode}{" "}
-              <code className="px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 font-mono font-bold">
+              <code className="px-2 py-0.5 rounded bg-white border border-emerald-200 text-[#046245] font-mono font-bold">
                 FAMILYBOX8
               </code>
               .
             </p>
           </div>
 
-          <div className="flex items-center gap-2 bg-emerald-950/80 border border-emerald-700 px-4 py-3 rounded-2xl shrink-0">
-            <Tag className="w-4 h-4 text-amber-400" />
+          <div className="flex items-center gap-2.5 bg-white border border-emerald-200/80 px-4 py-3 rounded-xl shrink-0">
+            <Tag className="w-4 h-4 text-[#058E63] shrink-0" />
             <div className="text-xs">
-              <span className="text-emerald-300 block">
+              <span className="text-stone-500 font-medium block">
                 {cb.activePromosLabel}
               </span>
-              <span className="font-mono font-bold text-white">
-                SADHYER100 • JAMUNA10 • FAMILYBOX8
+              <span className="font-mono font-bold text-[#046245]">
+                SADHYER100 · JAMUNA10 · FAMILYBOX8
               </span>
             </div>
           </div>
@@ -125,15 +119,15 @@ export default function FamilyComboBuilder() {
 
         {/* 2 Ready-Made 1-Click Curated Boxes */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="p-5 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="p-5 rounded-2xl bg-white border border-stone-200/85 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5" /> {cb.popularBadge}
+              <span className="text-[11px] font-bold text-[#D97706] block">
+                {cb.popularBadge}
               </span>
-              <h3 className="text-base sm:text-lg font-extrabold text-white">
+              <h3 className="text-base sm:text-lg font-extrabold text-stone-900">
                 {cb.feastTitle}
               </h3>
-              <p className="text-xs text-emerald-100/85">{cb.feastDesc}</p>
+              <p className="text-xs text-stone-500">{cb.feastDesc}</p>
             </div>
             <button
               type="button"
@@ -147,21 +141,21 @@ export default function FamilyComboBuilder() {
                   cb.feastTitle
                 )
               }
-              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-extrabold shrink-0 transition cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-bold shrink-0 transition cursor-pointer"
             >
               {cb.feastCta}
             </button>
           </div>
 
-          <div className="p-5 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="p-5 rounded-2xl bg-white border border-stone-200/85 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5" /> {cb.stapleBadge}
+              <span className="text-[11px] font-bold text-[#058E63] block">
+                {cb.stapleBadge}
               </span>
-              <h3 className="text-base sm:text-lg font-extrabold text-white">
+              <h3 className="text-base sm:text-lg font-extrabold text-stone-900">
                 {cb.breakfastTitle}
               </h3>
-              <p className="text-xs text-emerald-100/85">{cb.breakfastDesc}</p>
+              <p className="text-xs text-stone-500">{cb.breakfastDesc}</p>
             </div>
             <button
               type="button"
@@ -176,7 +170,7 @@ export default function FamilyComboBuilder() {
                   cb.breakfastTitle
                 )
               }
-              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-extrabold shrink-0 transition cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white text-xs font-bold shrink-0 transition cursor-pointer"
             >
               {cb.breakfastCta}
             </button>
@@ -185,7 +179,7 @@ export default function FamilyComboBuilder() {
 
         {/* Interactive Custom Box Item Picker */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
             {activeProducts.slice(0, 8).map((prod) => {
               const isSelected = selectedIds.includes(prod.id);
               const firstVar = prod.variants[0];
@@ -198,24 +192,24 @@ export default function FamilyComboBuilder() {
                   key={prod.id}
                   type="button"
                   onClick={() => toggleProductSelection(prod.id)}
-                  className={`p-3 rounded-2xl border text-left transition cursor-pointer relative flex flex-col justify-between ${
+                  className={`p-3 rounded-2xl border text-left transition cursor-pointer relative flex flex-col justify-between bg-white ${
                     isSelected
-                      ? "bg-white text-stone-900 border-2 border-amber-400 shadow-lg"
-                      : "bg-emerald-950/60 text-white border-emerald-800/80 hover:bg-emerald-900/60"
+                      ? "border-2 border-[#058E63] shadow-[0_6px_18px_rgba(5,142,99,0.09)]"
+                      : "border-stone-200/85 hover:border-emerald-300"
                   }`}
                 >
                   <div>
-                    <div className="relative aspect-square rounded-xl overflow-hidden bg-stone-950 p-1 mb-2">
+                    <div className="relative aspect-square rounded-xl overflow-hidden bg-[#F4F8F6] p-2 mb-2.5 border border-stone-100">
                       <img
                         src={prod.primaryImage}
                         alt={pTitle}
                         className="w-full h-full object-contain rounded-lg block"
                       />
                       <span
-                        className={`absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                        className={`absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition ${
                           isSelected
-                            ? "bg-[#0F3D2E] text-white"
-                            : "bg-black/60 text-white"
+                            ? "bg-[#058E63] text-white"
+                            : "bg-white border border-stone-200 text-stone-600"
                         }`}
                       >
                         {isSelected ? (
@@ -225,21 +219,19 @@ export default function FamilyComboBuilder() {
                         )}
                       </span>
                     </div>
-                    <p
-                      className={`text-[10px] font-extrabold truncate ${
-                        isSelected ? "text-[#C83E2B]" : "text-amber-300"
-                      }`}
-                    >
+                    <p className="text-[10px] font-semibold text-[#058E63] truncate">
                       {pCat}
                     </p>
-                    <p className="text-xs font-bold line-clamp-2 leading-snug">
+                    <p className="text-xs font-bold text-stone-900 line-clamp-2 leading-snug mt-0.5">
                       {pTitle}
                     </p>
                   </div>
 
-                  <div className="pt-2 mt-2 border-t border-current/10 flex items-center justify-between text-xs gap-1">
-                    <span className="opacity-75 truncate">{vLabel}</span>
-                    <strong className="font-extrabold shrink-0">
+                  <div className="pt-2 mt-2 border-t border-stone-100 flex items-center justify-between text-xs gap-1">
+                    <span className="text-stone-400 truncate text-[11px]">
+                      {vLabel}
+                    </span>
+                    <strong className="font-extrabold text-[#058E63] shrink-0">
                       {formatPrice(firstVar?.price || 0)}
                     </strong>
                   </div>
@@ -249,18 +241,18 @@ export default function FamilyComboBuilder() {
           </div>
 
           {/* Right 4 Cols: Live Custom Box Summary */}
-          <div className="lg:col-span-4 bg-white text-stone-900 rounded-2xl p-5 space-y-4 shadow-xl">
+          <div className="lg:col-span-4 bg-white text-stone-900 rounded-2xl border border-emerald-200/85 p-5 sm:p-6 space-y-4 shadow-xs">
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <div>
-                <span className="text-[11px] font-extrabold uppercase text-[#0F3D2E]">
+                <span className="text-[11px] font-bold text-[#058E63]">
                   {cb.summaryEyebrow}
                 </span>
-                <h3 className="text-lg font-extrabold">
+                <h3 className="text-lg font-extrabold text-stone-900">
                   {toDigits(selectedProducts.length)} {cb.selectedCountSuffix}
                 </h3>
               </div>
               {discountRate > 0 && (
-                <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">
+                <span className="px-2.5 py-1 rounded-full bg-[#FFF3E8] border border-[#F7D1AE] text-[#D95D24] text-xs font-bold">
                   {formatPercent(Math.round(discountRate * 100))} {cb.offSuffix}
                 </span>
               )}
@@ -275,9 +267,9 @@ export default function FamilyComboBuilder() {
                 return (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between py-1 border-b border-stone-100 last:border-b-0"
+                    className="flex items-center justify-between py-1.5 border-b border-stone-100 last:border-b-0"
                   >
-                    <span className="font-semibold text-stone-800 truncate pr-2">
+                    <span className="font-medium text-stone-700 truncate pr-2">
                       {iTitle} ({iVar})
                     </span>
                     <span className="font-bold text-stone-900 shrink-0">
@@ -288,18 +280,18 @@ export default function FamilyComboBuilder() {
               })}
             </div>
 
-            <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 space-y-1 text-xs">
+            <div className="p-3.5 rounded-xl bg-[#F8FBF9] border border-emerald-100 space-y-1.5 text-xs">
               <div className="flex justify-between text-stone-500">
                 <span>{cb.regularPrice}</span>
                 <span>{formatPrice(rawBundleTotal)}</span>
               </div>
-              <div className="flex justify-between text-emerald-700 font-bold">
+              <div className="flex justify-between text-[#058E63] font-semibold">
                 <span>{cb.bundleSavings}</span>
                 <span>- {formatPrice(bundleSavings)}</span>
               </div>
-              <div className="flex justify-between text-base font-extrabold text-stone-900 pt-1 border-t border-stone-200">
+              <div className="flex justify-between text-base font-extrabold text-stone-900 pt-1.5 border-t border-emerald-100">
                 <span>{cb.boxTotal}</span>
-                <span className="text-[#0F3D2E]">
+                <span className="text-[#058E63]">
                   {formatPrice(finalBundlePrice)}
                 </span>
               </div>
@@ -308,19 +300,19 @@ export default function FamilyComboBuilder() {
             <div className="space-y-2">
               <button
                 type="button"
-                onClick={() => handleAddCustomBundle(false)}
-                className="w-full py-3 px-4 rounded-xl bg-[#0F3D2E] hover:bg-[#165b44] text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                onClick={() => handleAddCustomBundle(true)}
+                className="w-full py-3 px-4 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer"
               >
-                <ShoppingBag className="w-4 h-4" />
-                <span>{cb.addToBasketCta}</span>
+                <span>{cb.orderNowCta}</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
               <button
                 type="button"
-                onClick={() => handleAddCustomBundle(true)}
-                className="w-full py-3 px-4 rounded-xl bg-[#C83E2B] hover:bg-[#b03221] text-white font-extrabold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                onClick={() => handleAddCustomBundle(false)}
+                className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-[#ECF8F3] border border-[#058E63] text-[#058E63] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
               >
-                <Zap className="w-4 h-4 fill-current" />
-                <span>{cb.orderNowCta}</span>
+                <ShoppingBag className="w-4 h-4" />
+                <span>{cb.addToBasketCta}</span>
               </button>
             </div>
           </div>

@@ -40,7 +40,7 @@ import LocaleLink from "@/i18n/LocaleLink";
 
 export function renderSectionIcon(
   iconKey: HeroIconKey,
-  className = "w-3.5 h-3.5 text-amber-300 shrink-0"
+  className = "w-3.5 h-3.5 text-[#058E63] shrink-0"
 ) {
   switch (iconKey) {
     case "fish":
@@ -70,42 +70,42 @@ export function renderSectionIcon(
     case "phone":
       return <Phone className={className} />;
     default:
-      return <Sparkles className={className} />;
+      return <Leaf className={className} />;
   }
 }
 
 export const THEME_STYLES = {
   emerald: {
-    wrapperBg: "bg-gradient-to-br from-[#0F3D2E] via-[#124836] to-[#0A291F]",
-    badgeBg: "bg-emerald-400/15 text-amber-300 border-emerald-400/30",
-    quoteBox: "bg-emerald-950/70 border-amber-400/40 text-amber-200",
-    ctaBtn: "bg-amber-400 hover:bg-amber-300 text-stone-950",
-    sectionPill: "bg-[#0F3D2E]/10 text-[#0F3D2E] border-[#0F3D2E]/20",
-    activeDot: "bg-amber-400",
+    wrapperBg: "bg-white",
+    badgeBg: "bg-[#ECF8F3] text-[#046245] border-emerald-200/80",
+    quoteBox: "bg-[#F6FBF8] border-emerald-200/80 text-stone-700",
+    ctaBtn: "bg-[#058E63] hover:bg-[#047852] text-white",
+    sectionPill: "text-[#058E63]",
+    activeDot: "bg-[#058E63]",
   },
   amber: {
-    wrapperBg: "bg-gradient-to-br from-[#3A2610] via-[#4D3316] to-[#291A0A]",
-    badgeBg: "bg-amber-400/15 text-amber-300 border-amber-400/30",
-    quoteBox: "bg-stone-950/65 border-amber-400/40 text-amber-200",
-    ctaBtn: "bg-amber-400 hover:bg-amber-300 text-stone-950",
-    sectionPill: "bg-amber-900/10 text-amber-900 border-amber-800/20",
-    activeDot: "bg-amber-400",
+    wrapperBg: "bg-white",
+    badgeBg: "bg-[#FFF7EB] text-[#B45309] border-amber-200/80",
+    quoteBox: "bg-[#FDFBF6] border-amber-200/80 text-stone-700",
+    ctaBtn: "bg-[#058E63] hover:bg-[#047852] text-white",
+    sectionPill: "text-[#058E63]",
+    activeDot: "bg-[#D97706]",
   },
   terracotta: {
-    wrapperBg: "bg-gradient-to-br from-[#163A24] via-[#1E4B30] to-[#0E2818]",
-    badgeBg: "bg-amber-400/15 text-amber-300 border-amber-400/30",
-    quoteBox: "bg-black/40 border-amber-400/40 text-amber-200",
-    ctaBtn: "bg-[#C83E2B] hover:bg-[#b23321] text-white",
-    sectionPill: "bg-emerald-950/10 text-[#0F3D2E] border-emerald-800/20",
-    activeDot: "bg-[#C83E2B]",
+    wrapperBg: "bg-white",
+    badgeBg: "bg-[#ECF8F3] text-[#046245] border-emerald-200/80",
+    quoteBox: "bg-[#F6FBF8] border-emerald-200/80 text-stone-700",
+    ctaBtn: "bg-[#058E63] hover:bg-[#047852] text-white",
+    sectionPill: "text-[#058E63]",
+    activeDot: "bg-[#058E63]",
   },
   royal: {
-    wrapperBg: "bg-gradient-to-br from-[#4A121A] via-[#5E1922] to-[#330B11]",
-    badgeBg: "bg-amber-400/15 text-amber-300 border-amber-400/30",
-    quoteBox: "bg-black/45 border-amber-400/40 text-amber-200",
-    ctaBtn: "bg-amber-400 hover:bg-amber-300 text-stone-950",
-    sectionPill: "bg-[#C83E2B]/10 text-[#C83E2B] border-[#C83E2B]/20",
-    activeDot: "bg-amber-400",
+    wrapperBg: "bg-white",
+    badgeBg: "bg-[#FFF7EB] text-[#B45309] border-amber-200/80",
+    quoteBox: "bg-[#FDFBF6] border-amber-200/80 text-stone-700",
+    ctaBtn: "bg-[#D97706] hover:bg-[#B45309] text-white",
+    sectionPill: "text-[#058E63]",
+    activeDot: "bg-[#D97706]",
   },
 } as const;
 
@@ -210,7 +210,7 @@ export default function DepartmentSlider({
 
   return (
     <div
-      className={`relative rounded-3xl overflow-hidden shadow-xl border border-stone-200/80 ${theme.wrapperBg} text-white select-none group`}
+      className={`relative rounded-2xl overflow-hidden border border-stone-200/85 shadow-[0_4px_20px_rgba(5,142,99,0.04)] ${theme.wrapperBg} text-stone-900 select-none group`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onTouchStart={handleTouchStart}
@@ -218,10 +218,10 @@ export default function DepartmentSlider({
       onTouchEnd={handleTouchEnd}
       aria-label={`${sectionId} department banner carousel`}
     >
-      {/* Top Floating Badge Strip: Slide Counter */}
-      {settings.showCounter && slides.length > 1 && (
-        <div className="absolute top-4 right-4 sm:right-6 z-20 pointer-events-none">
-          <span className="px-3 py-1.5 rounded-full bg-stone-950/75 backdrop-blur-md text-white font-mono text-xs font-bold border border-white/15 shadow-sm">
+      {/* Subtle Slide Counter (Only in Admin preview or when explicitly enabled with >1 slide) */}
+      {previewMode && settings.showCounter && slides.length > 1 && (
+        <div className="absolute top-4 right-4 z-20 pointer-events-none">
+          <span className="px-2.5 py-1 rounded-full bg-white/90 text-stone-700 font-mono text-[11px] font-semibold border border-stone-200">
             {padTwoDigits(currentIndex + 1, activeLocale)} /{" "}
             {padTwoDigits(slides.length, activeLocale)}
           </span>
@@ -229,7 +229,7 @@ export default function DepartmentSlider({
       )}
 
       {/* Crossfade Slides Container */}
-      <div className="relative min-h-[460px] sm:min-h-[440px]">
+      <div className="relative">
         {slides.map((slide, idx) => {
           const isActive = idx === currentIndex;
           const isReversed = (slide.bannerLayout || defaultLayout) === "reversed";
@@ -275,20 +275,22 @@ export default function DepartmentSlider({
           return (
             <div
               key={slide.id || idx}
-              className={`w-full transition-opacity duration-700 ease-in-out ${
+              className={`w-full transition-opacity duration-500 ease-in-out ${
                 isActive
                   ? "relative opacity-100 z-10 pointer-events-auto"
                   : "absolute inset-0 opacity-0 z-0 pointer-events-none"
               }`}
             >
-              <div className="grid grid-cols-1 lg:grid-cols-12 items-center">
+              <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
                 {/* Visual Promotional Banner Column */}
                 <div
-                  className={`lg:col-span-7 p-3 sm:p-5 flex flex-col justify-center ${
-                    isReversed ? "lg:order-2" : "lg:order-1"
+                  className={`lg:col-span-7 p-3 sm:p-4 flex flex-col justify-between bg-[#F4F8F6] ${
+                    isReversed
+                      ? "lg:order-2 lg:border-l border-stone-100"
+                      : "lg:order-1 lg:border-r border-stone-100"
                   }`}
                 >
-                  <div className="w-full rounded-2xl overflow-hidden border-2 border-amber-400/35 shadow-2xl bg-stone-950">
+                  <div className="w-full rounded-xl overflow-hidden bg-white border border-stone-200/70">
                     <img
                       src={slideImage}
                       alt={slideAlt}
@@ -298,45 +300,44 @@ export default function DepartmentSlider({
                   </div>
 
                   {/* Clean Metadata Strip Below Banner */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 px-1 text-[11px] font-bold">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 px-1 text-[11px] font-medium text-stone-500">
                     {origin && (
-                      <span className="inline-flex items-center gap-1.5 text-amber-300">
-                        <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span className="inline-flex items-center gap-1.5 text-stone-600">
+                        <MapPin className="w-3.5 h-3.5 text-[#058E63] shrink-0" />
                         <span>
                           {d.originLabel} {origin}
                         </span>
                       </span>
                     )}
-                    <span className="inline-flex items-center gap-1.5 text-emerald-300 ml-auto">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="inline-flex items-center gap-1.5 text-[#058E63] font-semibold ml-auto">
+                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                       <span>{d.verifiedBadge}</span>
                     </span>
                   </div>
                 </div>
 
-                {/* Story & Action Column (Pure English on /en, Pure Bangla on /bn) */}
+                {/* Clean Editorial Copy & Action Column */}
                 <div
-                  className={`lg:col-span-5 p-5 sm:p-7 flex flex-col justify-between space-y-4 ${
+                  className={`lg:col-span-5 p-5 sm:p-7 lg:p-8 flex flex-col justify-between gap-5 bg-white ${
                     isReversed ? "lg:order-1" : "lg:order-2"
                   }`}
                 >
                   <div className="space-y-3.5">
                     {badge && (
                       <div
-                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${theme.badgeBg}`}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${theme.badgeBg}`}
                       >
                         {renderSectionIcon(slide.badgeIcon)}
                         <span>{badge}</span>
                       </div>
                     )}
 
-                    {/* High-Impact Headline Box */}
-                    <div className={`p-3.5 rounded-2xl border-l-4 space-y-1.5 ${theme.quoteBox}`}>
-                      <h3 className="text-base sm:text-lg font-extrabold text-white leading-snug">
-                        “{headline}”
+                    <div className="space-y-2">
+                      <h3 className="text-lg sm:text-xl font-extrabold text-stone-900 leading-snug tracking-tight">
+                        {headline}
                       </h3>
                       {bodyCopy && (
-                        <p className="text-xs text-amber-100/95 font-medium leading-relaxed">
+                        <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
                           {bodyCopy}
                         </p>
                       )}
@@ -344,13 +345,13 @@ export default function DepartmentSlider({
 
                     {/* Quality Guarantees */}
                     {highlights.length > 0 && (
-                      <ul className="space-y-1.5">
+                      <ul className="space-y-2 pt-1">
                         {highlights.map((point, pIdx) => (
                           <li
                             key={pIdx}
-                            className="flex items-center gap-2 text-xs font-semibold text-white/95"
+                            className="flex items-start gap-2 text-xs sm:text-[13px] font-medium text-stone-700"
                           >
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                            <CheckCircle2 className="w-4 h-4 text-[#058E63] shrink-0 mt-0.5" />
                             <span>{point}</span>
                           </li>
                         ))}
@@ -358,19 +359,21 @@ export default function DepartmentSlider({
                     )}
                   </div>
 
-                  {/* Bottom Pairing Tip + Action CTA */}
-                  <div className="pt-3 border-t border-white/15 space-y-3">
+                  {/* Bottom Pairing Note + Action CTA */}
+                  <div className="pt-4 border-t border-stone-100 space-y-3.5">
                     {pairingTip && (
-                      <div className="flex items-center justify-between gap-2 text-xs bg-white/10 rounded-xl px-3 py-2">
-                        <span className="text-stone-200 font-medium">
-                          💡 <strong className="text-amber-300">{d.pairingTipLabel}</strong>{" "}
+                      <div className="flex items-center justify-between gap-3 text-xs bg-[#F6FBF8] border border-emerald-100 rounded-xl px-3.5 py-2.5">
+                        <span className="text-stone-600 leading-snug">
+                          <strong className="text-[#046245] font-semibold">
+                            {d.pairingTipLabel}
+                          </strong>{" "}
                           {pairingTip}
                         </span>
                         {slide.pairingTargetHref && pairingLabel && (
                           <LocaleLink
                             href={slide.pairingTargetHref}
                             localeOverride={activeLocale}
-                            className="text-amber-300 hover:underline font-extrabold whitespace-nowrap shrink-0"
+                            className="text-[#058E63] hover:text-[#047852] hover:underline font-bold whitespace-nowrap shrink-0"
                           >
                             {pairingLabel} →
                           </LocaleLink>
@@ -385,12 +388,12 @@ export default function DepartmentSlider({
                           `/shop?category=${encodeURIComponent(categorySlug)}`
                         }
                         localeOverride={activeLocale}
-                        className={`px-5 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 transition shadow-lg ${theme.ctaBtn}`}
+                        className={`px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition ${theme.ctaBtn}`}
                       >
                         <span>{ctaLabel}</span>
                         <ArrowRight className="w-4 h-4" />
                       </LocaleLink>
-                      <span className="text-[11px] text-stone-300 font-medium">
+                      <span className="text-[11px] text-stone-400 font-medium">
                         {d.checkoutMicroNote}
                       </span>
                     </div>
@@ -402,31 +405,31 @@ export default function DepartmentSlider({
         })}
       </div>
 
-      {/* Navigation Chevrons */}
+      {/* Subtle Navigation Chevrons */}
       {settings.showNavigation && slides.length > 1 && (
         <>
           <button
             type="button"
             onClick={prevSlide}
-            className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-stone-950/70 hover:bg-stone-900/95 backdrop-blur-md text-white border border-white/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-200 cursor-pointer shadow-lg active:scale-90"
+            className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-stone-700 hover:text-[#058E63] border border-stone-200/90 flex items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer shadow-sm"
             aria-label={d.prevSlideAria}
           >
-            <ChevronLeft className="w-5 h-5" />
+            <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={nextSlide}
-            className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-stone-950/70 hover:bg-stone-900/95 backdrop-blur-md text-white border border-white/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-200 cursor-pointer shadow-lg active:scale-90"
+            className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-stone-700 hover:text-[#058E63] border border-stone-200/90 flex items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer shadow-sm"
             aria-label={d.nextSlideAria}
           >
-            <ChevronRight className="w-5 h-5" />
+            <ChevronRight className="w-4 h-4" />
           </button>
         </>
       )}
 
-      {/* Dot Indicators */}
+      {/* Clean Minimal Dot Indicators */}
       {settings.showDots && slides.length > 1 && (
-        <div className="absolute bottom-2.5 sm:bottom-3.5 inset-x-0 z-20 flex items-center justify-center gap-2 px-4 pointer-events-auto">
+        <div className="py-2.5 bg-white border-t border-stone-100 flex items-center justify-center gap-2">
           {slides.map((_, idx) => {
             const isActive = idx === currentIndex;
             return (
@@ -434,8 +437,10 @@ export default function DepartmentSlider({
                 key={idx}
                 type="button"
                 onClick={() => setCurrentIndex(idx)}
-                className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                  isActive ? `w-8 ${theme.activeDot}` : "w-2.5 bg-white/40 hover:bg-white/70"
+                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                  isActive
+                    ? `w-6 ${theme.activeDot}`
+                    : "w-2 bg-stone-300 hover:bg-stone-400"
                 }`}
                 aria-label={`Slide ${idx + 1}`}
               />

@@ -18,11 +18,11 @@ function NotFoundBody() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-20 text-center space-y-6">
-      <div className="w-16 h-16 rounded-3xl bg-emerald-100 text-[#0F3D2E] flex items-center justify-center mx-auto shadow-xs">
+      <div className="w-16 h-16 rounded-2xl bg-[#ECF8F3] border border-emerald-100 text-[#058E63] flex items-center justify-center mx-auto">
         <Compass className="w-8 h-8" />
       </div>
       <div className="space-y-2">
-        <span className="text-xs font-extrabold uppercase tracking-widest text-[#C83E2B]">
+        <span className="text-xs font-bold uppercase tracking-widest text-[#058E63]">
           {nf.eyebrow}
         </span>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-stone-900">
@@ -35,13 +35,13 @@ function NotFoundBody() {
       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
         <LocaleLink
           href="/"
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#0F3D2E] hover:bg-[#165b44] text-white text-xs sm:text-sm font-bold transition"
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white text-xs sm:text-sm font-bold transition"
         >
           <ArrowLeft className="w-4 h-4" /> {nf.backHome}
         </LocaleLink>
         <LocaleLink
           href="/shop"
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#C83E2B] hover:bg-[#b03221] text-white text-xs sm:text-sm font-bold transition"
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white hover:bg-[#ECF8F3] border border-[#058E63] text-[#058E63] text-xs sm:text-sm font-bold transition"
         >
           <ShoppingBag className="w-4 h-4" /> {nf.browseShop}
         </LocaleLink>

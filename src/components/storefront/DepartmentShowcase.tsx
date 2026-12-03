@@ -32,21 +32,6 @@ export interface DepartmentShowcaseProps {
   products: Product[];
 }
 
-const THEME_STYLES = {
-  emerald: {
-    sectionPill: "bg-[#0F3D2E]/10 text-[#0F3D2E] border-[#0F3D2E]/20",
-  },
-  amber: {
-    sectionPill: "bg-amber-900/10 text-amber-900 border-amber-800/20",
-  },
-  terracotta: {
-    sectionPill: "bg-emerald-950/10 text-[#0F3D2E] border-emerald-800/20",
-  },
-  royal: {
-    sectionPill: "bg-[#C83E2B]/10 text-[#C83E2B] border-[#C83E2B]/20",
-  },
-};
-
 export default function DepartmentShowcase({
   id,
   sectionKey,
@@ -62,7 +47,6 @@ export default function DepartmentShowcase({
 }: DepartmentShowcaseProps) {
   const { dict, pick, toDigits } = useI18n();
   const d = dict.storefront.department;
-  const theme = THEME_STYLES[accentTheme];
   const resolvedSectionKey = (sectionKey || id.replace(/-/g, "_")) as DepartmentSectionKey;
 
   const activeBadge = pick(badgeTextEn, badgeTextBn);
@@ -71,26 +55,22 @@ export default function DepartmentShowcase({
   return (
     <section
       id={id}
-      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 scroll-mt-28"
+      className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6 scroll-mt-24"
     >
-      {/* Department Top Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2">
-            <span
-              className={`px-3 py-1 rounded-full text-xs font-extrabold border ${theme.sectionPill}`}
-            >
-              {d.deptPrefix} {toDigits(departmentNumber)} • {activeBadge}
-            </span>
-          </div>
-          <h2 className="text-2xl sm:text-4xl font-extrabold text-stone-900 tracking-tight">
+      {/* Clean Minimal Department Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+        <div className="space-y-1">
+          <span className="text-xs font-bold text-[#058E63] tracking-wide block">
+            {d.deptPrefix} {toDigits(departmentNumber)} · {activeBadge}
+          </span>
+          <h2 className="text-xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
             {activeTitle}
           </h2>
         </div>
 
         <LocaleLink
           href={`/shop?category=${encodeURIComponent(categorySlug)}`}
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold text-[#0F3D2E] hover:text-[#C83E2B] transition self-start md:self-auto"
+          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#058E63] hover:text-[#047852] transition self-start md:self-auto shrink-0"
         >
           <span>
             {d.exploreFullPrefix} {activeBadge} {d.exploreFullSuffix}
@@ -99,7 +79,7 @@ export default function DepartmentShowcase({
         </LocaleLink>
       </div>
 
-      {/* Thematic Department Banner Carousel / Slider */}
+      {/* Clean Editorial Department Banner Carousel */}
       <DepartmentSlider
         sectionId={resolvedSectionKey}
         accentTheme={accentTheme}
@@ -108,7 +88,7 @@ export default function DepartmentShowcase({
       />
 
       {/* 4-Column Curated Department Product Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
         {products.map((product) => (
           <ProductCard key={product.id} product={product} />
         ))}

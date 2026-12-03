@@ -4,8 +4,6 @@ import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   ShoppingBag,
-  Zap,
-  Flame,
   Star,
   MapPin,
   ShieldCheck,
@@ -17,6 +15,7 @@ import {
   Minus,
   PhoneCall,
   MessageSquarePlus,
+  Clock,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { checkRateLimit, sanitizeText } from "@/lib/security";
@@ -98,7 +97,7 @@ export default function ProductDetailClient({
         <p className="text-sm text-stone-600">{pd.notFoundDesc}</p>
         <LocaleLink
           href="/shop"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0F3D2E] text-white text-xs font-bold"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#058E63] hover:bg-[#047852] text-white text-xs font-bold transition"
         >
           <ArrowLeft className="w-4 h-4" /> {pd.backToStore}
         </LocaleLink>
@@ -225,44 +224,44 @@ export default function ProductDetailClient({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-28 sm:pb-16 space-y-16">
+    <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 pb-28 sm:pb-16 space-y-14">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-2 text-xs text-stone-500 font-medium">
-        <LocaleLink href="/" className="hover:text-[#0F3D2E]">
+        <LocaleLink href="/" className="hover:text-[#058E63]">
           {dict.common.nav.home}
         </LocaleLink>
         <span>/</span>
         <LocaleLink
           href={`/shop?category=${product.categorySlug}`}
-          className="hover:text-[#0F3D2E]"
+          className="hover:text-[#058E63]"
         >
           {displayCategory}
         </LocaleLink>
         <span>/</span>
-        <span className="text-stone-900 font-bold truncate">
+        <span className="text-stone-900 font-semibold truncate">
           {displayTitle}
         </span>
       </nav>
 
       {/* Main Product Showcase */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* Left: Product Poster Showcase */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+        {/* Left: Clean Light Product Image Stage */}
         <div className="lg:col-span-6 space-y-4">
-          <div className="relative aspect-square rounded-3xl overflow-hidden bg-stone-950 p-2 border-2 border-stone-200/80 shadow-lg">
+          <div className="relative aspect-square rounded-2xl sm:rounded-3xl overflow-hidden bg-[#F4F8F6] p-4 sm:p-6 border border-stone-200/85">
             <img
               src={product.primaryImage}
               alt={displayTitle}
-              className="w-full h-full object-contain rounded-2xl block"
+              className="w-full h-full object-contain rounded-xl block"
             />
             <div className="absolute top-4 left-4 flex flex-col gap-2">
               {product.isPreorder ? (
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#C83E2B] text-white text-xs font-extrabold shadow-md">
-                  <Flame className="w-3.5 h-3.5 fill-current" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 border border-emerald-200 text-[#058E63] text-xs font-bold shadow-2xs">
+                  <Clock className="w-3.5 h-3.5" />
                   {pd.preorderBatchBadge}
                   {displayDelivery ? ` (${displayDelivery})` : ""}
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0F3D2E] text-white text-xs font-extrabold shadow-md">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 border border-emerald-200 text-[#058E63] text-xs font-bold shadow-2xs">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   {pd.readyDispatchBadge}
                 </span>
@@ -275,10 +274,10 @@ export default function ProductDetailClient({
             {displayHighlights.map((highlight, idx) => (
               <div
                 key={idx}
-                className="bg-white p-3.5 rounded-2xl border border-stone-200/80 text-center space-y-1"
+                className="bg-white p-3.5 rounded-2xl border border-stone-200/85 text-center space-y-1.5"
               >
-                <CheckCircle2 className="w-4 h-4 text-emerald-700 mx-auto" />
-                <p className="text-[11px] font-bold text-stone-800 leading-snug">
+                <CheckCircle2 className="w-4 h-4 text-[#058E63] mx-auto" />
+                <p className="text-[11px] font-semibold text-stone-700 leading-snug">
                   {highlight}
                 </p>
               </div>
@@ -286,25 +285,25 @@ export default function ProductDetailClient({
           </div>
         </div>
 
-        {/* Right: Product Configuration & 1-Click Order */}
-        <div className="lg:col-span-6 bg-white rounded-3xl border border-stone-200/90 p-6 sm:p-8 shadow-sm space-y-6">
+        {/* Right: Product Configuration & Order Panel */}
+        <div className="lg:col-span-6 bg-white rounded-2xl sm:rounded-3xl border border-stone-200/85 p-6 sm:p-8 space-y-6">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-[#0F3D2E] text-xs font-bold">
-                <MapPin className="w-3.5 h-3.5" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECF8F3] border border-emerald-200/80 text-[#046245] text-xs font-semibold">
+                <MapPin className="w-3.5 h-3.5 text-[#058E63]" />
                 {pd.sourceLabel} {displayOrigin}
               </span>
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-stone-600">
                 <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                {toDigits(product.rating)} ({toDigits(product.reviewCount)}{" "}
-                {pd.verifiedReviewsSuffix})
+                <strong className="text-stone-900">{toDigits(product.rating)}</strong>{" "}
+                ({toDigits(product.reviewCount)} {pd.verifiedReviewsSuffix})
               </span>
             </div>
 
-            <p className="text-xs font-extrabold uppercase tracking-wider text-[#C83E2B] pt-1">
+            <p className="text-xs font-bold text-[#058E63] pt-1">
               {displayCategory}
             </p>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 leading-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 leading-tight tracking-tight">
               {displayTitle}
             </h1>
             <p className="text-sm text-stone-600 leading-relaxed">
@@ -314,39 +313,40 @@ export default function ProductDetailClient({
 
           {/* Pre-Order Batch Progress Box */}
           {product.isPreorder && (
-            <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-200 space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-amber-950 gap-2 flex-wrap">
-                <span className="flex items-center gap-1.5">
-                  <Flame className="w-4 h-4 text-[#C83E2B] fill-current" />
+            <div className="p-4 rounded-2xl bg-[#F6FBF8] border border-emerald-200/80 space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold text-stone-800 gap-2 flex-wrap">
+                <span className="flex items-center gap-1.5 text-[#046245]">
+                  <Clock className="w-4 h-4 text-[#058E63]" />
                   {pd.nextDispatchLabel} {displayDelivery}
                 </span>
-                <span>
+                <span className="text-[#058E63] font-bold">
                   {toDigits(product.batchBookedQty)} /{" "}
                   {toDigits(product.batchTargetQty)} {displayUnit}{" "}
                   {pd.bookedSuffix} ({formatPercent(bookedPercentage)})
                 </span>
               </div>
-              <div className="w-full h-2 bg-amber-200/70 rounded-full overflow-hidden">
+              <div className="w-full h-1.5 bg-emerald-100 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-amber-500 to-[#C83E2B]"
+                  className="h-full bg-[#058E63]"
                   style={{ width: `${bookedPercentage}%` }}
                 />
               </div>
-              <p className="text-[11px] text-amber-900">{pd.preorderLockNote}</p>
+              <p className="text-[11px] text-stone-500">{pd.preorderLockNote}</p>
             </div>
           )}
 
           {/* Price Display */}
           <div className="flex items-baseline gap-3 py-3 border-y border-stone-100">
-            <span className="text-3xl sm:text-4xl font-extrabold text-[#0F3D2E]">
+            <span className="text-3xl sm:text-4xl font-extrabold text-[#058E63]">
               {formatPrice((activeVariant?.price || 0) * quantity)}
             </span>
-            {activeVariant?.compareAtPrice && (
-              <span className="text-base text-stone-400 line-through font-semibold">
-                {formatPrice(activeVariant.compareAtPrice * quantity)}
-              </span>
-            )}
-            <span className="text-xs font-semibold text-stone-500 ml-auto">
+            {activeVariant?.compareAtPrice &&
+              activeVariant.compareAtPrice > activeVariant.price && (
+                <span className="text-base text-stone-400 line-through font-medium">
+                  {formatPrice(activeVariant.compareAtPrice * quantity)}
+                </span>
+              )}
+            <span className="text-xs font-medium text-stone-500 ml-auto">
               {formatPrice(activeVariant?.price || 0)} {pd.perUnitLabel}{" "}
               {activeVariantLabel}
             </span>
@@ -354,7 +354,7 @@ export default function ProductDetailClient({
 
           {/* 1. Select Weight / Pack Variant */}
           <div className="space-y-2">
-            <label className="text-xs font-extrabold uppercase tracking-wider text-stone-700 block">
+            <label className="text-xs font-bold text-stone-700 block">
               {pd.step1Weight}
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -366,14 +366,14 @@ export default function ProductDetailClient({
                     key={variant.id}
                     type="button"
                     onClick={() => setSelectedVariantId(variant.id)}
-                    className={`p-3.5 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between ${
+                    className={`p-3.5 rounded-xl border text-left transition cursor-pointer flex items-center justify-between ${
                       isSelected
-                        ? "border-2 border-[#0F3D2E] bg-emerald-50/50"
-                        : "border-stone-200 hover:border-stone-300 bg-stone-50/50"
+                        ? "border-2 border-[#058E63] bg-[#ECF8F3]/60"
+                        : "border-stone-200 hover:border-emerald-300 bg-white"
                     }`}
                   >
                     <div>
-                      <p className="text-xs font-extrabold text-stone-900">
+                      <p className="text-xs font-bold text-stone-900">
                         {vLabel}
                       </p>
                       <p className="text-[11px] text-stone-500">
@@ -383,7 +383,7 @@ export default function ProductDetailClient({
                         )}
                       </p>
                     </div>
-                    <span className="text-sm font-extrabold text-[#0F3D2E]">
+                    <span className="text-sm font-extrabold text-[#058E63]">
                       {formatPrice(variant.price)}
                     </span>
                   </button>
@@ -395,8 +395,8 @@ export default function ProductDetailClient({
           {/* 2. Cutting / Preparation Preference */}
           {product.cuttingOptions.length > 0 && (
             <div className="space-y-2">
-              <label className="text-xs font-extrabold uppercase tracking-wider text-stone-700 flex items-center gap-1.5">
-                <Scissors className="w-3.5 h-3.5 text-[#C83E2B]" />
+              <label className="text-xs font-bold text-stone-700 flex items-center gap-1.5">
+                <Scissors className="w-3.5 h-3.5 text-[#058E63]" />
                 {pd.step2Cutting}
               </label>
               <div className="flex flex-wrap gap-2">
@@ -410,10 +410,10 @@ export default function ProductDetailClient({
                       key={canonicalOption}
                       type="button"
                       onClick={() => setSelectedCutting(canonicalOption)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                         selectedCutting === canonicalOption
-                          ? "bg-[#0F3D2E] text-white"
-                          : "bg-stone-100 text-stone-700 hover:bg-stone-200"
+                          ? "bg-[#ECF8F3] border-[#058E63] text-[#046245]"
+                          : "bg-white border-stone-200 text-stone-700 hover:border-stone-300"
                       }`}
                     >
                       {displayOption}
@@ -427,7 +427,7 @@ export default function ProductDetailClient({
           {/* Quantity & Action CTAs */}
           <div className="space-y-3 pt-2">
             <div className="flex items-center gap-3">
-              <div className="inline-flex items-center border border-stone-200 rounded-2xl bg-stone-50 p-1">
+              <div className="inline-flex items-center border border-stone-200 rounded-xl bg-[#F8FBF9] p-1">
                 <button
                   type="button"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
@@ -459,7 +459,7 @@ export default function ProductDetailClient({
                     true
                   )
                 }
-                className="flex-1 py-3.5 px-5 rounded-2xl bg-[#0F3D2E] hover:bg-[#165b44] text-white font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                className="flex-1 py-3.5 px-5 rounded-xl bg-white hover:bg-[#ECF8F3] border border-[#058E63] text-[#058E63] font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4" />
                 <span>{pd.addToBasket}</span>
@@ -469,9 +469,8 @@ export default function ProductDetailClient({
             <button
               type="button"
               onClick={handleDirectOrder}
-              className="w-full py-4 px-6 rounded-2xl bg-[#C83E2B] hover:bg-[#b03221] text-white font-extrabold text-sm sm:text-base shadow-lg shadow-red-950/15 flex items-center justify-center gap-2 transition cursor-pointer"
+              className="w-full py-3.5 px-6 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer"
             >
-              <Zap className="w-5 h-5 fill-current" />
               <span>
                 {product.isPreorder ? pd.oneClickPreOrder : pd.oneClickOrder} —{" "}
                 {formatPrice((activeVariant?.price || 0) * quantity)}
@@ -480,36 +479,36 @@ export default function ProductDetailClient({
           </div>
 
           {/* Delivery Charge & Payment Transparency Box */}
-          <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-stone-200/80 space-y-2 text-xs text-stone-600">
+          <div className="p-4 rounded-xl bg-[#F8FBF9] border border-emerald-100 space-y-2 text-xs text-stone-600">
             <div className="flex items-center justify-between font-semibold text-stone-800 gap-2 flex-wrap">
               <span className="flex items-center gap-1.5">
-                <Truck className="w-4 h-4 text-[#0F3D2E]" />
+                <Truck className="w-4 h-4 text-[#058E63]" />
                 {pd.deliveryChargeLabel}
               </span>
               <span>
                 {pd.insideDhaka}{" "}
-                <strong>{formatPrice(settings.insideDhakaFee)}</strong> |{" "}
+                <strong>{formatPrice(settings.insideDhakaFee)}</strong> ·{" "}
                 {pd.outsideDhaka}{" "}
                 <strong>{formatPrice(settings.outsideDhakaFee)}</strong>
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                <ShieldCheck className="w-4 h-4 text-[#058E63]" />
                 {pd.acceptedPaymentsLabel}
               </span>
-              <span className="font-bold text-stone-800">
+              <span className="font-semibold text-stone-800">
                 {pd.acceptedPaymentsValue}
               </span>
             </div>
-            <div className="flex items-center justify-between pt-1 border-t border-stone-200/60">
+            <div className="flex items-center justify-between pt-1.5 border-t border-emerald-100">
               <span className="flex items-center gap-1.5">
-                <PhoneCall className="w-3.5 h-3.5 text-[#C83E2B]" />
+                <PhoneCall className="w-3.5 h-3.5 text-[#D97706]" />
                 {pd.directPhoneOrder}
               </span>
               <a
                 href={`tel:${settings.supportPhone.split("-")[0]}`}
-                className="font-extrabold text-[#C83E2B] hover:underline"
+                className="font-bold text-[#058E63] hover:underline"
               >
                 {formatPhone(settings.supportPhone)}
               </a>
@@ -518,7 +517,7 @@ export default function ProductDetailClient({
 
           {/* Full Product Description */}
           <div className="pt-3 border-t border-stone-100 space-y-2">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-800">
+            <h2 className="text-sm font-bold text-stone-900">
               {pd.aboutProductHeading}
             </h2>
             <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
@@ -529,10 +528,10 @@ export default function ProductDetailClient({
       </div>
 
       {/* ORDER-ID VERIFIED BUYER REVIEWS SECTION */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-8 border-t border-stone-200">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-8 border-t border-stone-200/80">
         <div className="lg:col-span-7 space-y-4">
           <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-[#0F3D2E]">
+            <span className="text-xs font-bold text-[#058E63]">
               {pd.verifiedFeedbackEyebrow}
             </span>
             <h2 className="text-2xl font-extrabold text-stone-900">
@@ -541,7 +540,7 @@ export default function ProductDetailClient({
           </div>
 
           {productReviews.length === 0 ? (
-            <div className="p-6 rounded-2xl bg-white border border-stone-200 text-xs text-stone-500">
+            <div className="p-6 rounded-2xl bg-white border border-stone-200/85 text-xs text-stone-500">
               {pd.beFirstReviewTemplate.replace("{title}", displayTitle)}
             </div>
           ) : (
@@ -549,17 +548,17 @@ export default function ProductDetailClient({
               {productReviews.map((rev) => (
                 <div
                   key={rev.id}
-                  className="p-5 rounded-2xl bg-white border border-stone-200/90 space-y-2"
+                  className="p-5 rounded-2xl bg-white border border-stone-200/85 space-y-2"
                 >
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1 text-amber-400">
+                    <div className="flex items-center gap-0.5 text-amber-400">
                       {[...Array(rev.rating)].map((_, idx) => (
                         <Star key={idx} className="w-3.5 h-3.5 fill-current" />
                       ))}
                     </div>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#0F3D2E] text-[10px] font-extrabold">
-                      <CheckCircle2 className="w-3 h-3" /> {pd.verifiedOrderBadge}{" "}
-                      ({rev.orderCode})
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ECF8F3] text-[#046245] text-[10px] font-bold">
+                      <CheckCircle2 className="w-3 h-3 text-[#058E63]" />{" "}
+                      {pd.verifiedOrderBadge} ({rev.orderCode})
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-stone-700 leading-relaxed">
@@ -567,7 +566,7 @@ export default function ProductDetailClient({
                   </p>
                   <div className="text-[11px] text-stone-500 flex items-center justify-between pt-1">
                     <strong className="text-stone-900">
-                      {pick(rev.customerName, rev.customerNameBn)} •{" "}
+                      {pick(rev.customerName, rev.customerNameBn)} ·{" "}
                       {pick(rev.customerDistrict, rev.customerDistrictBn)}
                     </strong>
                     <span>{formatDate(rev.createdAt)}</span>
@@ -578,21 +577,21 @@ export default function ProductDetailClient({
           )}
         </div>
 
-        <div className="lg:col-span-5 bg-white rounded-3xl border border-stone-200/90 p-6 space-y-4">
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-stone-200/85 p-6 space-y-4">
           <div className="flex items-center gap-2 text-sm font-extrabold text-stone-900">
-            <MessageSquarePlus className="w-4 h-4 text-[#C83E2B]" />
+            <MessageSquarePlus className="w-4 h-4 text-[#058E63]" />
             <span>{pd.writeReviewTitle}</span>
           </div>
           <p className="text-xs text-stone-500">
             {pd.writeReviewHintBefore}{" "}
-            <code className="font-mono font-bold text-stone-800">
+            <code className="font-mono font-bold text-[#046245]">
               SB-2610-XXXXXXXXXX
             </code>
             {pd.writeReviewHintAfter}
           </p>
 
           {revError && (
-            <p className="text-xs font-bold text-red-600 bg-red-50 p-2.5 rounded-xl border border-red-200">
+            <p className="text-xs font-semibold text-red-700 bg-red-50 p-2.5 rounded-xl border border-red-200">
               {revError}
             </p>
           )}
@@ -600,7 +599,7 @@ export default function ProductDetailClient({
           <form onSubmit={handleReviewSubmit} className="space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block font-bold text-stone-700 mb-1">
+                <label className="block font-semibold text-stone-700 mb-1">
                   {pd.orderIdLabel}
                 </label>
                 <input
@@ -611,11 +610,11 @@ export default function ProductDetailClient({
                     setRevOrderCode(e.target.value.toUpperCase())
                   }
                   placeholder="SB-2610-XXXXXXXXXX"
-                  className="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 font-mono uppercase"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#F8FBF9] border border-stone-200 focus:border-[#058E63] focus:outline-none font-mono uppercase"
                 />
               </div>
               <div>
-                <label className="block font-bold text-stone-700 mb-1">
+                <label className="block font-semibold text-stone-700 mb-1">
                   {pd.phoneLast4Label}
                 </label>
                 <input
@@ -629,14 +628,14 @@ export default function ProductDetailClient({
                     )
                   }
                   placeholder="7780"
-                  className="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 font-mono"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#F8FBF9] border border-stone-200 focus:border-[#058E63] focus:outline-none font-mono"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label className="block font-bold text-stone-700 mb-1">
+                <label className="block font-semibold text-stone-700 mb-1">
                   {pd.yourNameLabel}
                 </label>
                 <input
@@ -645,28 +644,28 @@ export default function ProductDetailClient({
                   value={revName}
                   onChange={(e) => setRevName(e.target.value)}
                   placeholder={pd.yourNamePlaceholder}
-                  className="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#F8FBF9] border border-stone-200 focus:border-[#058E63] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block font-bold text-stone-700 mb-1">
+                <label className="block font-semibold text-stone-700 mb-1">
                   {pd.districtLabel}
                 </label>
                 <input
                   type="text"
                   value={revDistrict}
                   onChange={(e) => setRevDistrict(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#F8FBF9] border border-stone-200 focus:border-[#058E63] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block font-bold text-stone-700 mb-1">
+                <label className="block font-semibold text-stone-700 mb-1">
                   {pd.ratingLabel}
                 </label>
                 <select
                   value={revRating}
                   onChange={(e) => setRevRating(Number(e.target.value))}
-                  className="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 font-bold"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#F8FBF9] border border-stone-200 focus:border-[#058E63] focus:outline-none font-semibold"
                 >
                   <option value={5}>{pd.rating5}</option>
                   <option value={4}>{pd.rating4}</option>
@@ -675,7 +674,7 @@ export default function ProductDetailClient({
             </div>
 
             <div>
-              <label className="block font-bold text-stone-700 mb-1">
+              <label className="block font-semibold text-stone-700 mb-1">
                 {pd.experienceLabelTemplate.replace("{title}", displayTitle)}
               </label>
               <textarea
@@ -684,14 +683,14 @@ export default function ProductDetailClient({
                 value={revComment}
                 onChange={(e) => setRevComment(e.target.value)}
                 placeholder={pd.experiencePlaceholder}
-                className="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#F8FBF9] border border-stone-200 focus:border-[#058E63] focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={submittingReview}
-              className="w-full py-3 rounded-xl bg-[#0F3D2E] hover:bg-[#165b44] disabled:opacity-60 text-white font-extrabold transition cursor-pointer"
+              className="w-full py-3 rounded-xl bg-[#058E63] hover:bg-[#047852] disabled:opacity-60 text-white font-bold transition cursor-pointer"
             >
               {submittingReview ? pd.submittingReview : pd.submitReview}
             </button>
@@ -700,11 +699,11 @@ export default function ProductDetailClient({
       </div>
 
       {/* Related Products */}
-      <div className="space-y-6 pt-8 border-t border-stone-200">
+      <div className="space-y-5 pt-8 border-t border-stone-200/80">
         <h2 className="text-xl sm:text-2xl font-extrabold text-stone-900">
           {pd.relatedHeading}
         </h2>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
           {relatedProducts.map((item) => (
             <ProductCard key={item.id} product={item} />
           ))}
@@ -712,18 +711,18 @@ export default function ProductDetailClient({
       </div>
 
       {/* Mobile Sticky Bottom Quick-Buy Bar */}
-      <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-2.5 no-print">
+      <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-2.5 no-print">
         <div className="min-w-0 flex items-center gap-2">
           <img
             src={product.primaryImage}
             alt={displayTitle}
-            className="w-10 h-10 rounded-xl object-contain bg-stone-950 p-0.5 border border-stone-200 shrink-0"
+            className="w-10 h-10 rounded-xl object-contain bg-[#F4F8F6] p-1 border border-stone-200/80 shrink-0"
           />
           <div className="min-w-0">
-            <span className="text-[10px] font-bold text-stone-500 block truncate">
+            <span className="text-[10px] font-semibold text-stone-500 block truncate">
               {activeVariantLabel}
             </span>
-            <span className="text-base font-extrabold text-[#0F3D2E] block leading-tight">
+            <span className="text-base font-extrabold text-[#058E63] block leading-tight">
               {formatPrice((activeVariant?.price || 0) * quantity)}
             </span>
           </div>
@@ -742,7 +741,7 @@ export default function ProductDetailClient({
                 true
               )
             }
-            className="p-2.5 rounded-xl bg-emerald-50 text-[#0F3D2E] border border-emerald-200 active:scale-95 transition cursor-pointer"
+            className="p-2.5 rounded-xl bg-white text-[#058E63] border border-[#058E63] active:scale-95 transition cursor-pointer"
             title={pd.addToBasket}
             aria-label={pd.addToBasket}
           >
@@ -752,9 +751,8 @@ export default function ProductDetailClient({
           <button
             type="button"
             onClick={handleDirectOrder}
-            className="py-2.5 px-3.5 rounded-xl bg-[#C83E2B] hover:bg-[#b03221] text-white font-extrabold text-xs shadow-md flex items-center gap-1 active:scale-95 transition cursor-pointer"
+            className="py-2.5 px-4 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white font-bold text-xs flex items-center gap-1 active:scale-95 transition cursor-pointer"
           >
-            <Zap className="w-3.5 h-3.5 fill-current" />
             <span>
               {product.isPreorder ? pd.mobilePreOrderBtn : pd.mobileOrderBtn}
             </span>

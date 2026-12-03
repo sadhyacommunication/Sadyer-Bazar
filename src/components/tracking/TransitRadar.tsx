@@ -73,7 +73,7 @@ export default function TransitRadar({
       <div className="p-6 sm:p-8 rounded-3xl bg-white border border-stone-200/90 shadow-sm space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0F3D2E]">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#058E63]">
               <Compass className="w-4 h-4 text-emerald-700" />
               {t.headerBadge}
             </span>
@@ -91,7 +91,7 @@ export default function TransitRadar({
           {/* Connecting Line (Desktop) */}
           <div className="hidden sm:block absolute top-7 left-8 right-8 h-1 bg-stone-200 z-0">
             <div
-              className="h-full bg-[#0F3D2E] transition-all duration-700 ease-out"
+              className="h-full bg-[#058E63] transition-all duration-700 ease-out"
               style={{
                 width: `${(activeWaypoint / (t.waypoints.length - 1)) * 100}%`,
               }}
@@ -116,7 +116,7 @@ export default function TransitRadar({
                   key={idx}
                   className={`p-4 rounded-2xl border transition-all ${
                     isCurrent
-                      ? "border-2 border-[#0F3D2E] bg-emerald-50/60 shadow-xs ring-2 ring-emerald-500/20"
+                      ? "border-2 border-[#058E63] bg-emerald-50/60 shadow-xs ring-2 ring-emerald-500/20"
                       : isPast
                       ? "border-emerald-200 bg-emerald-50/20"
                       : "border-stone-200 bg-stone-50/50 opacity-60"
@@ -126,7 +126,7 @@ export default function TransitRadar({
                     <div
                       className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold transition-all shadow-xs ${
                         isCurrent
-                          ? "bg-[#0F3D2E] text-amber-300 scale-105"
+                          ? "bg-[#058E63] text-amber-300 scale-105"
                           : isPast
                           ? "bg-emerald-600 text-white"
                           : "bg-stone-200 text-stone-600"
@@ -142,7 +142,7 @@ export default function TransitRadar({
                     <span
                       className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
                         isCurrent
-                          ? "bg-[#C83E2B] text-white"
+                          ? "bg-[#D97706] text-white"
                           : isPast
                           ? "bg-emerald-100 text-emerald-800"
                           : "bg-stone-200 text-stone-600"
@@ -155,7 +155,7 @@ export default function TransitRadar({
                   <h4 className="text-xs sm:text-sm font-extrabold text-stone-900 line-clamp-1">
                     {wp.title}
                   </h4>
-                  <p className="text-[11px] text-[#0F3D2E] font-medium truncate">
+                  <p className="text-[11px] text-[#058E63] font-medium truncate">
                     {wp.subtitle}
                   </p>
                   <p className="text-[11px] text-stone-500 mt-1 line-clamp-2">

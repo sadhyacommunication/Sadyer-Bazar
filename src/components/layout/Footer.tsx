@@ -58,58 +58,58 @@ export default function Footer() {
 
   return (
     <>
-      <footer className="bg-[#0F3D2E] text-emerald-50 border-t border-emerald-900 no-print">
+      <footer className="bg-[#045D41] text-emerald-50 border-t border-[#058E63]/40 no-print">
         {/* Top Trust Guarantee Bar */}
-        <div className="border-b border-emerald-800/70">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="border-b border-white/10">
+          <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-800/80 text-amber-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-white/10 text-amber-300 flex items-center justify-center shrink-0">
                 <Leaf className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-sm font-bold text-white">{f.trust[0].title}</h3>
-                <p className="text-xs text-emerald-200/80 mt-0.5">{f.trust[0].desc}</p>
+                <p className="text-xs text-emerald-100/80 mt-0.5">{f.trust[0].desc}</p>
               </div>
             </div>
 
             <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-800/80 text-amber-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-white/10 text-amber-300 flex items-center justify-center shrink-0">
                 <Truck className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-sm font-bold text-white">{f.trust[1].title}</h3>
-                <p className="text-xs text-emerald-200/80 mt-0.5">{deliveryTrustDesc}</p>
+                <p className="text-xs text-emerald-100/80 mt-0.5">{deliveryTrustDesc}</p>
               </div>
             </div>
 
             <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-800/80 text-amber-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-white/10 text-amber-300 flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-sm font-bold text-white">{f.trust[2].title}</h3>
-                <p className="text-xs text-emerald-200/80 mt-0.5">{f.trust[2].desc}</p>
+                <p className="text-xs text-emerald-100/80 mt-0.5">{f.trust[2].desc}</p>
               </div>
             </div>
 
             <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-800/80 text-amber-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-white/10 text-amber-300 flex items-center justify-center shrink-0">
                 <Clock className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-sm font-bold text-white">{f.trust[3].title}</h3>
-                <p className="text-xs text-emerald-200/80 mt-0.5">{f.trust[3].desc}</p>
+                <p className="text-xs text-emerald-100/80 mt-0.5">{f.trust[3].desc}</p>
               </div>
             </div>
           </div>
         </div>
 
         {/* Main Footer Links */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-4 gap-10">
+        <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-4 gap-10">
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               {settings.logoMode === "custom" && settings.logoUrl ? (
-                <div className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center p-1 overflow-hidden shadow-xs">
+                <div className="w-11 h-11 rounded-xl bg-white flex items-center justify-center p-1 overflow-hidden">
                   <img
                     src={settings.logoUrl}
                     alt={brandName}
@@ -117,12 +117,12 @@ export default function Footer() {
                   />
                 </div>
               ) : (
-                <div className="w-11 h-11 rounded-full bg-white flex flex-col items-center justify-center">
-                  <span className="text-[9px] font-extrabold text-[#0F3D2E] leading-none">
+                <div className="w-11 h-11 rounded-xl bg-white flex flex-col items-center justify-center">
+                  <span className="text-[9px] font-extrabold text-[#058E63] leading-none">
                     {brandFirst}
                   </span>
                   {brandRest && (
-                    <span className="text-[8px] font-bold text-[#C83E2B] leading-tight">
+                    <span className="text-[8px] font-bold text-[#D95D24] leading-tight">
                       {brandRest}
                     </span>
                   )}
@@ -130,26 +130,26 @@ export default function Footer() {
               )}
               <div>
                 <span className="text-xl font-extrabold text-white">{brandName}</span>
-                <p className="text-xs text-emerald-300">{slogan}</p>
+                <p className="text-xs text-emerald-200">{slogan}</p>
               </div>
             </div>
             <p className="text-xs text-emerald-100/80 leading-relaxed">
               {f.brandBlurb}
             </p>
-            <div className="pt-1 space-y-2 text-xs text-emerald-200">
+            <div className="pt-1 space-y-2 text-xs text-emerald-100">
               <p className="flex items-center gap-2">
-                <PhoneCall className="w-4 h-4 text-amber-400 shrink-0" />
+                <PhoneCall className="w-4 h-4 text-amber-300 shrink-0" />
                 {f.hotlineLabel} <strong>{formatPhone(settings.supportPhone)}</strong>
               </p>
               <p className="flex items-start gap-2">
-                <MapPin className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <MapPin className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
                 <span>
                   <strong className="text-white">{f.dhakaOfficeLabel}</strong>{" "}
                   {f.dhakaOfficeAddress}
                 </span>
               </p>
               <p className="flex items-start gap-2">
-                <MapPin className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <MapPin className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
                 <span>
                   <strong className="text-white">{f.villageHubLabel}</strong>{" "}
                   {f.villageHubAddress}
@@ -247,7 +247,7 @@ export default function Footer() {
               <li>
                 <LocaleLink
                   href="/admin"
-                  className="hover:text-amber-300 transition text-emerald-300/70 hover:text-emerald-200"
+                  className="hover:text-amber-300 transition text-emerald-200/70 hover:text-emerald-100"
                 >
                   {f.customerCareLinks.adminPortal}
                 </LocaleLink>
@@ -300,17 +300,17 @@ export default function Footer() {
         </div>
 
         {/* Payment Partners & Security Showcase */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">
-          <div className="pt-8 border-t border-emerald-800/60 flex flex-col lg:flex-row items-center justify-between gap-5">
+        <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 pb-10">
+          <div className="pt-8 border-t border-white/15 flex flex-col lg:flex-row items-center justify-between gap-5">
             <div className="flex items-center gap-3.5 text-center sm:text-left">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-800/80 border border-emerald-700/60 text-amber-300 flex items-center justify-center shrink-0 shadow-xs">
-                <Lock className="w-5 h-5 text-amber-400" />
+              <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 text-amber-300 flex items-center justify-center shrink-0">
+                <Lock className="w-4 h-4 text-amber-300" />
               </div>
               <div>
                 <p className="text-xs font-bold text-white uppercase tracking-wider">
                   {f.paymentHeading}
                 </p>
-                <p className="text-[11px] text-emerald-200/80 mt-0.5">
+                <p className="text-[11px] text-emerald-100/80 mt-0.5">
                   {f.paymentSubtitle}
                 </p>
               </div>
@@ -319,27 +319,27 @@ export default function Footer() {
             <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
               {/* Cash on Delivery (Primary Active) */}
               <div
-                className="h-9 px-3.5 bg-emerald-950 text-white rounded-xl shadow-xs border-2 border-emerald-400 flex items-center gap-2 select-none hover:scale-105 hover:shadow-md transition-all cursor-default"
+                className="h-9 px-3.5 bg-[#034933] text-white rounded-xl border border-emerald-300/60 flex items-center gap-2 select-none cursor-default"
                 title={f.codBadgeTitle}
               >
-                <div className="w-5 h-5 rounded-md bg-emerald-500 text-stone-950 flex items-center justify-center shrink-0">
-                  <Banknote className="w-3.5 h-3.5 text-stone-950" />
+                <div className="w-5 h-5 rounded-md bg-[#058E63] text-white flex items-center justify-center shrink-0">
+                  <Banknote className="w-3.5 h-3.5" />
                 </div>
                 <div className="flex flex-col text-left">
-                  <span className="text-white font-black text-[11px] leading-tight flex items-center gap-1">
+                  <span className="text-white font-bold text-[11px] leading-tight flex items-center gap-1">
                     {f.codBadgeTitle}
-                    <span className="text-[9px] font-extrabold px-1.5 py-0.2 bg-emerald-400 text-stone-950 rounded">
+                    <span className="text-[9px] font-bold px-1.5 py-0.2 bg-emerald-300 text-[#034933] rounded">
                       {f.codBadgeActive}
                     </span>
                   </span>
-                  <span className="text-emerald-300 font-semibold text-[9px] leading-none">
+                  <span className="text-emerald-200 font-medium text-[9px] leading-none">
                     {f.codBadgeSubtitle}
                   </span>
                 </div>
               </div>
 
               {/* bKash (On Hold) */}
-              <div className="h-9 px-3 bg-white/90 rounded-xl shadow-xs border border-white/20 flex items-center gap-1.5 select-none opacity-60 hover:opacity-80 transition-all cursor-default">
+              <div className="h-9 px-3 bg-white/90 rounded-xl border border-white/20 flex items-center gap-1.5 select-none opacity-65 cursor-default">
                 <svg
                   viewBox="0 0 45 40"
                   className="h-5 w-auto shrink-0"
@@ -362,7 +362,7 @@ export default function Footer() {
               </div>
 
               {/* Nagad (On Hold) */}
-              <div className="h-9 px-3 bg-white/90 rounded-xl shadow-xs border border-white/20 flex items-center gap-1.5 select-none opacity-60 hover:opacity-80 transition-all cursor-default">
+              <div className="h-9 px-3 bg-white/90 rounded-xl border border-white/20 flex items-center gap-1.5 select-none opacity-65 cursor-default">
                 <svg
                   viewBox="0 0 36 32"
                   className="h-5 w-auto shrink-0"
@@ -402,7 +402,7 @@ export default function Footer() {
               </div>
 
               {/* Visa */}
-              <div className="h-9 px-3.5 bg-white/90 rounded-xl shadow-xs border border-white/20 flex items-center justify-center select-none opacity-60 hover:opacity-80 transition-all cursor-default">
+              <div className="h-9 px-3.5 bg-white/90 rounded-xl border border-white/20 flex items-center justify-center select-none opacity-65 cursor-default">
                 <svg
                   viewBox="0 0 54 18"
                   className="h-4 w-auto shrink-0"
@@ -421,7 +421,7 @@ export default function Footer() {
               </div>
 
               {/* Mastercard */}
-              <div className="h-9 px-3 bg-white/90 rounded-xl shadow-xs border border-white/20 flex items-center gap-1.5 select-none opacity-60 hover:opacity-80 transition-all cursor-default">
+              <div className="h-9 px-3 bg-white/90 rounded-xl border border-white/20 flex items-center gap-1.5 select-none opacity-65 cursor-default">
                 <svg
                   viewBox="0 0 36 22"
                   className="h-4.5 w-auto shrink-0"
@@ -441,7 +441,7 @@ export default function Footer() {
               </div>
 
               {/* SSLCommerz Gateway */}
-              <div className="h-9 px-3 bg-white rounded-xl shadow-xs border border-white/20 flex items-center gap-1.5 select-none hover:scale-105 hover:shadow-md transition-all cursor-default">
+              <div className="h-9 px-3 bg-white rounded-xl border border-white/20 flex items-center gap-1.5 select-none cursor-default">
                 <div className="w-5 h-5 rounded-full bg-[#1A4B8C] text-white flex items-center justify-center font-extrabold text-[9px] shrink-0">
                   SSL
                 </div>
@@ -459,12 +459,12 @@ export default function Footer() {
         </div>
 
         {/* Bottom Copyright Bar */}
-        <div className="border-t border-emerald-900/90 bg-emerald-950/70 py-5 px-4 pb-28 sm:pb-5 text-center text-xs text-emerald-300/70">
-          <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-3 px-4">
-            <span className="text-center lg:text-left lg:pl-48">
+        <div className="border-t border-white/10 bg-[#034933] py-5 pb-28 sm:pb-5 text-center text-xs text-emerald-200/80">
+          <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-center justify-between gap-3">
+            <span className="text-center lg:text-left">
               © {currentYear} {brandName}. {f.rightsReserved}
             </span>
-            <div className="text-xs text-emerald-300/90">
+            <div className="text-xs text-emerald-200/90">
               {f.developedBy}{" "}
               <a
                 href="https://abuhanifmia.com"
@@ -475,29 +475,29 @@ export default function Footer() {
                 &quot;Abu Hanif&quot;
               </a>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-emerald-200/80">
+            <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-emerald-100/80 lg:pr-32">
               <LocaleLink href="/about" className="hover:text-white transition">
                 {f.bottomLinks.about}
               </LocaleLink>
-              <span>•</span>
+              <span>·</span>
               <LocaleLink href="/contact" className="hover:text-white transition">
                 {f.bottomLinks.contact}
               </LocaleLink>
-              <span>•</span>
+              <span>·</span>
               <LocaleLink
                 href="/terms-and-conditions"
                 className="hover:text-white transition"
               >
                 {f.bottomLinks.terms}
               </LocaleLink>
-              <span>•</span>
+              <span>·</span>
               <LocaleLink
                 href="/refund-policy"
                 className="hover:text-white transition"
               >
                 {f.bottomLinks.refund}
               </LocaleLink>
-              <span>•</span>
+              <span>·</span>
               <LocaleLink
                 href="/privacy-policy"
                 className="hover:text-white transition"
@@ -509,34 +509,33 @@ export default function Footer() {
         </div>
       </footer>
 
-      {/* Floating WhatsApp Quick Pill */}
+      {/* Compact Unobtrusive WhatsApp Quick Button (Bottom-Right, Never Overlaps Content) */}
       <a
         href={`https://wa.me/${settings.whatsappNumber}?text=${encodeURIComponent(
           f.whatsappPrefill
         )}`}
         target="_blank"
         rel="noopener noreferrer"
-        className={`fixed left-4 z-40 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xl border border-white/20 transition-all duration-200 hover:scale-105 no-print ${
-          currentRoute !== "/checkout" ? "bottom-20 sm:bottom-4" : "bottom-4"
+        className={`fixed right-5 z-40 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-[#058E63] hover:bg-[#047852] text-white text-xs font-bold shadow-lg border border-white/20 transition no-print ${
+          currentRoute !== "/checkout" ? "bottom-20 sm:bottom-5" : "bottom-5"
         }`}
-        title={f.whatsappTitle}
+        title={`${f.whatsappTitle} (${formatPhone(waDisplayPhone)})`}
+        aria-label={f.whatsappTitle}
       >
         <MessageCircle className="w-4 h-4 fill-current shrink-0" />
-        <span className="tabular-nums">
-          {f.whatsappPrefix} {formatPhone(waDisplayPhone)}
-        </span>
+        <span className="hidden sm:inline">{dict.common.nav.whatsapp}</span>
       </a>
 
       {/* Mobile Sticky Bottom Thumb Navigation Dock */}
       {cartCount === 0 &&
         currentRoute !== "/checkout" &&
         !currentRoute.startsWith("/product") && (
-          <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-2 py-1.5 shadow-2xl flex items-center justify-around no-print">
+          <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-2 py-1.5 shadow-lg flex items-center justify-around no-print">
             <LocaleLink
               href="/"
               className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl transition ${
                 currentRoute === "/"
-                  ? "text-[#0F3D2E] font-bold"
+                  ? "text-[#058E63] font-bold"
                   : "text-stone-500 hover:text-stone-800"
               }`}
             >
@@ -548,7 +547,7 @@ export default function Footer() {
               href="/shop"
               className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl transition ${
                 currentRoute === "/shop"
-                  ? "text-[#0F3D2E] font-bold"
+                  ? "text-[#058E63] font-bold"
                   : "text-stone-500 hover:text-stone-800"
               }`}
             >
@@ -560,11 +559,11 @@ export default function Footer() {
               href="/pre-orders"
               className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl transition ${
                 currentRoute === "/pre-orders"
-                  ? "text-[#C83E2B] font-bold"
+                  ? "text-[#D95D24] font-bold"
                   : "text-stone-500 hover:text-stone-800"
               }`}
             >
-              <Flame className="w-5 h-5 text-[#C83E2B]" />
+              <Flame className="w-5 h-5 text-[#D95D24]" />
               <span className="text-[10px]">{f.mobileDock.preOrders}</span>
             </LocaleLink>
 
@@ -572,7 +571,7 @@ export default function Footer() {
               href="/track-order"
               className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl transition ${
                 currentRoute === "/track-order"
-                  ? "text-[#0F3D2E] font-bold"
+                  ? "text-[#058E63] font-bold"
                   : "text-stone-500 hover:text-stone-800"
               }`}
             >
@@ -593,15 +592,15 @@ export default function Footer() {
 
       {/* Mobile Sticky Bottom Basket & Express 1-Click Checkout Ribbon */}
       {cartCount > 0 && currentRoute !== "/checkout" && (
-        <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-[#0F3D2E] text-white border-t border-emerald-700/80 px-4 py-2.5 shadow-2xl flex items-center justify-between gap-3 no-print">
+        <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-[#045D41] text-white border-t border-white/15 px-4 py-2.5 shadow-xl flex items-center justify-between gap-3 no-print">
           <button
             type="button"
             onClick={() => setIsCartOpen(true)}
             className="flex items-center gap-2.5 text-left cursor-pointer"
           >
-            <div className="relative w-9 h-9 rounded-xl bg-amber-400 text-stone-950 flex items-center justify-center font-extrabold">
+            <div className="relative w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center font-extrabold">
               <ShoppingBag className="w-4 h-4" />
-              <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#C83E2B] text-white text-[9px] font-extrabold flex items-center justify-center">
+              <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#D97706] text-white text-[9px] font-extrabold flex items-center justify-center">
                 {toDigits(cartCount)}
               </span>
             </div>
@@ -617,7 +616,7 @@ export default function Footer() {
 
           <LocaleLink
             href="/checkout"
-            className="px-3.5 py-2 rounded-xl bg-[#C83E2B] hover:bg-[#b03221] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-lg active:scale-95 transition"
+            className="px-4 py-2 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
           >
             <span>{f.mobileDock.oneClickCheckout}</span>
             <ArrowRight className="w-3.5 h-3.5" />

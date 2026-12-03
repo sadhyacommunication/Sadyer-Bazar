@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import {
-  Flame,
   Calendar,
   Truck,
   ShieldCheck,
@@ -69,51 +68,51 @@ export default function PreOrdersPage() {
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+    <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
       {preorderSettings.showBannerAlert && bannerAlert && (
-        <div className="px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs sm:text-sm font-bold flex items-center gap-3 shadow-xs">
-          <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping shrink-0" />
+        <div className="px-4 py-3 rounded-xl bg-[#FFF8EB] border border-amber-200/90 text-amber-950 text-xs sm:text-sm font-semibold flex items-center gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-[#D97706] shrink-0" />
           <span>{bannerAlert}</span>
         </div>
       )}
 
-      {/* Hero Banner */}
-      <div className="bg-gradient-to-r from-[#0F3D2E] via-[#134b39] to-[#C83E2B]/90 text-white rounded-3xl p-6 sm:p-12 shadow-xl space-y-6">
+      {/* Hero-Matched Clean Pre-Order Header */}
+      <div className="bg-gradient-to-br from-[#E9F7F1] via-[#F4FBF8] to-[#FFFDF7] border border-emerald-200/80 text-stone-900 rounded-2xl sm:rounded-3xl p-6 sm:p-10 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-xs text-amber-300 text-xs font-bold uppercase tracking-wider self-start">
-            <Flame className="w-4 h-4 fill-current text-amber-300" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-emerald-200 text-[#058E63] text-xs font-bold self-start">
+            <span className="w-2 h-2 rounded-full bg-[#058E63]" />
             {badgeText}
           </div>
 
           {preorderSettings.showCountdown && (
-            <div className="bg-black/35 backdrop-blur-xs border border-white/15 px-4 py-2.5 rounded-2xl flex items-center gap-3 self-start sm:self-auto">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
-                <Clock className="w-4 h-4" />
+            <div className="bg-white border border-emerald-200/90 px-4 py-2.5 rounded-2xl flex items-center gap-3 self-start sm:self-auto">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#046245]">
+                <Clock className="w-4 h-4 text-[#058E63]" />
                 <span className="hidden sm:inline">{p.cutoffShort}</span>
               </div>
               {countdown.isExpired ||
               preorderSettings.batchStatus !== "booking_open" ? (
-                <span className="text-xs font-bold text-stone-200">
+                <span className="text-xs font-bold text-[#B45309]">
                   {closedMessage}
                 </span>
               ) : (
-                <div className="flex items-center gap-1 font-mono text-xs sm:text-sm font-extrabold text-amber-300">
-                  <span className="px-1.5 py-0.5 rounded bg-white/10">
+                <div className="flex items-center gap-1 font-mono text-xs sm:text-sm font-bold text-[#046245]">
+                  <span className="px-2 py-0.5 rounded-md bg-[#ECF8F3]">
                     {pad2(countdown.days)}
                     {cu.d}
                   </span>
-                  <span>:</span>
-                  <span className="px-1.5 py-0.5 rounded bg-white/10">
+                  <span className="text-emerald-400">:</span>
+                  <span className="px-2 py-0.5 rounded-md bg-[#ECF8F3]">
                     {pad2(countdown.hours)}
                     {cu.h}
                   </span>
-                  <span>:</span>
-                  <span className="px-1.5 py-0.5 rounded bg-white/10">
+                  <span className="text-emerald-400">:</span>
+                  <span className="px-2 py-0.5 rounded-md bg-[#ECF8F3]">
                     {pad2(countdown.minutes)}
                     {cu.m}
                   </span>
-                  <span>:</span>
-                  <span className="px-1.5 py-0.5 rounded bg-[#C83E2B] text-white">
+                  <span className="text-emerald-400">:</span>
+                  <span className="px-2 py-0.5 rounded-md bg-[#D97706] text-white">
                     {pad2(countdown.seconds)}
                     {cu.s}
                   </span>
@@ -123,37 +122,45 @@ export default function PreOrdersPage() {
           )}
         </div>
 
-        <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold max-w-3xl leading-tight">
-          {headline}
-        </h1>
-        <p className="text-xs sm:text-base text-emerald-50/90 max-w-2xl leading-relaxed">
-          {subheadline}
-        </p>
+        <div className="space-y-2 max-w-3xl">
+          <h1 className="text-2xl sm:text-4xl font-extrabold text-stone-900 leading-tight tracking-tight">
+            {headline}
+          </h1>
+          <p className="text-xs sm:text-base text-stone-600 leading-relaxed">
+            {subheadline}
+          </p>
+        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-          <div className="bg-black/25 backdrop-blur-xs p-4 rounded-2xl border border-white/15 flex items-start gap-3">
-            <Calendar className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+          <div className="bg-white p-4 rounded-2xl border border-emerald-100/90 flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#ECF8F3] text-[#058E63] flex items-center justify-center shrink-0">
+              <Calendar className="w-4 h-4" />
+            </div>
             <div>
-              <h3 className="text-sm font-bold">{p.scheduleTitle}</h3>
-              <p className="text-xs text-emerald-100/80 mt-0.5">
+              <h3 className="text-sm font-bold text-stone-900">{p.scheduleTitle}</h3>
+              <p className="text-xs text-stone-500 mt-0.5">
                 {deliverySchedule}
               </p>
             </div>
           </div>
-          <div className="bg-black/25 backdrop-blur-xs p-4 rounded-2xl border border-white/15 flex items-start gap-3">
-            <Truck className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+          <div className="bg-white p-4 rounded-2xl border border-emerald-100/90 flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#ECF8F3] text-[#058E63] flex items-center justify-center shrink-0">
+              <Truck className="w-4 h-4" />
+            </div>
             <div>
-              <h3 className="text-sm font-bold">{p.deliveryTitle}</h3>
-              <p className="text-xs text-emerald-100/80 mt-0.5">
+              <h3 className="text-sm font-bold text-stone-900">{p.deliveryTitle}</h3>
+              <p className="text-xs text-stone-500 mt-0.5">
                 {deliveryCopy}
               </p>
             </div>
           </div>
-          <div className="bg-black/25 backdrop-blur-xs p-4 rounded-2xl border border-white/15 flex items-start gap-3">
-            <ShieldCheck className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+          <div className="bg-white p-4 rounded-2xl border border-emerald-100/90 flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#ECF8F3] text-[#058E63] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4" />
+            </div>
             <div>
-              <h3 className="text-sm font-bold">{paymentTitle}</h3>
-              <p className="text-xs text-emerald-100/80 mt-0.5">
+              <h3 className="text-sm font-bold text-stone-900">{paymentTitle}</h3>
+              <p className="text-xs text-stone-500 mt-0.5">
                 {p.paymentSubtitle}
               </p>
             </div>
@@ -162,19 +169,17 @@ export default function PreOrdersPage() {
       </div>
 
       {/* Active Pre-Order Batch Grid */}
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-[#C83E2B] flex items-center gap-1.5">
-              <Fish className="w-4 h-4" /> {p.gridEyebrow}
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 mt-1">
-              {p.gridTitle} ({toDigits(preorderProducts.length)})
-            </h2>
-          </div>
+      <div className="space-y-5">
+        <div>
+          <span className="text-xs font-bold text-[#058E63] flex items-center gap-1.5">
+            <Fish className="w-4 h-4" /> {p.gridEyebrow}
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 mt-0.5 tracking-tight">
+            {p.gridTitle} ({toDigits(preorderProducts.length)})
+          </h2>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-5">
           {preorderProducts.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}

@@ -478,25 +478,22 @@ function TrackOrderContent() {
   const supportPhoneDisplay = formatPhoneDisplay(supportPhoneRaw, locale);
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      {/* 1. Advance Search Card Header */}
-      <div className="bg-gradient-to-br from-[#0F3D2E] via-[#0C3225] to-[#082219] text-white rounded-3xl p-7 sm:p-10 shadow-2xl space-y-6 no-print border border-emerald-800/40 relative overflow-hidden">
-        {/* Subtle Background Glow */}
-        <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-amber-300 text-xs font-black uppercase tracking-wider">
-            <PackageSearch className="w-4 h-4 text-amber-400" />
+    <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+      {/* 1. Airy Hero-Matched Order Search Card */}
+      <div className="bg-gradient-to-br from-[#E9F7F1] via-[#F4FBF8] to-[#FFFDF7] border border-emerald-200/85 text-stone-900 rounded-2xl sm:rounded-3xl p-6 sm:p-9 space-y-5 no-print">
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-emerald-200 text-[#058E63] text-xs font-bold">
+            <PackageSearch className="w-3.5 h-3.5" />
             <span>{t.heroBadge}</span>
           </div>
 
-          <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
             {t.heroTitle}
           </h1>
 
-          <p className="text-xs sm:text-sm text-emerald-100/85 max-w-2xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-stone-600 max-w-2xl leading-relaxed">
             {t.heroDescPrefix}{" "}
-            <code className="px-2 py-0.5 rounded bg-white/15 font-mono text-amber-300 font-bold">
+            <code className="px-2 py-0.5 rounded bg-white border border-emerald-200 font-mono text-[#046245] font-bold">
               SB-YYMM-XXXXXXXXXX
             </code>
             {t.heroDescSuffix}
@@ -505,7 +502,7 @@ function TrackOrderContent() {
 
         <form
           onSubmit={handleSearch}
-          className="relative z-10 grid grid-cols-1 sm:grid-cols-12 gap-3"
+          className="grid grid-cols-1 sm:grid-cols-12 gap-3"
         >
           <input
             type="text"
@@ -515,7 +512,7 @@ function TrackOrderContent() {
               setOrderCodeInput(toAsciiDigits(e.target.value).toUpperCase())
             }
             placeholder={t.orderIdPlaceholder}
-            className="sm:col-span-6 px-4 py-3.5 rounded-2xl bg-white text-stone-900 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-400 shadow-inner"
+            className="sm:col-span-6 px-4 py-3 rounded-xl bg-white border border-emerald-200/90 text-stone-900 text-sm font-mono uppercase focus:outline-none focus:border-[#058E63] focus:ring-2 focus:ring-[#058E63]/15"
           />
           <input
             type="text"
@@ -526,12 +523,12 @@ function TrackOrderContent() {
               setPhoneLast4(toAsciiDigits(e.target.value).replace(/\D/g, ""))
             }
             placeholder={t.phoneLast4Placeholder}
-            className="sm:col-span-4 px-4 py-3.5 rounded-2xl bg-white text-stone-900 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-400 shadow-inner"
+            className="sm:col-span-4 px-4 py-3 rounded-xl bg-white border border-emerald-200/90 text-stone-900 text-xs sm:text-sm font-mono focus:outline-none focus:border-[#058E63] focus:ring-2 focus:ring-[#058E63]/15"
           />
           <button
             type="submit"
             disabled={loadingTrack}
-            className="sm:col-span-2 py-3.5 px-5 rounded-2xl bg-[#C83E2B] hover:bg-[#b03221] disabled:opacity-60 text-white font-black text-sm transition cursor-pointer flex items-center justify-center gap-2 shadow-lg"
+            className="sm:col-span-2 py-3 px-5 rounded-xl bg-[#058E63] hover:bg-[#047852] disabled:opacity-60 text-white font-bold text-sm transition cursor-pointer flex items-center justify-center gap-2"
           >
             {loadingTrack ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -545,9 +542,9 @@ function TrackOrderContent() {
         </form>
 
         {/* Security & Anti-Harvesting Privacy Notice */}
-        <div className="relative z-10 flex flex-wrap items-center gap-2 text-xs text-emerald-200/90 pt-1">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 pt-1">
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <Lock className="w-3.5 h-3.5 text-[#058E63] shrink-0" />
             <span>{t.privacyGuard}</span>
           </span>
         </div>
@@ -569,11 +566,11 @@ function TrackOrderContent() {
       {qrSubmitted && (
         <div className="p-6 rounded-3xl bg-emerald-50 border-2 border-emerald-600/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print shadow-sm">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#0F3D2E] text-emerald-300 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-[#058E63] text-emerald-300 flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <h2 className="text-base sm:text-lg font-black text-[#0F3D2E]">
+              <h2 className="text-base sm:text-lg font-black text-[#058E63]">
                 {t.qrSubmittedTitle}
               </h2>
               <p className="text-xs sm:text-sm text-stone-700 leading-relaxed">
@@ -585,7 +582,7 @@ function TrackOrderContent() {
             <button
               type="button"
               onClick={() => setIsReceiptModalOpen(true)}
-              className="px-4 py-2.5 rounded-2xl bg-[#0F3D2E] hover:bg-[#165b44] text-white text-xs font-black shrink-0 cursor-pointer transition shadow-md flex items-center justify-center gap-2 self-start sm:self-center"
+              className="px-4 py-2.5 rounded-2xl bg-[#058E63] hover:bg-[#047852] text-white text-xs font-black shrink-0 cursor-pointer transition shadow-md flex items-center justify-center gap-2 self-start sm:self-center"
             >
               <FileText className="w-4 h-4 text-emerald-300" />
               <span>{t.viewDownloadReceiptBtn}</span>
@@ -597,11 +594,11 @@ function TrackOrderContent() {
       {paymentStatusParam === "success" && (
         <div className="p-6 rounded-3xl bg-emerald-50 border-2 border-emerald-600/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print shadow-sm">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#0F3D2E] text-emerald-300 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-[#058E63] text-emerald-300 flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <h2 className="text-lg font-black text-[#0F3D2E]">
+              <h2 className="text-lg font-black text-[#058E63]">
                 {t.paymentSuccessTitlePrefix} {gatewayDisplayName}{" "}
                 {t.paymentSuccessTitleSuffix}
               </h2>
@@ -614,7 +611,7 @@ function TrackOrderContent() {
             <button
               type="button"
               onClick={() => setIsReceiptModalOpen(true)}
-              className="px-4 py-2.5 rounded-2xl bg-[#0F3D2E] hover:bg-[#165b44] text-white text-xs font-black shrink-0 cursor-pointer transition shadow-md flex items-center justify-center gap-2 self-start sm:self-center"
+              className="px-4 py-2.5 rounded-2xl bg-[#058E63] hover:bg-[#047852] text-white text-xs font-black shrink-0 cursor-pointer transition shadow-md flex items-center justify-center gap-2 self-start sm:self-center"
             >
               <FileText className="w-4 h-4 text-emerald-300" />
               <span>{t.downloadMoneyReceiptBtn}</span>
@@ -673,11 +670,11 @@ function TrackOrderContent() {
       {justOrdered && activeOrder && (
         <div className="p-6 rounded-3xl bg-emerald-50 border-2 border-emerald-600/40 flex flex-col md:flex-row md:items-center justify-between gap-4 no-print shadow-sm">
           <div className="flex items-start gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-[#0F3D2E] text-amber-300 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-[#058E63] text-amber-300 flex items-center justify-center shrink-0">
               <Sparkles className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-lg font-black text-[#0F3D2E]">
+              <h2 className="text-lg font-black text-[#058E63]">
                 {t.justOrderedTitle}
               </h2>
               <p className="text-xs sm:text-sm text-stone-700 mt-0.5">
@@ -693,14 +690,14 @@ function TrackOrderContent() {
             <button
               type="button"
               onClick={() => setIsReceiptModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0F3D2E] hover:bg-[#165b44] text-white text-xs font-black shadow-md transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white text-xs font-black shadow-md transition cursor-pointer"
             >
               <FileText className="w-4 h-4 text-emerald-300" />
               <span>{t.viewReceiptMemoBtn}</span>
             </button>
             <button
               onClick={() => handleCopyCode(activeOrder.orderCode)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-emerald-300 text-xs font-black text-[#0F3D2E] hover:bg-emerald-100 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-emerald-300 text-xs font-black text-[#058E63] hover:bg-emerald-100 transition cursor-pointer"
             >
               {copied ? (
                 <>
@@ -860,7 +857,7 @@ function TrackOrderContent() {
               <button
                 type="button"
                 onClick={() => setIsReceiptModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F3D2E] hover:bg-[#165b44] text-white text-xs font-bold transition cursor-pointer shadow-xs"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white text-xs font-bold transition cursor-pointer shadow-xs"
               >
                 <FileText className="w-3.5 h-3.5 text-amber-300" />
                 <span>{t.officialReceiptBtn}</span>
@@ -963,19 +960,19 @@ function TrackOrderContent() {
             </div>
 
             {/* Verified Payment Ledger */}
-            <div className="p-6 rounded-3xl bg-[#0F3D2E] text-white shadow-xs space-y-3.5">
+            <div className="p-6 rounded-2xl bg-[#045D41] text-white space-y-3.5">
               <div className="flex items-center justify-between gap-2">
-                <h4 className="text-xs font-black uppercase tracking-wider text-emerald-300">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-200">
                   {t.ledgerHeading}
                 </h4>
                 <span
-                  className={`px-3 py-0.5 rounded-full text-[11px] font-black uppercase ${
+                  className={`px-3 py-0.5 rounded-full text-[11px] font-bold uppercase ${
                     activeOrder.paymentStatus === "paid"
-                      ? "bg-emerald-400 text-stone-950"
+                      ? "bg-emerald-300 text-[#034933]"
                       : activeOrder.paymentStatus === "review_pending"
-                      ? "bg-amber-400 text-stone-950 animate-pulse"
+                      ? "bg-amber-300 text-stone-950"
                       : activeOrder.paymentStatus === "advance_paid"
-                      ? "bg-amber-400 text-stone-950"
+                      ? "bg-amber-300 text-stone-950"
                       : "bg-white/15 text-white"
                   }`}
                 >
@@ -1108,7 +1105,7 @@ function TrackOrderContent() {
           <div className="p-6 sm:p-8 rounded-3xl bg-white border border-stone-200/90 shadow-xs space-y-5 no-print">
             <div className="flex items-center justify-between gap-2">
               <div className="space-y-0.5">
-                <span className="text-xs font-black uppercase tracking-wider text-[#0F3D2E] flex items-center gap-1.5">
+                <span className="text-xs font-black uppercase tracking-wider text-[#058E63] flex items-center gap-1.5">
                   <ShoppingBag className="w-4 h-4 text-emerald-700" />
                   {t.itemsBadge}
                 </span>
@@ -1153,11 +1150,11 @@ function TrackOrderContent() {
                   >
                     <div className="flex items-start sm:items-center gap-4">
                       {item.productImage && (
-                        <div className="w-16 h-16 rounded-2xl overflow-hidden bg-stone-950 p-0.5 border border-stone-200 shrink-0 relative">
+                        <div className="w-16 h-16 rounded-xl overflow-hidden bg-[#F4F8F6] p-1 border border-stone-200/80 shrink-0 relative">
                           <img
                             src={item.productImage}
                             alt={displayTitle}
-                            className="w-full h-full object-cover rounded-xl"
+                            className="w-full h-full object-contain rounded-lg"
                           />
                         </div>
                       )}

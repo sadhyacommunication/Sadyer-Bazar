@@ -264,19 +264,19 @@ export default function OrderReceiptModal({
               className="absolute inset-0 pointer-events-none select-none flex items-center justify-center z-0 overflow-hidden"
             >
               <div className="transform -rotate-12 opacity-[0.06] text-center space-y-4 max-w-sm">
-                <div className="w-80 h-80 rounded-full border-8 border-dashed border-[#0F3D2E] flex flex-col items-center justify-center mx-auto p-4">
-                  <Leaf className="w-20 h-20 text-[#0F3D2E] mb-2" />
-                  <span className="text-3xl font-black text-[#0F3D2E] tracking-tight leading-none">
+                <div className="w-80 h-80 rounded-full border-8 border-dashed border-[#045D41] flex flex-col items-center justify-center mx-auto p-4">
+                  <Leaf className="w-20 h-20 text-[#045D41] mb-2" />
+                  <span className="text-3xl font-black text-[#045D41] tracking-tight leading-none">
                     {brandName}
                   </span>
-                  <span className="text-sm font-extrabold text-[#C83E2B] leading-tight mt-2 uppercase tracking-wider">
+                  <span className="text-sm font-extrabold text-[#D95D24] leading-tight mt-2 uppercase tracking-wider">
                     {t.watermarkSub}
                   </span>
-                  <span className="text-xs font-black text-[#0F3D2E] tracking-wider mt-3">
+                  <span className="text-xs font-black text-[#045D41] tracking-wider mt-3">
                     {brandSlogan}
                   </span>
                 </div>
-                <p className="text-xs font-black uppercase tracking-widest text-[#0F3D2E]">
+                <p className="text-xs font-black uppercase tracking-widest text-[#045D41]">
                   {t.watermarkCert}
                 </p>
               </div>
@@ -285,7 +285,7 @@ export default function OrderReceiptModal({
             {/* Receipt Content */}
             <div className="relative z-10 space-y-6 text-xs sm:text-sm">
               {/* 1. Official Header */}
-              <div className="border-b-2 border-[#0F3D2E] pb-6 flex flex-col sm:flex-row items-start justify-between gap-4">
+              <div className="border-b-2 border-[#045D41] pb-6 flex flex-col sm:flex-row items-start justify-between gap-4">
                 <div className="flex items-start gap-3.5">
                   {settings.logoMode === "custom" && settings.logoUrl ? (
                     <div className="w-14 h-14 rounded-2xl bg-white border border-stone-200 shadow-xs flex items-center justify-center p-1.5 shrink-0 overflow-hidden">
@@ -296,19 +296,19 @@ export default function OrderReceiptModal({
                       />
                     </div>
                   ) : (
-                    <div className="w-14 h-14 rounded-full bg-white border-2 border-[#0F3D2E] shadow-xs flex flex-col items-center justify-center shrink-0">
+                    <div className="w-14 h-14 rounded-full bg-white border-2 border-[#045D41] shadow-xs flex flex-col items-center justify-center shrink-0">
                       <Leaf className="w-3.5 h-3.5 text-emerald-600 -mb-0.5" />
-                      <span className="text-[10px] font-black text-[#0F3D2E] leading-none">
+                      <span className="text-[10px] font-black text-[#045D41] leading-none">
                         {brandParts[0] || brandName}
                       </span>
-                      <span className="text-[9px] font-extrabold text-[#C83E2B] leading-tight">
+                      <span className="text-[9px] font-extrabold text-[#D95D24] leading-tight">
                         {brandParts.slice(1).join(" ")}
                       </span>
                     </div>
                   )}
 
                   <div className="space-y-0.5">
-                    <h1 className="text-xl sm:text-2xl font-black text-[#0F3D2E] tracking-tight">
+                    <h1 className="text-xl sm:text-2xl font-black text-[#045D41] tracking-tight">
                       {brandName}
                     </h1>
                     <p className="text-xs font-bold text-stone-600">
@@ -331,10 +331,10 @@ export default function OrderReceiptModal({
                 </div>
 
                 <div className="sm:text-right space-y-1 w-full sm:w-auto border-t sm:border-t-0 pt-3 sm:pt-0 border-stone-200">
-                  <span className="inline-block px-3 py-1 bg-[#0F3D2E] text-white text-[11px] font-black uppercase rounded-md tracking-wider shadow-2xs">
+                  <span className="inline-block px-3 py-1 bg-[#045D41] text-white text-[11px] font-black uppercase rounded-md tracking-wider shadow-2xs">
                     {t.invoiceBadge}
                   </span>
-                  <p className="text-base sm:text-lg font-black font-mono text-[#C83E2B]">
+                  <p className="text-base sm:text-lg font-black font-mono text-[#D95D24]">
                     #{order.orderCode}
                   </p>
                   <p className="text-xs text-stone-500 font-medium">
@@ -346,7 +346,7 @@ export default function OrderReceiptModal({
               {/* 2. Recipient & Shipping Information */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-stone-50/80 border border-stone-200/90 text-xs">
                 <div className="space-y-1">
-                  <h3 className="text-[11px] font-black uppercase tracking-wider text-[#0F3D2E] flex items-center gap-1.5">
+                  <h3 className="text-[11px] font-black uppercase tracking-wider text-[#045D41] flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
                     <span>{t.billedToHeading}</span>
                   </h3>
@@ -379,7 +379,7 @@ export default function OrderReceiptModal({
                   </h3>
                   <p>
                     {t.orderStatusLabel}{" "}
-                    <span className="font-black uppercase text-[#0F3D2E]">
+                    <span className="font-black uppercase text-[#045D41]">
                       {orderStatusMap[order.orderStatus] ?? order.orderStatus}
                     </span>
                   </p>
@@ -415,20 +415,20 @@ export default function OrderReceiptModal({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse border border-stone-300 text-xs">
                   <thead>
-                    <tr className="bg-[#0F3D2E] text-white uppercase text-[11px] font-bold">
-                      <th className="p-2.5 border-r border-[#165b44] w-10 text-center">
+                    <tr className="bg-[#045D41] text-white uppercase text-[11px] font-bold">
+                      <th className="p-2.5 border-r border-[#058E63] w-10 text-center">
                         {t.tableColNum}
                       </th>
-                      <th className="p-2.5 border-r border-[#165b44]">
+                      <th className="p-2.5 border-r border-[#058E63]">
                         {t.tableColItem}
                       </th>
-                      <th className="p-2.5 border-r border-[#165b44] w-24 text-center">
+                      <th className="p-2.5 border-r border-[#058E63] w-24 text-center">
                         {t.tableColPack}
                       </th>
-                      <th className="p-2.5 border-r border-[#165b44] w-16 text-center">
+                      <th className="p-2.5 border-r border-[#058E63] w-16 text-center">
                         {t.tableColQty}
                       </th>
-                      <th className="p-2.5 border-r border-[#165b44] w-24 text-right">
+                      <th className="p-2.5 border-r border-[#058E63] w-24 text-right">
                         {t.tableColUnit}
                       </th>
                       <th className="p-2.5 w-24 text-right">
@@ -503,12 +503,12 @@ export default function OrderReceiptModal({
                       {qrSvgPath ? (
                         <svg
                           viewBox="0 0 116 116"
-                          className="w-full h-full text-[#0F3D2E] fill-current"
+                          className="w-full h-full text-[#045D41] fill-current"
                         >
                           <path d={qrSvgPath} />
                         </svg>
                       ) : (
-                        <QrCode className="w-12 h-12 text-[#0F3D2E]" />
+                        <QrCode className="w-12 h-12 text-[#045D41]" />
                       )}
                     </div>
 
@@ -570,7 +570,7 @@ export default function OrderReceiptModal({
 
                   <div className="flex justify-between text-stone-900 font-bold border-t border-stone-300 pt-2 text-sm">
                     <span>{t.invoiceTotalLabel}</span>
-                    <span className="font-mono font-black text-[#0F3D2E]">
+                    <span className="font-mono font-black text-[#045D41]">
                       {formatPrice(order.totalAmount, locale)}
                     </span>
                   </div>
@@ -583,10 +583,10 @@ export default function OrderReceiptModal({
                   </div>
 
                   <div className="flex justify-between text-stone-900 font-black border-t-2 border-stone-900 pt-2 text-sm bg-amber-50/60 p-2 rounded-xl">
-                    <span className="text-[#C83E2B]">
+                    <span className="text-[#D95D24]">
                       {t.dueOnDeliveryLabel}
                     </span>
-                    <span className="font-mono text-base text-[#C83E2B]">
+                    <span className="font-mono text-base text-[#D95D24]">
                       {formatPrice(order.dueAmount, locale)}
                     </span>
                   </div>
@@ -614,7 +614,7 @@ export default function OrderReceiptModal({
               {/* 6. Footer Notes */}
               <div className="border-t border-stone-200 pt-4 text-center text-[11px] text-stone-500 space-y-1">
                 <p>{t.footerLine1}</p>
-                <p className="font-bold text-[#0F3D2E]">
+                <p className="font-bold text-[#045D41]">
                   {brandName} — {brandSlogan}. {t.helplinePrefix}{" "}
                   {supportPhoneDisplay}
                 </p>

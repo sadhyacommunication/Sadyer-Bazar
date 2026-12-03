@@ -7,7 +7,6 @@ import {
   Truck,
   Lock,
   ArrowLeft,
-  Zap,
   AlertCircle,
   Loader2,
   Banknote,
@@ -633,7 +632,7 @@ export default function CheckoutPage() {
   if (cart.length === 0 && !redirectingGateway) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-20 text-center space-y-5">
-        <div className="w-16 h-16 rounded-full bg-emerald-100 text-[#0F3D2E] flex items-center justify-center mx-auto">
+        <div className="w-16 h-16 rounded-full bg-[#ECF8F3] text-[#058E63] flex items-center justify-center mx-auto">
           <Truck className="w-8 h-8" />
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900">
@@ -644,7 +643,7 @@ export default function CheckoutPage() {
         </p>
         <LocaleLink
           href="/shop"
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#0F3D2E] text-white text-sm font-bold"
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white text-sm font-bold transition"
         >
           <ArrowLeft className="w-4 h-4" /> {t.empty.cta}
         </LocaleLink>
@@ -653,16 +652,16 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+    <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
       {/* Page Title */}
       <div className="mb-8">
         <LocaleLink
           href="/shop"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F3D2E] hover:underline mb-2"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#058E63] hover:underline mb-2"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> {t.header.backToShop}
         </LocaleLink>
-        <h1 className="text-2xl sm:text-4xl font-extrabold text-stone-900">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
           {t.header.title}
         </h1>
         <p className="text-xs sm:text-sm text-stone-600 mt-1">
@@ -693,15 +692,15 @@ export default function CheckoutPage() {
         {/* Left 7 Columns: Customer Delivery Details & Payment Choice */}
         <div className="lg:col-span-7 space-y-6">
           {/* Step 1: Delivery Zone Selector (Inside Dhaka vs Outside Dhaka) */}
-          <div className="bg-white rounded-3xl border border-stone-200/90 p-6 sm:p-7 shadow-2xs space-y-4">
+          <div className="bg-white rounded-2xl border border-stone-200/85 p-6 sm:p-7 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base sm:text-lg font-extrabold text-stone-900 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-[#0F3D2E] text-white text-xs flex items-center justify-center">
+                <span className="w-6 h-6 rounded-full bg-[#058E63] text-white text-xs flex items-center justify-center">
                   {toLocaleDigits(1, locale)}
                 </span>
                 {t.step1.title}
               </h2>
-              <span className="text-xs font-semibold text-emerald-700">
+              <span className="text-xs font-semibold text-[#058E63]">
                 {t.step1.freeOverPrefix}{" "}
                 {formatPrice(settings.freeDeliveryThreshold, locale)}
               </span>
@@ -711,10 +710,10 @@ export default function CheckoutPage() {
               <button
                 type="button"
                 onClick={() => handleZoneChange("inside_dhaka")}
-                className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer flex items-center justify-between ${
+                className={`p-4 rounded-xl border-2 text-left transition cursor-pointer flex items-center justify-between ${
                   deliveryZone === "inside_dhaka"
-                    ? "border-[#0F3D2E] bg-emerald-50/60"
-                    : "border-stone-200 hover:border-stone-300"
+                    ? "border-[#058E63] bg-[#ECF8F3]/60"
+                    : "border-stone-200 hover:border-emerald-300"
                 }`}
               >
                 <div>
@@ -725,7 +724,7 @@ export default function CheckoutPage() {
                     {t.step1.insideDesc}
                   </p>
                 </div>
-                <span className="text-lg font-extrabold text-[#0F3D2E]">
+                <span className="text-lg font-extrabold text-[#058E63]">
                   {formatPrice(settings.insideDhakaFee, locale)}
                 </span>
               </button>
@@ -733,10 +732,10 @@ export default function CheckoutPage() {
               <button
                 type="button"
                 onClick={() => handleZoneChange("outside_dhaka")}
-                className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer flex items-center justify-between ${
+                className={`p-4 rounded-xl border-2 text-left transition cursor-pointer flex items-center justify-between ${
                   deliveryZone === "outside_dhaka"
-                    ? "border-[#0F3D2E] bg-emerald-50/60"
-                    : "border-stone-200 hover:border-stone-300"
+                    ? "border-[#058E63] bg-[#ECF8F3]/60"
+                    : "border-stone-200 hover:border-emerald-300"
                 }`}
               >
                 <div>
@@ -747,7 +746,7 @@ export default function CheckoutPage() {
                     {t.step1.outsideDesc}
                   </p>
                 </div>
-                <span className="text-lg font-extrabold text-[#0F3D2E]">
+                <span className="text-lg font-extrabold text-[#058E63]">
                   {formatPrice(settings.outsideDhakaFee, locale)}
                 </span>
               </button>
@@ -755,9 +754,9 @@ export default function CheckoutPage() {
           </div>
 
           {/* Step 2: Customer Name, Phone & Full Address */}
-          <div className="bg-white rounded-3xl border border-stone-200/90 p-6 sm:p-7 shadow-2xs space-y-4">
+          <div className="bg-white rounded-2xl border border-stone-200/85 p-6 sm:p-7 space-y-4">
             <h2 className="text-base sm:text-lg font-extrabold text-stone-900 flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-[#0F3D2E] text-white text-xs flex items-center justify-center">
+              <span className="w-6 h-6 rounded-full bg-[#058E63] text-white text-xs flex items-center justify-center">
                 {toLocaleDigits(2, locale)}
               </span>
               {t.step2.title}
@@ -785,7 +784,7 @@ export default function CheckoutPage() {
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder={t.step2.namePlaceholder}
-                  className="w-full px-4 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-[#0F3D2E]"
+                  className="w-full px-4 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-[#058E63]"
                 />
               </div>
 
@@ -799,7 +798,7 @@ export default function CheckoutPage() {
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder={t.step2.phonePlaceholder}
-                  className="w-full px-4 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-[#0F3D2E]"
+                  className="w-full px-4 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-[#058E63]"
                 />
               </div>
             </div>
@@ -818,7 +817,7 @@ export default function CheckoutPage() {
                     ? t.step2.districtInsidePlaceholder
                     : t.step2.districtOutsidePlaceholder
                 }
-                className="w-full px-4 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-[#0F3D2E]"
+                className="w-full px-4 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-[#058E63]"
               />
             </div>
 
@@ -832,7 +831,7 @@ export default function CheckoutPage() {
                 value={customerAddress}
                 onChange={(e) => setCustomerAddress(e.target.value)}
                 placeholder={t.step2.addressPlaceholder}
-                className="w-full px-4 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-[#0F3D2E]"
+                className="w-full px-4 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-[#058E63]"
               />
             </div>
 
@@ -845,22 +844,22 @@ export default function CheckoutPage() {
                 value={customerNote}
                 onChange={(e) => setCustomerNote(e.target.value)}
                 placeholder={t.step2.notePlaceholder}
-                className="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-[#0F3D2E]"
+                className="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-[#058E63]"
               />
             </div>
           </div>
 
           {/* Step 3: Payment Method Selection */}
-          <div className="bg-white rounded-3xl border border-stone-200/90 p-6 sm:p-7 shadow-2xs space-y-5">
+          <div className="bg-white rounded-2xl border border-stone-200/85 p-6 sm:p-7 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base sm:text-lg font-extrabold text-stone-900 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-[#0F3D2E] text-white text-xs flex items-center justify-center">
+                <span className="w-6 h-6 rounded-full bg-[#058E63] text-white text-xs flex items-center justify-center">
                   {toLocaleDigits(3, locale)}
                 </span>
                 {t.step3.title}
               </h2>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-black">
-                <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECF8F3] border border-emerald-200 text-[#046245] text-xs font-bold">
+                <span className="w-2 h-2 rounded-full bg-[#058E63]" />
                 {paymentMethod === "cod"
                   ? t.step3.codStatusBadge
                   : t.step3.qrStatusBadge}
@@ -876,22 +875,22 @@ export default function CheckoutPage() {
                   setPaymentMethod("cod");
                   setPaymentPlan("cod");
                 }}
-                className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer space-y-1.5 relative overflow-hidden ${
+                className={`p-4 rounded-xl border-2 text-left transition cursor-pointer space-y-1.5 relative overflow-hidden ${
                   paymentMethod === "cod"
-                    ? "border-[#0F3D2E] bg-emerald-50/70 ring-2 ring-emerald-600/20 shadow-xs"
-                    : "border-stone-200 hover:border-stone-300 bg-white"
+                    ? "border-[#058E63] bg-[#ECF8F3]/60"
+                    : "border-stone-200 hover:border-emerald-300 bg-white"
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="px-2 py-0.5 rounded-md bg-[#0F3D2E] text-white text-[10px] font-extrabold uppercase">
+                  <span className="px-2 py-0.5 rounded-md bg-[#058E63] text-white text-[10px] font-bold uppercase">
                     {t.step3.codPill}
                   </span>
-                  <Banknote className="w-5 h-5 text-[#0F3D2E]" />
+                  <Banknote className="w-5 h-5 text-[#058E63]" />
                 </div>
                 <p className="text-sm font-extrabold text-stone-900">
                   {t.step3.codTitle}
                 </p>
-                <p className="text-xs text-emerald-900 font-bold">
+                <p className="text-xs text-[#046245] font-semibold">
                   {t.step3.codHighlight}
                 </p>
                 <p className="text-[11px] text-stone-500">
@@ -906,22 +905,22 @@ export default function CheckoutPage() {
                   setPaymentMethod("qr_pay");
                   setPaymentPlan("full");
                 }}
-                className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer space-y-1.5 relative overflow-hidden ${
+                className={`p-4 rounded-xl border-2 text-left transition cursor-pointer space-y-1.5 relative overflow-hidden ${
                   paymentMethod === "qr_pay"
-                    ? "border-[#0F3D2E] bg-emerald-50/70 ring-2 ring-emerald-600/20 shadow-xs"
-                    : "border-stone-200 hover:border-stone-300 bg-white"
+                    ? "border-[#058E63] bg-[#ECF8F3]/60"
+                    : "border-stone-200 hover:border-emerald-300 bg-white"
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="px-2 py-0.5 rounded-md bg-emerald-700 text-white text-[10px] font-extrabold uppercase">
+                  <span className="px-2 py-0.5 rounded-md bg-[#047852] text-white text-[10px] font-bold uppercase">
                     {t.step3.qrPill}
                   </span>
-                  <QrCode className="w-5 h-5 text-[#0F3D2E]" />
+                  <QrCode className="w-5 h-5 text-[#058E63]" />
                 </div>
                 <p className="text-sm font-extrabold text-stone-900">
                   {t.step3.qrTitle}
                 </p>
-                <p className="text-xs text-emerald-900 font-bold">
+                <p className="text-xs text-[#046245] font-semibold">
                   {t.step3.qrHighlight}
                 </p>
                 <p className="text-[11px] text-stone-500">
@@ -979,12 +978,12 @@ export default function CheckoutPage() {
 
             {/* Mode-Specific Content: Bangla QR Interactive Scan & Pay Panel */}
             {paymentMethod === "qr_pay" && (
-              <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-stone-50 to-emerald-50/40 border-2 border-[#0F3D2E]/30 space-y-5">
+              <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-stone-50 to-emerald-50/40 border-2 border-[#058E63]/30 space-y-5">
                 {/* Header & Badges */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200/80 pb-4">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-md bg-[#0F3D2E] text-white text-[10px] font-extrabold uppercase">
+                      <span className="px-2 py-0.5 rounded-md bg-[#058E63] text-white text-[10px] font-extrabold uppercase">
                         {t.step3.qrPanel.badge}
                       </span>
                       <span className="text-xs font-bold text-emerald-900">
@@ -1000,7 +999,7 @@ export default function CheckoutPage() {
                     <span className="text-[10px] uppercase font-bold text-emerald-800 block">
                       {t.step3.qrPanel.totalBillLabel}
                     </span>
-                    <span className="text-lg font-black text-[#0F3D2E]">
+                    <span className="text-lg font-black text-[#058E63]">
                       {formatPrice(totalAmount, locale)}
                     </span>
                   </div>
@@ -1047,7 +1046,7 @@ export default function CheckoutPage() {
 
                     <div className="space-y-2.5 text-xs text-stone-700">
                       <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-white border border-stone-200/80">
-                        <span className="w-5 h-5 rounded-full bg-[#0F3D2E] text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        <span className="w-5 h-5 rounded-full bg-[#058E63] text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                           {toLocaleDigits(1, locale)}
                         </span>
                         <div className="leading-snug">
@@ -1059,7 +1058,7 @@ export default function CheckoutPage() {
                       </div>
 
                       <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-white border border-stone-200/80">
-                        <span className="w-5 h-5 rounded-full bg-[#0F3D2E] text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        <span className="w-5 h-5 rounded-full bg-[#058E63] text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                           {toLocaleDigits(2, locale)}
                         </span>
                         <div className="leading-snug">
@@ -1071,7 +1070,7 @@ export default function CheckoutPage() {
                       </div>
 
                       <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-white border border-stone-200/80">
-                        <span className="w-5 h-5 rounded-full bg-[#0F3D2E] text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        <span className="w-5 h-5 rounded-full bg-[#058E63] text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                           {toLocaleDigits(3, locale)}
                         </span>
                         <div className="leading-snug">
@@ -1112,7 +1111,7 @@ export default function CheckoutPage() {
                               | "other"
                           )
                         }
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold text-stone-800 focus:outline-none focus:border-[#0F3D2E]"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold text-stone-800 focus:outline-none focus:border-[#058E63]"
                       >
                         <option value="bkash">
                           {t.step3.qrPanel.channels.bkash}
@@ -1154,7 +1153,7 @@ export default function CheckoutPage() {
                         value={manualPaySender}
                         onChange={(e) => setManualPaySender(e.target.value)}
                         placeholder={t.step3.qrPanel.senderPlaceholder}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-medium focus:outline-none focus:border-[#0F3D2E]"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-medium focus:outline-none focus:border-[#058E63]"
                       />
                     </div>
 
@@ -1176,7 +1175,7 @@ export default function CheckoutPage() {
                             )
                           }
                           placeholder={t.step3.qrPanel.trxPlaceholder}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-mono font-bold tracking-wider text-stone-900 focus:outline-none focus:border-[#0F3D2E]"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-mono font-bold tracking-wider text-stone-900 focus:outline-none focus:border-[#058E63]"
                         />
                       </div>
                       <p className="text-[10px] text-stone-500 mt-1">
@@ -1263,7 +1262,7 @@ export default function CheckoutPage() {
                   <img
                     src={item.image}
                     alt={displayTitle}
-                    className="w-14 h-14 rounded-xl object-contain bg-stone-950 p-0.5 border border-stone-200 shrink-0"
+                    className="w-14 h-14 rounded-xl object-contain bg-[#F4F8F6] p-1 border border-stone-200/80 shrink-0"
                   />
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-bold text-stone-900 truncate">
@@ -1283,9 +1282,9 @@ export default function CheckoutPage() {
           </div>
 
           {/* Server-Validated Promo / Coupon Code Input */}
-          <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-stone-200/90 space-y-2.5">
-            <label className="text-xs font-extrabold uppercase tracking-wider text-stone-700 flex items-center gap-1.5">
-              <Tag className="w-3.5 h-3.5 text-[#C83E2B]" />
+          <div className="p-4 rounded-xl bg-[#F8FBF9] border border-emerald-100 space-y-2.5">
+            <label className="text-xs font-bold text-stone-700 flex items-center gap-1.5">
+              <Tag className="w-3.5 h-3.5 text-[#058E63]" />
               {t.summary.promoHeading}
             </label>
             <div className="flex gap-2">
@@ -1296,12 +1295,12 @@ export default function CheckoutPage() {
                   setCouponInput(toAsciiDigits(e.target.value).toUpperCase())
                 }
                 placeholder={t.summary.promoPlaceholder}
-                className="flex-1 px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-xs font-mono uppercase focus:outline-none focus:border-[#0F3D2E]"
+                className="flex-1 px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-xs font-mono uppercase focus:outline-none focus:border-[#058E63]"
               />
               <button
                 type="button"
                 onClick={() => handleApplyCoupon()}
-                className="px-4 py-2 rounded-xl bg-[#0F3D2E] hover:bg-[#165b44] text-white text-xs font-extrabold transition cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white text-xs font-bold transition cursor-pointer"
               >
                 {t.summary.applyBtn}
               </button>
@@ -1389,14 +1388,14 @@ export default function CheckoutPage() {
             </div>
             <div className="flex justify-between text-base font-extrabold text-stone-900 pt-2 border-t border-stone-200">
               <span>{t.summary.totalPayable}</span>
-              <span className="text-xl text-[#0F3D2E]">
+              <span className="text-xl text-[#058E63]">
                 {formatPrice(totalAmount, locale)}
               </span>
             </div>
 
             {paymentMethod === "qr_pay" ? (
               <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1 text-xs">
-                <div className="flex justify-between font-bold text-[#0F3D2E]">
+                <div className="flex justify-between font-bold text-[#058E63]">
                   <span>{t.summary.qrBillLabel}</span>
                   <span>{formatPrice(totalAmount, locale)}</span>
                 </div>
@@ -1410,7 +1409,7 @@ export default function CheckoutPage() {
             ) : (
               paymentMethod !== "cod" && (
                 <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1 text-xs">
-                  <div className="flex justify-between font-bold text-[#0F3D2E]">
+                  <div className="flex justify-between font-bold text-[#058E63]">
                     <span>
                       {t.summary.payNowVia}{" "}
                       {paymentMethod === "bkash"
@@ -1459,7 +1458,7 @@ export default function CheckoutPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-4 px-6 rounded-2xl bg-[#C83E2B] hover:bg-[#ad3221] disabled:opacity-60 text-white font-extrabold text-sm sm:text-base shadow-xl shadow-red-950/15 flex items-center justify-center gap-2 transition cursor-pointer"
+            className="w-full py-3.5 px-6 rounded-xl bg-[#058E63] hover:bg-[#047852] disabled:opacity-60 text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer"
           >
             {submitting ? (
               <>
@@ -1467,20 +1466,17 @@ export default function CheckoutPage() {
                 <span>{t.summary.submittingBtn}</span>
               </>
             ) : (
-              <>
-                <Zap className="w-5 h-5 fill-current" />
-                <span>
-                  {paymentMethod === "cod"
-                    ? `${t.summary.confirmCodPrefix} (${formatPrice(totalAmount, locale)})`
-                    : paymentMethod === "qr_pay"
-                    ? `${t.summary.confirmQrPrefix} (${formatPrice(totalAmount, locale)})`
-                    : `${t.summary.payOnlinePrefix} ${formatPrice(payableOnlineNow, locale)} ${t.summary.payOnlineVia} ${
-                        paymentMethod === "bkash"
-                          ? t.step3.qrPanel.channels.bkash
-                          : t.step3.qrPanel.channels.nagad
-                      }`}
-                </span>
-              </>
+              <span>
+                {paymentMethod === "cod"
+                  ? `${t.summary.confirmCodPrefix} (${formatPrice(totalAmount, locale)})`
+                  : paymentMethod === "qr_pay"
+                  ? `${t.summary.confirmQrPrefix} (${formatPrice(totalAmount, locale)})`
+                  : `${t.summary.payOnlinePrefix} ${formatPrice(payableOnlineNow, locale)} ${t.summary.payOnlineVia} ${
+                      paymentMethod === "bkash"
+                        ? t.step3.qrPanel.channels.bkash
+                        : t.step3.qrPanel.channels.nagad
+                    }`}
+              </span>
             )}
           </button>
 

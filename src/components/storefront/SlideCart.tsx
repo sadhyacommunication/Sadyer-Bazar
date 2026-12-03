@@ -9,9 +9,7 @@ import {
   Plus,
   Minus,
   Truck,
-  Flame,
   ArrowRight,
-  Sparkles,
   ShieldCheck,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
@@ -62,16 +60,16 @@ export default function SlideCart() {
       {/* Backdrop */}
       <div
         onClick={() => setIsCartOpen(false)}
-        className="fixed inset-0 bg-stone-950/50 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-stone-950/45 backdrop-blur-xs transition-opacity"
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
-        <div className="w-screen max-w-full sm:max-w-md bg-[#FAF8F5] shadow-2xl flex flex-col justify-between border-l border-stone-200">
+        <div className="w-screen max-w-full sm:max-w-md bg-[#F8FBF9] shadow-2xl flex flex-col justify-between border-l border-emerald-100">
           {/* Header */}
-          <div className="p-5 bg-white border-b border-stone-200 flex items-center justify-between">
+          <div className="p-5 bg-white border-b border-stone-200/85 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-full bg-emerald-100 text-[#0F3D2E] flex items-center justify-center">
-                <ShoppingBag className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-full bg-[#ECF8F3] text-[#058E63] border border-emerald-100 flex items-center justify-center">
+                <ShoppingBag className="w-4 h-4" />
               </div>
               <div>
                 <h2 className="text-base font-bold text-stone-900">{c.title}</h2>
@@ -89,10 +87,10 @@ export default function SlideCart() {
 
           {/* Free Delivery Progress Bar */}
           {settings.enableFreeDelivery && (
-            <div className="px-5 py-3 bg-emerald-950 text-white">
+            <div className="px-5 py-3 bg-[#045D41] text-white">
               <div className="flex items-center justify-between text-xs mb-1.5">
                 <span className="flex items-center gap-1.5 font-medium">
-                  <Truck className="w-4 h-4 text-amber-400" />
+                  <Truck className="w-4 h-4 text-amber-300" />
                   {remainingForFree === 0 ? (
                     <span className="text-amber-300 font-bold">
                       {c.freeDeliveryUnlocked}
@@ -108,13 +106,13 @@ export default function SlideCart() {
                     </>
                   )}
                 </span>
-                <span className="font-bold text-emerald-300">
+                <span className="font-bold text-emerald-200">
                   {formatPercent(progressPercent)}
                 </span>
               </div>
-              <div className="w-full h-1.5 bg-emerald-900 rounded-full overflow-hidden">
+              <div className="w-full h-1.5 bg-white/20 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300"
+                  className="h-full bg-amber-400 transition-all duration-300"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
@@ -122,11 +120,11 @@ export default function SlideCart() {
           )}
 
           {/* Cart Items List */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          <div className="flex-1 overflow-y-auto p-5 space-y-3.5">
             {cart.length === 0 ? (
               <div className="text-center py-14 space-y-4">
-                <div className="w-16 h-16 rounded-full bg-stone-200/70 text-stone-500 flex items-center justify-center mx-auto">
-                  <ShoppingBag className="w-8 h-8" />
+                <div className="w-16 h-16 rounded-full bg-[#ECF8F3] text-[#058E63] flex items-center justify-center mx-auto">
+                  <ShoppingBag className="w-7 h-7" />
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-stone-800">
@@ -138,7 +136,7 @@ export default function SlideCart() {
                 </div>
                 <button
                   onClick={() => setIsCartOpen(false)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0F3D2E] text-white text-xs font-semibold hover:bg-[#165b44] transition cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#058E63] text-white text-xs font-semibold hover:bg-[#047852] transition cursor-pointer"
                 >
                   {c.browseFresh} <ArrowRight className="w-3.5 h-3.5" />
                 </button>
@@ -173,19 +171,19 @@ export default function SlideCart() {
                   return (
                     <div
                       key={item.cartItemId}
-                      className="bg-white p-3.5 rounded-2xl border border-stone-200/90 shadow-2xs flex gap-3.5"
+                      className="bg-white p-3.5 rounded-2xl border border-stone-200/85 flex gap-3.5"
                     >
                       <img
                         src={item.image}
                         alt={displayTitle}
-                        className="w-20 h-20 rounded-xl object-contain bg-stone-950 p-0.5 border border-stone-200 shrink-0"
+                        className="w-20 h-20 rounded-xl object-contain bg-[#F4F8F6] p-1 border border-stone-200/80 shrink-0"
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
                           <LocaleLink
                             href={`/product/${item.slug}`}
                             onClick={() => setIsCartOpen(false)}
-                            className="text-xs sm:text-sm font-bold text-stone-900 hover:text-[#0F3D2E] line-clamp-2 leading-snug"
+                            className="text-xs sm:text-sm font-bold text-stone-900 hover:text-[#058E63] line-clamp-2 leading-snug"
                           >
                             {displayTitle}
                           </LocaleLink>
@@ -200,12 +198,11 @@ export default function SlideCart() {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                          <span className="px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 text-[11px] font-semibold">
+                          <span className="px-2 py-0.5 rounded-md bg-[#F4F8F6] border border-emerald-100 text-stone-700 text-[11px] font-semibold">
                             {displayVariant}
                           </span>
                           {item.isPreorder && (
-                            <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px] font-bold flex items-center gap-0.5">
-                              <Flame className="w-2.5 h-2.5 fill-current" />{" "}
+                            <span className="px-2 py-0.5 rounded-md bg-[#FFF7EB] border border-amber-200 text-[#B45309] text-[10px] font-bold">
                               {c.preOrderBadge}
                             </span>
                           )}
@@ -218,7 +215,7 @@ export default function SlideCart() {
                         )}
 
                         <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-stone-100">
-                          <div className="inline-flex items-center border border-stone-200 rounded-lg bg-stone-50">
+                          <div className="inline-flex items-center border border-stone-200 rounded-lg bg-[#F8FBF9]">
                             <button
                               onClick={() =>
                                 updateCartQty(item.cartItemId, item.quantity - 1)
@@ -240,7 +237,7 @@ export default function SlideCart() {
                             </button>
                           </div>
 
-                          <span className="text-sm font-extrabold text-[#0F3D2E]">
+                          <span className="text-sm font-extrabold text-[#058E63]">
                             {formatPrice(item.unitPrice * item.quantity)}
                           </span>
                         </div>
@@ -251,22 +248,21 @@ export default function SlideCart() {
 
                 {/* Smart Upsell Card */}
                 {upsellProduct && upsellProduct.variants[0] && (
-                  <div className="mt-4 p-3.5 rounded-2xl bg-gradient-to-br from-amber-50 to-emerald-50/60 border border-amber-200/80">
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-900 mb-2">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                  <div className="mt-4 p-3.5 rounded-2xl bg-[#EFF8F4] border border-emerald-200/80">
+                    <div className="text-[11px] font-bold text-[#046245] mb-2">
                       {c.upsellHeading}
                     </div>
                     <div className="flex items-center gap-3">
                       <img
                         src={upsellProduct.primaryImage}
                         alt={pick(upsellProduct.title, upsellProduct.titleBn)}
-                        className="w-14 h-14 rounded-xl object-contain bg-stone-950 p-0.5 border border-amber-200 shrink-0"
+                        className="w-14 h-14 rounded-xl object-contain bg-white p-1 border border-emerald-100 shrink-0"
                       />
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-bold text-stone-900 line-clamp-1">
                           {pick(upsellProduct.title, upsellProduct.titleBn)}
                         </p>
-                        <p className="text-xs font-bold text-[#0F3D2E] mt-0.5">
+                        <p className="text-xs font-bold text-[#058E63] mt-0.5">
                           {formatPrice(upsellProduct.variants[0].price)} (
                           {pick(
                             upsellProduct.variants[0].label,
@@ -285,7 +281,7 @@ export default function SlideCart() {
                             true
                           )
                         }
-                        className="px-3 py-1.5 rounded-xl bg-[#0F3D2E] text-white text-xs font-bold hover:bg-[#165b44] transition shrink-0 cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-[#058E63] text-white text-xs font-bold hover:bg-[#047852] transition shrink-0 cursor-pointer"
                       >
                         {c.addPlus}
                       </button>
@@ -298,7 +294,7 @@ export default function SlideCart() {
 
           {/* Footer / 1-Click Checkout Trigger */}
           {cart.length > 0 && (
-            <div className="p-5 bg-white border-t border-stone-200 space-y-3">
+            <div className="p-5 bg-white border-t border-stone-200/85 space-y-3">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-stone-600 font-medium">
                   {c.subtotalLabel}
@@ -308,12 +304,12 @@ export default function SlideCart() {
                 </span>
               </div>
               <p className="text-[11px] text-stone-500 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[#058E63] shrink-0" />
                 {c.guestCheckoutNote}
               </p>
               <button
                 onClick={handleProceedToCheckout}
-                className="w-full py-3.5 px-5 rounded-2xl bg-[#C83E2B] hover:bg-[#b03221] text-white font-bold text-sm shadow-lg shadow-red-900/15 flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full py-3.5 px-5 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <span>{c.proceedCta}</span>
                 <ArrowRight className="w-4 h-4" />

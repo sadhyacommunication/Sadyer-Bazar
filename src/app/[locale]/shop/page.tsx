@@ -2,7 +2,7 @@
 
 import React, { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Search, SlidersHorizontal, Flame, CheckCircle2 } from "lucide-react";
+import { Search, SlidersHorizontal, CheckCircle2, Clock } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { useI18n } from "@/i18n/context";
 import ProductCard from "@/components/storefront/ProductCard";
@@ -59,40 +59,42 @@ function ShopContent() {
   }, [products, selectedCategory, availabilityFilter, searchQuery, sortBy]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      {/* Header Banner */}
-      <div className="bg-[#0F3D2E] text-white rounded-3xl p-7 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2">
-          <span className="text-xs font-extrabold uppercase tracking-widest text-amber-300">
+    <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+      {/* Airy Hero-Matched Header Banner */}
+      <div className="bg-gradient-to-r from-[#E9F7F1] via-[#F4FBF8] to-[#FFFDF7] border border-emerald-200/80 text-stone-900 rounded-2xl sm:rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="space-y-1.5">
+          <span className="text-xs font-bold text-[#058E63] tracking-wide">
             {s.eyebrow}
           </span>
-          <h1 className="text-2xl sm:text-4xl font-extrabold">{s.title}</h1>
-          <p className="text-xs sm:text-sm text-emerald-100/85 max-w-2xl">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
+            {s.title}
+          </h1>
+          <p className="text-xs sm:text-sm text-stone-600 max-w-2xl">
             {s.subtitle}
           </p>
         </div>
 
-        <div className="w-full md:w-80 relative shrink-0">
+        <div className="w-full md:w-96 relative shrink-0">
           <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={s.searchPlaceholder}
-            className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white text-stone-900 text-sm focus:outline-none"
+            className="w-full pl-10 pr-4 py-3 rounded-full bg-white border border-emerald-200/90 focus:border-[#058E63] focus:ring-2 focus:ring-[#058E63]/15 text-stone-900 text-sm focus:outline-none transition"
           />
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-stone-200/80 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white p-4 rounded-2xl border border-stone-200/85 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           <button
             onClick={() => setSelectedCategory("all")}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+            className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
               selectedCategory === "all"
-                ? "bg-[#0F3D2E] text-white"
-                : "bg-stone-100 text-stone-700 hover:bg-stone-200"
+                ? "bg-[#058E63] text-white"
+                : "bg-[#F6FBF8] border border-emerald-100 text-stone-700 hover:border-emerald-300 hover:text-[#058E63]"
             }`}
           >
             {s.allCategories}
@@ -101,10 +103,10 @@ function ShopContent() {
             <button
               key={cat.id}
               onClick={() => setSelectedCategory(cat.slug)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+              className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 selectedCategory === cat.slug
-                  ? "bg-[#0F3D2E] text-white"
-                  : "bg-stone-100 text-stone-700 hover:bg-stone-200"
+                  ? "bg-[#058E63] text-white"
+                  : "bg-[#F6FBF8] border border-emerald-100 text-stone-700 hover:border-emerald-300 hover:text-[#058E63]"
               }`}
             >
               {pick(cat.name, cat.nameBn)}
@@ -113,13 +115,13 @@ function ShopContent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex rounded-xl bg-stone-100 p-1 text-xs font-bold">
+          <div className="inline-flex rounded-xl bg-[#F4F8F6] border border-emerald-100 p-1 text-xs font-semibold">
             <button
               onClick={() => setAvailabilityFilter("all")}
               className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
                 availabilityFilter === "all"
                   ? "bg-white text-stone-900 shadow-2xs"
-                  : "text-stone-600"
+                  : "text-stone-600 hover:text-stone-900"
               }`}
             >
               {s.filterAll}
@@ -128,18 +130,18 @@ function ShopContent() {
               onClick={() => setAvailabilityFilter("preorder")}
               className={`px-3 py-1.5 rounded-lg flex items-center gap-1 transition cursor-pointer ${
                 availabilityFilter === "preorder"
-                  ? "bg-[#C83E2B] text-white shadow-2xs"
-                  : "text-stone-600"
+                  ? "bg-[#D97706] text-white"
+                  : "text-stone-600 hover:text-stone-900"
               }`}
             >
-              <Flame className="w-3 h-3 fill-current" /> {s.filterPreorder}
+              <Clock className="w-3 h-3" /> {s.filterPreorder}
             </button>
             <button
               onClick={() => setAvailabilityFilter("instock")}
               className={`px-3 py-1.5 rounded-lg flex items-center gap-1 transition cursor-pointer ${
                 availabilityFilter === "instock"
-                  ? "bg-[#0F3D2E] text-white shadow-2xs"
-                  : "text-stone-600"
+                  ? "bg-[#058E63] text-white"
+                  : "text-stone-600 hover:text-stone-900"
               }`}
             >
               <CheckCircle2 className="w-3 h-3" /> {s.filterInStock}
@@ -155,7 +157,7 @@ function ShopContent() {
                   e.target.value as "featured" | "price-asc" | "price-desc"
                 )
               }
-              className="bg-stone-100 border border-stone-200 rounded-xl px-3 py-2 font-semibold text-stone-800 focus:outline-none"
+              className="bg-[#F8FBF9] border border-stone-200 rounded-xl px-3 py-2 font-semibold text-stone-800 focus:outline-none focus:border-[#058E63]"
             >
               <option value="featured">{s.sortFeatured}</option>
               <option value="price-asc">{s.sortPriceAsc}</option>
@@ -167,7 +169,7 @@ function ShopContent() {
 
       {/* Product Grid */}
       {filteredProducts.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-stone-200 p-12 text-center space-y-3">
+        <div className="bg-white rounded-2xl border border-stone-200/85 p-12 text-center space-y-3">
           <h3 className="text-lg font-bold text-stone-800">{s.emptyTitle}</h3>
           <p className="text-xs text-stone-500">{s.emptySubtitle}</p>
           <button
@@ -176,13 +178,13 @@ function ShopContent() {
               setAvailabilityFilter("all");
               setSearchQuery("");
             }}
-            className="px-5 py-2.5 rounded-xl bg-[#0F3D2E] text-white text-xs font-bold cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white text-xs font-bold cursor-pointer transition"
           >
             {s.resetFilters}
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-5">
           {filteredProducts.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
@@ -195,7 +197,7 @@ function ShopContent() {
 function ShopFallback() {
   const { dict } = useI18n();
   return (
-    <div className="max-w-7xl mx-auto px-4 py-16 text-center text-sm text-stone-500">
+    <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center text-sm text-stone-500">
       {dict.pages.shop.loadingCatalog}
     </div>
   );

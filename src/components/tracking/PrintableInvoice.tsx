@@ -88,10 +88,10 @@ export default function PrintableInvoice({
       >
         <div className="transform -rotate-12 flex flex-col items-center justify-center text-center">
           <div className="w-80 h-80 rounded-full border-8 border-stone-800 flex flex-col items-center justify-center p-6 border-dashed">
-            <span className="text-4xl font-black text-[#0F3D2E] tracking-tight">
+            <span className="text-4xl font-black text-[#045D41] tracking-tight">
               {brandName}
             </span>
-            <span className="text-lg font-black text-[#C83E2B] mt-2 tracking-wider uppercase">
+            <span className="text-lg font-black text-[#D95D24] mt-2 tracking-wider uppercase">
               {t.invoiceBadge}
             </span>
             <span className="text-[11px] font-bold text-stone-700 mt-2 tracking-widest">
@@ -113,7 +113,7 @@ export default function PrintableInvoice({
               />
             )}
             <div>
-              <h1 className="text-2xl font-black text-[#0F3D2E] tracking-tight">
+              <h1 className="text-2xl font-black text-[#045D41] tracking-tight">
                 {brandName}
               </h1>
               <p className="text-xs font-bold text-stone-600 mt-0.5">
@@ -135,10 +135,10 @@ export default function PrintableInvoice({
           </div>
 
           <div className="text-right space-y-1">
-            <span className="inline-block px-3 py-1 bg-[#0F3D2E] text-white text-[11px] font-black uppercase rounded shadow-xs">
+            <span className="inline-block px-3 py-1 bg-[#045D41] text-white text-[11px] font-black uppercase rounded shadow-xs">
               {t.invoiceBadge}
             </span>
-            <p className="text-base font-black font-mono text-[#C83E2B]">
+            <p className="text-base font-black font-mono text-[#D95D24]">
               {order.orderCode}
             </p>
             <p className="text-[11px] text-stone-500">
@@ -250,7 +250,7 @@ export default function PrintableInvoice({
                         {resolved.title}
                       </p>
                       {resolved.cuttingPreference && (
-                        <p className="text-[10px] font-bold text-[#0F3D2E] mt-0.5">
+                        <p className="text-[10px] font-bold text-[#045D41] mt-0.5">
                           {t.cuttingPrefix} {resolved.cuttingPreference}
                         </p>
                       )}
@@ -282,7 +282,7 @@ export default function PrintableInvoice({
               <div className="bg-white p-2 rounded-lg border border-stone-200 shadow-xs shrink-0">
                 <svg
                   viewBox="0 0 100 100"
-                  className="w-20 h-20 fill-[#0F3D2E]"
+                  className="w-20 h-20 fill-[#045D41]"
                   shapeRendering="crispEdges"
                 >
                   <path d={qrSvgPath} />
@@ -294,7 +294,7 @@ export default function PrintableInvoice({
             )}
 
             <div className="space-y-1.5 flex-1">
-              <h4 className="text-[11px] font-bold uppercase text-[#0F3D2E]">
+              <h4 className="text-[11px] font-bold uppercase text-[#045D41]">
                 {t.qualityHeading}
               </h4>
               <p className="text-[10px] text-stone-600 leading-relaxed">

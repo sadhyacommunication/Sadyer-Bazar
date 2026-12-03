@@ -2,13 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ShoppingBag,
-  Zap,
-  Flame,
-  Star,
-  CheckCircle2,
-} from "lucide-react";
+import { ShoppingBag, Star } from "lucide-react";
 import { Product } from "@/types";
 import { useStore } from "@/context/StoreContext";
 import { useI18n } from "@/i18n/context";
@@ -28,13 +22,6 @@ export default function ProductCard({ product }: { product: Product }) {
 
   const activeVariant =
     product.variants.find((v) => v.id === selectedVariantId) || defaultVariant;
-
-  const bookedPercentage = Math.min(
-    98,
-    Math.round(
-      (product.batchBookedQty / Math.max(1, product.batchTargetQty)) * 100
-    )
-  );
 
   const remainingSlots = Math.max(
     1,
@@ -66,92 +53,63 @@ export default function ProductCard({ product }: { product: Product }) {
   };
 
   return (
-    <div className="group bg-white rounded-2xl sm:rounded-3xl border border-stone-200/90 shadow-2xs hover:shadow-lg hover:border-emerald-800/30 transition-all duration-300 flex flex-col justify-between overflow-hidden h-full">
-      {/* 1. Square Product Poster Container with Integrated Overlays */}
-      <div className="relative aspect-square overflow-hidden bg-stone-950 p-1 sm:p-1.5">
+    <article className="group bg-white rounded-2xl border border-stone-200/80 hover:border-emerald-300/90 hover:shadow-[0_10px_28px_rgba(5,142,99,0.08)] transition-all duration-200 flex flex-col justify-between overflow-hidden h-full">
+      {/* 1. Clean Light Product Image Stage */}
+      <div className="relative aspect-square overflow-hidden bg-[#F4F8F6] border-b border-stone-100">
         <LocaleLink
           href={`/product/${product.slug}`}
-          className="flex items-center justify-center w-full h-full rounded-xl sm:rounded-2xl overflow-hidden bg-stone-900"
+          className="flex items-center justify-center w-full h-full p-2.5 sm:p-3.5"
         >
           <img
             src={product.primaryImage}
             alt={displayTitle}
-            className="w-full h-full object-contain block group-hover:scale-105 transition-transform duration-300"
+            className="w-full h-full object-contain rounded-xl group-hover:scale-[1.04] transition-transform duration-300"
             loading="lazy"
           />
         </LocaleLink>
 
-        {/* Top Badges: Pre-Order / Ready Stock & Save % */}
-        <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 flex items-center gap-1.5 pointer-events-none z-10">
-          {product.isPreorder ? (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-0.5 rounded-full bg-[#C83E2B]/95 backdrop-blur-xs text-white text-[9px] sm:text-[10px] font-extrabold shadow-xs">
-              <Flame className="w-2.5 h-2.5 fill-current text-amber-300" />
-              <span>{pc.preOrderBadge}</span>
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-0.5 rounded-full bg-[#0F3D2E]/95 backdrop-blur-xs text-white text-[9px] sm:text-[10px] font-extrabold shadow-xs">
-              <CheckCircle2 className="w-2.5 h-2.5 text-emerald-300" />
-              <span>{pc.inStockBadge}</span>
-            </span>
-          )}
-
-          {discountPercent > 0 && (
-            <span className="inline-flex items-center px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-400 text-stone-950 text-[9px] sm:text-[10px] font-black shadow-xs">
-              -{formatPercent(discountPercent)}
-            </span>
-          )}
-        </div>
-
-        {/* Bottom Image Overlay: Live Batch Cut-off & Capacity Progress */}
+        {/* Minimal Top Corner Badges */}
         {product.isPreorder && (
-          <div className="absolute bottom-0 inset-x-0 bg-stone-950/85 backdrop-blur-xs px-2 sm:px-2.5 py-1 sm:py-1.5 border-t border-white/10 text-white z-10">
-            <div className="flex items-center justify-between text-[9px] sm:text-[10px] font-bold leading-tight">
-              <span className="text-amber-300 truncate max-w-[65%]">
-                {displayDelivery}
-              </span>
-              <span className="text-emerald-300 shrink-0">
-                {toDigits(remainingSlots)} {displayUnit} {pc.leftSuffix}
-              </span>
-            </div>
-            <div className="w-full h-1 bg-white/20 rounded-full overflow-hidden mt-0.5">
-              <div
-                className="h-full bg-gradient-to-r from-amber-400 to-[#C83E2B]"
-                style={{ width: `${bookedPercentage}%` }}
-              />
-            </div>
-          </div>
+          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-white/95 border border-emerald-200/90 text-[#058E63] text-[10px] font-bold shadow-2xs pointer-events-none">
+            {pc.preOrderBadge}
+          </span>
+        )}
+
+        {discountPercent > 0 && (
+          <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-[#FFF3E8] border border-[#F7D1AE] text-[#D95D24] text-[10px] font-bold pointer-events-none">
+            -{formatPercent(discountPercent)}
+          </span>
         )}
       </div>
 
-      {/* 2. Compact Product Body Content */}
-      <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between gap-2">
-        <div className="space-y-1 sm:space-y-1.5">
-          {/* Row 1: Category Tag & Rating */}
-          <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px]">
-            <span className="font-extrabold text-[#C83E2B] truncate tracking-tight">
+      {/* 2. Clean Product Details */}
+      <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-3">
+        <div className="space-y-2">
+          {/* Category & Rating */}
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="font-semibold text-[#058E63] truncate">
               {displayCategory}
             </span>
-            <span className="inline-flex items-center gap-0.5 font-bold text-amber-600 shrink-0">
+            <span className="inline-flex items-center gap-1 text-stone-500 font-medium shrink-0">
               <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-              <span>{toDigits(product.rating)}</span>
-              <span className="hidden sm:inline text-stone-400 font-normal">
-                ({toDigits(product.reviewCount)})
+              <span className="text-stone-700 font-semibold">
+                {toDigits(product.rating)}
               </span>
             </span>
           </div>
 
-          {/* Row 2: Localized Product Title */}
+          {/* Product Title */}
           <LocaleLink
             href={`/product/${product.slug}`}
-            className="text-xs sm:text-sm font-bold text-stone-900 hover:text-[#0F3D2E] line-clamp-2 leading-snug transition block"
+            className="text-[13px] sm:text-sm font-bold text-stone-900 group-hover:text-[#058E63] line-clamp-2 leading-snug transition block min-h-[2.4rem]"
             title={displayTitle}
           >
             {displayTitle}
           </LocaleLink>
 
-          {/* Row 3: Weight / Variant Switcher */}
+          {/* Weight / Pack Variant Selector */}
           {product.variants.length > 0 && (
-            <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-nowrap">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-nowrap">
               {product.variants.map((variant) => {
                 const active = variant.id === activeVariant?.id;
                 const vLabel = pick(variant.label, variant.labelBn);
@@ -160,10 +118,10 @@ export default function ProductCard({ product }: { product: Product }) {
                     key={variant.id}
                     type="button"
                     onClick={() => setSelectedVariantId(variant.id)}
-                    className={`px-2 py-0.5 rounded-lg text-[9px] sm:text-[10px] font-bold whitespace-nowrap transition cursor-pointer shrink-0 ${
+                    className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold whitespace-nowrap border transition cursor-pointer shrink-0 ${
                       active
-                        ? "bg-[#0F3D2E] text-white shadow-2xs"
-                        : "bg-stone-100 text-stone-600 hover:bg-stone-200/80"
+                        ? "bg-[#ECF8F3] border-[#058E63]/70 text-[#046245]"
+                        : "bg-white border-stone-200 text-stone-600 hover:border-stone-300 hover:text-stone-900"
                     }`}
                   >
                     {vLabel}
@@ -172,54 +130,66 @@ export default function ProductCard({ product }: { product: Product }) {
               })}
             </div>
           )}
+
+          {/* Subtle Pre-Order Batch Line (Below Variants, Never Over Photo) */}
+          {product.isPreorder && (
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#F6FBF8] border border-emerald-100 text-[10px] sm:text-[11px]">
+              <span className="text-stone-600 font-medium truncate">
+                {displayDelivery}
+              </span>
+              <span className="text-[#058E63] font-bold shrink-0">
+                {toDigits(remainingSlots)} {displayUnit} {pc.leftSuffix}
+              </span>
+            </div>
+          )}
         </div>
 
-        {/* Row 4: Combined Price & Dual Action Bar */}
-        <div className="pt-2 border-t border-stone-100 flex items-center justify-between gap-1.5 mt-auto">
+        {/* Price & Action Row */}
+        <div className="pt-2.5 border-t border-stone-100 flex items-center justify-between gap-2 mt-auto">
           <div className="min-w-0">
-            <div className="flex items-baseline gap-1">
-              <span className="text-sm sm:text-base font-extrabold text-[#0F3D2E] leading-none">
+            <div className="flex items-baseline gap-1.5 flex-wrap">
+              <span className="text-[15px] sm:text-base font-extrabold text-[#058E63] leading-none">
                 {formatPrice(activeVariant?.price || 0)}
               </span>
-              {activeVariant?.compareAtPrice && (
-                <span className="text-[9px] sm:text-[10px] text-stone-400 line-through font-semibold leading-none">
-                  {formatPrice(activeVariant.compareAtPrice)}
-                </span>
-              )}
+              {activeVariant?.compareAtPrice &&
+                activeVariant.compareAtPrice > activeVariant.price && (
+                  <span className="text-[11px] text-stone-400 line-through font-medium leading-none">
+                    {formatPrice(activeVariant.compareAtPrice)}
+                  </span>
+                )}
             </div>
-            <span className="text-[9px] sm:text-[10px] text-stone-400 font-medium truncate block leading-tight mt-0.5">
+            <span className="text-[10px] sm:text-[11px] text-stone-400 font-medium truncate block leading-tight mt-1">
               {activeVariant
                 ? pick(activeVariant.label, activeVariant.labelBn)
                 : ""}
             </span>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => activeVariant && addToCart(product, activeVariant, 1)}
-              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-emerald-50 text-[#0F3D2E] hover:bg-[#0F3D2E] hover:text-white transition flex items-center justify-center cursor-pointer shadow-2xs"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-stone-200 bg-white hover:border-[#058E63] hover:bg-[#ECF8F3] text-stone-700 hover:text-[#058E63] transition flex items-center justify-center cursor-pointer"
               title={pc.addToBasketTitle}
               aria-label={pc.addToBasketTitle}
             >
-              <ShoppingBag className="w-3.5 h-3.5" />
+              <ShoppingBag className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={handleOneClickOrder}
-              className="h-7 sm:h-8 px-2 sm:px-2.5 rounded-lg sm:rounded-xl bg-[#C83E2B] hover:bg-[#ad3221] text-white font-extrabold text-[10px] sm:text-[11px] shadow-2xs flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
+              className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white font-bold text-[11px] sm:text-xs transition flex items-center justify-center cursor-pointer whitespace-nowrap"
               title={
                 product.isPreorder
                   ? pc.oneClickPreOrderTitle
                   : pc.oneClickOrderTitle
               }
             >
-              <Zap className="w-3 h-3 fill-current shrink-0" />
               <span>{product.isPreorder ? pc.preOrderCta : pc.orderCta}</span>
             </button>
           </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

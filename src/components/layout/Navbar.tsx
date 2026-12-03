@@ -111,9 +111,9 @@ export default function Navbar() {
 
   return (
     <>
-      {/* 1. Top Vibrant Emerald Utility Bar (Screenshot Reference) */}
+      {/* 1. Top Vibrant Emerald Utility Bar */}
       <div className="bg-[#058E63] text-white text-[11px] sm:text-xs no-print">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-9 sm:h-10 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 h-9 sm:h-10 flex items-center justify-between gap-2 sm:gap-4">
           {/* Left: Hotline Pill, WhatsApp Pill, Open Hours */}
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 overflow-hidden">
             <a
@@ -121,7 +121,7 @@ export default function Navbar() {
               className="inline-flex items-center gap-1.5 hover:opacity-95 transition shrink-0"
               title={nav.callHotline}
             >
-              <span className="w-5 h-5 rounded-full bg-white text-[#C83E2B] flex items-center justify-center shadow-2xs shrink-0">
+              <span className="w-5 h-5 rounded-full bg-white text-[#D95D24] flex items-center justify-center shadow-2xs shrink-0">
                 <Phone className="w-3 h-3 fill-current" />
               </span>
               <span className="font-semibold text-white/95 hidden xs:inline sm:inline">
@@ -162,8 +162,8 @@ export default function Navbar() {
       </div>
 
       {/* 2. Main Clean White Sticky Header */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-emerald-100/90 shadow-[0_2px_16px_rgba(5,142,99,0.06)] no-print">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-[74px] flex items-center justify-between gap-3 sm:gap-5">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-emerald-100/90 shadow-[0_2px_12px_rgba(5,142,99,0.04)] no-print">
+        <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[74px] flex items-center justify-between gap-3 sm:gap-6">
           {/* Left: Boxed Logo Card + Warm Brand Name & Tagline */}
           <LocaleLink
             href="/"
@@ -206,7 +206,7 @@ export default function Navbar() {
           </LocaleLink>
 
           {/* Center: Wide Pill Search Bar with Persistent Warm Orange Search Button */}
-          <div className="hidden md:block relative flex-1 max-w-xl xl:max-w-2xl">
+          <div className="hidden md:block relative flex-1 max-w-xl xl:max-w-3xl 2xl:max-w-4xl">
             <form
               onSubmit={handleSearchSubmit}
               className="flex items-center bg-[#F4F7F6] hover:bg-[#EEF4F1] focus-within:bg-white border border-stone-200/90 focus-within:border-[#058E63] focus-within:ring-2 focus-within:ring-[#058E63]/15 rounded-full p-1 pl-4 transition shadow-2xs"
@@ -248,7 +248,7 @@ export default function Navbar() {
                         <img
                           src={item.primaryImage}
                           alt={itemTitle}
-                          className="w-12 h-12 rounded-lg object-contain bg-stone-950 p-0.5 border border-stone-200 shrink-0"
+                          className="w-12 h-12 rounded-xl object-contain bg-[#F4F8F6] p-1 border border-stone-200/80 shrink-0"
                         />
                         <div className="min-w-0 flex-1">
                           <p className="text-[11px] font-bold text-[#058E63] truncate">
@@ -307,7 +307,7 @@ export default function Navbar() {
                 href="/pre-orders"
                 className={`text-sm font-bold transition whitespace-nowrap ${
                   currentRoute === "/pre-orders"
-                    ? "text-[#C83E2B]"
+                    ? "text-[#D95D24]"
                     : "text-[#058E63] hover:text-[#047852]"
                 }`}
               >
@@ -324,7 +324,7 @@ export default function Navbar() {
               >
                 <ShoppingCart className="w-[18px] h-[18px]" />
                 {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C83E2B] text-white text-[10px] font-extrabold flex items-center justify-center shadow-xs">
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#D95D24] text-white text-[10px] font-extrabold flex items-center justify-center shadow-xs">
                     {toDigits(cartCount)}
                   </span>
                 )}
@@ -434,8 +434,8 @@ export default function Navbar() {
 
       {/* Floating Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 max-w-sm bg-[#0F3D2E] text-white px-4 py-3 rounded-2xl shadow-2xl border border-emerald-700 flex items-center gap-3 animate-bounce no-print">
-          <ShieldCheck className="w-5 h-5 text-amber-400 shrink-0" />
+        <div className="fixed bottom-6 right-6 z-50 max-w-sm bg-[#045D41] text-white px-4 py-3 rounded-2xl shadow-xl border border-emerald-500/40 flex items-center gap-3 no-print">
+          <ShieldCheck className="w-5 h-5 text-emerald-300 shrink-0" />
           <p className="text-xs sm:text-sm font-medium">{toastMessage}</p>
         </div>
       )}
