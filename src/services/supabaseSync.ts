@@ -140,7 +140,11 @@ function mapSettingsFromRow(row: Record<string, unknown>): SiteSettings {
 }
 
 function stripInlineBanglaParens(str: string): string {
-  return str.replace(/\s*\([^)]*[\u0980-\u09FF][^)]*\)/g, "").trim();
+  return str
+    .replace(/\s*\([^)]*[\u0980-\u09FF][^)]*\)/g, "")
+    .replace(/\bdim\s+ভুনা/gi, "egg bhuna")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 function mapCategoryFromRow(row: Record<string, unknown>): Category {
@@ -434,14 +438,19 @@ function mapCouponFromRow(row: Record<string, unknown>): Coupon {
 }
 
 function mapReviewFromRow(row: Record<string, unknown>): ProductReview {
+  const id = String(row.id);
+  const seed = INITIAL_REVIEWS.find((r) => r.id === id);
   return {
-    id: String(row.id),
+    id,
     productId: String(row.product_id),
     orderCode: String(row.order_code),
     customerName: String(row.customer_name),
+    customerNameBn: seed?.customerNameBn,
     customerDistrict: String(row.customer_district || "Dhaka"),
+    customerDistrictBn: seed?.customerDistrictBn,
     rating: Number(row.rating ?? 5),
     comment: String(row.comment || ""),
+    commentBn: seed?.commentBn,
     isVerifiedPurchase: Boolean(row.is_verified_purchase ?? true),
     createdAt: String(row.created_at || new Date().toISOString()),
   };
@@ -1819,15 +1828,26 @@ export async function fetchLiveStoreFromSupabase(): Promise<{
         .order("sort_order", { ascending: true }),
     ]);
 
-    const loadedProducts =
-      prodRes.data && prodRes.data.length > 0
-        ? prodRes.data.map((r) => mapProductFromRow(r as Record<string, unknown>))
-        : INITIAL_PRODUCTS;
-
     const loadedCategories =
       catRes.data && catRes.data.length > 0
         ? catRes.data.map((r) => mapCategoryFromRow(r as Record<string, unknown>))
         : INITIAL_CATEGORIES;
+
+    const categoryBnById = new Map(loadedCategories.map((c) => [c.id, c.nameBn]));
+    const categoryBnBySlug = new Map(loadedCategories.map((c) => [c.slug, c.nameBn]));
+
+    const rawLoadedProducts =
+      prodRes.data && prodRes.data.length > 0
+        ? prodRes.data.map((r) => mapProductFromRow(r as Record<string, unknown>))
+        : INITIAL_PRODUCTS;
+
+    const loadedProducts = rawLoadedProducts.map((p) => ({
+      ...p,
+      categoryNameBn:
+        p.categoryNameBn ||
+        categoryBnById.get(p.categoryId) ||
+        categoryBnBySlug.get(p.categorySlug),
+    }));
 
     return {
       status: "connected_live",

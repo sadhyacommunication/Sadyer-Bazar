@@ -1631,8 +1631,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     showToast(
       action === "verify_confirm"
-        ? "পেমেন্ট সফলভাবে যাচাই ও অর্ডার নিশ্চিত করা হয়েছে!"
-        : "পেমেন্ট বাতিল (Rejected) হিসেবে চিহ্নিত করা হয়েছে।"
+        ? "Payment verified & order confirmed!"
+        : "Payment marked as rejected."
     );
     return true;
   };
@@ -1836,7 +1836,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const deleteContactMessage = async (id: string) => {
     setMessages((prev) => prev.filter((m) => m.id !== id));
     await deleteContactMessageFromSupabase(id);
-    showToast("বার্তা তালিকা থেকে মুছে ফেলা হয়েছে।");
+    showToast("Message removed from inbox.");
   };
 
   const procurementSummary = useMemo<ProcurementSummaryItem[]>(() => {

@@ -563,11 +563,12 @@ export default function ProductDetailClient({
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-stone-700 leading-relaxed">
-                    &ldquo;{rev.comment}&rdquo;
+                    &ldquo;{pick(rev.comment, rev.commentBn)}&rdquo;
                   </p>
                   <div className="text-[11px] text-stone-500 flex items-center justify-between pt-1">
                     <strong className="text-stone-900">
-                      {rev.customerName} • {rev.customerDistrict}
+                      {pick(rev.customerName, rev.customerNameBn)} •{" "}
+                      {pick(rev.customerDistrict, rev.customerDistrictBn)}
                     </strong>
                     <span>{formatDate(rev.createdAt)}</span>
                   </div>

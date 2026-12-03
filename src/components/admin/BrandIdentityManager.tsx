@@ -25,6 +25,8 @@ import {
 import { useStore } from "@/context/StoreContext";
 import { SiteSettings } from "@/types";
 import { INITIAL_SITE_SETTINGS } from "@/services/seedData";
+import { LocalePreviewToggle } from "@/components/admin/BilingualFieldTabs";
+import type { Locale } from "@/i18n/config";
 
 export default function BrandIdentityManager() {
   const { settings, updateSiteSettings, showToast } = useStore();
@@ -51,6 +53,7 @@ export default function BrandIdentityManager() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [previewTab, setPreviewTab] = useState<"desktop" | "mobile" | "footer" | "invoice">("desktop");
+  const [previewLocale, setPreviewLocale] = useState<Locale>("en");
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -212,10 +215,10 @@ export default function BrandIdentityManager() {
               <Palette className="w-3.5 h-3.5" /> Brand Identity & Logo CMS
             </span>
             <h2 className="text-xl sm:text-3xl font-extrabold text-white tracking-tight">
-              কোম্পানি লোগো, ব্র্যান্ড নাম ও স্লোগান কন্ট্রোল
+              Company Logo, Brand Name & Slogan Control
             </h2>
             <p className="text-xs sm:text-sm text-emerald-100/85 max-w-2xl">
-              এখানে আপনার প্রতিষ্ঠানের অফিসিয়াল লোগো আপলোড করুন এবং নাম ও স্লোগান পরিবর্তন করুন। এটি তাৎক্ষণিকভাবে স্টোরফ্রন্ট হেডার, ফুটার, প্রিন্ট ইনভয়েস এবং রিসিপ্ট ওয়াটারমার্কে আপডেট হবে।
+              Upload your official logo and manage bilingual English &amp; Bangla brand names and slogans. Changes update live across the storefront header, footer, printable invoices, and digital receipt watermarks.
             </p>
           </div>
           <button
@@ -225,7 +228,7 @@ export default function BrandIdentityManager() {
             className="px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-black text-sm flex items-center gap-2 shadow-md transition-all shrink-0 cursor-pointer disabled:opacity-50"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-            <span>{saving ? "সংরক্ষণ হচ্ছে..." : "Save Brand Identity"}</span>
+            <span>{saving ? "Saving..." : "Save Brand Identity"}</span>
           </button>
         </div>
       </div>
@@ -241,10 +244,10 @@ export default function BrandIdentityManager() {
                   <span className="w-6 h-6 rounded-full bg-[#0F3D2E] text-white text-xs flex items-center justify-center font-mono">
                     1
                   </span>
-                  Company Logo (কোম্পানি লোগো)
+                  Company Logo
                 </h3>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  কাস্টম লোগো ছবি আপলোড করুন অথবা স্টাইলাইজড এম্বলেম ব্যাজ ব্যবহার করুন।
+                  Upload a custom logo image or use the built-in stylized emblem badge.
                 </p>
               </div>
             </div>
@@ -267,7 +270,7 @@ export default function BrandIdentityManager() {
                 </div>
                 <div>
                   <p className="text-xs font-extrabold text-stone-900">Custom Image Logo</p>
-                  <p className="text-[10px] text-stone-500">আপনার নিজস্ব ইমেজ/পিএনজি লোগো</p>
+                  <p className="text-[10px] text-stone-500">Your own PNG, SVG, or WebP logo</p>
                 </div>
               </button>
 
@@ -287,7 +290,7 @@ export default function BrandIdentityManager() {
                 </div>
                 <div>
                   <p className="text-xs font-extrabold text-stone-900">Stylized Badge Emblem</p>
-                  <p className="text-[10px] text-stone-500">সাধ্যের বাজার দ্বৈত-রঙিন বৃত্তাকার ব্যাজ</p>
+                  <p className="text-[10px] text-stone-500">Dual-tone circular Sadhyer Bazar emblem</p>
                 </div>
               </button>
             </div>
@@ -332,7 +335,7 @@ export default function BrandIdentityManager() {
                         />
                       </div>
                       <span className="inline-flex items-center gap-1 mt-2 text-xs font-bold text-[#0F3D2E] group-hover/logo:underline">
-                        <Upload className="w-3.5 h-3.5" /> নতুন ছবি সিলেক্ট করতে ক্লিক করুন
+                        <Upload className="w-3.5 h-3.5" /> Click to choose a new image
                       </span>
                     </div>
                   ) : (
@@ -346,10 +349,10 @@ export default function BrandIdentityManager() {
                       </div>
                       <div>
                         <p className="text-sm font-extrabold text-stone-900">
-                          লোগো ফাইল আপলোড করতে এখানে ক্লিক করুন অথবা টেনে আনুন
+                          Click or drag and drop a logo file here
                         </p>
                         <p className="text-xs text-stone-500 mt-1">
-                          PNG, SVG, JPG বা WebP ফরম্যাট সমর্থিত (ট্রান্সপারেন্ট ব্যাকগ্রাউন্ড PNG সাজেস্টেড)
+                          Supports PNG, SVG, JPG, or WebP (transparent PNG recommended)
                         </p>
                       </div>
                     </>
@@ -366,7 +369,7 @@ export default function BrandIdentityManager() {
                 {/* Direct URL Input Alternative */}
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1">
-                    অথবা সরাসরি লোগো ইমেজ URL দিন (Direct Image URL):
+                    Or paste a direct logo image URL:
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -407,10 +410,10 @@ export default function BrandIdentityManager() {
                 <span className="w-6 h-6 rounded-full bg-[#0F3D2E] text-white text-xs flex items-center justify-center font-mono">
                   2
                 </span>
-                Company Brand Name (প্রতিষ্ঠানের নাম)
+                Company Brand Name (EN &amp; BN)
               </h3>
               <p className="text-xs text-stone-500 mt-0.5">
-                ওয়েবসাইটে প্রদর্শনের জন্য ইংরেজি ও বাংলা উভয় নাম প্রদান করুন।
+                Shown on English (/en) and Bangla (/bn) storefronts, invoices, and receipts.
               </p>
             </div>
 
@@ -433,7 +436,7 @@ export default function BrandIdentityManager() {
 
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1.5">
-                  প্রতিষ্ঠানের নাম (বাংলা) *
+                  Brand Name (Bangla) *
                 </label>
                 <input
                   type="text"
@@ -442,7 +445,7 @@ export default function BrandIdentityManager() {
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, brandNameBn: e.target.value }))
                   }
-                  placeholder="যেমন: সাধ্যের বাজার"
+                  placeholder="e.g. সাধ্যের বাজার"
                   className="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm font-bold text-stone-900"
                 />
               </div>
@@ -456,10 +459,10 @@ export default function BrandIdentityManager() {
                 <span className="w-6 h-6 rounded-full bg-[#0F3D2E] text-white text-xs flex items-center justify-center font-mono">
                   3
                 </span>
-                Brand Slogan & Tagline (ব্র্যান্ড স্লোগান ও মূলমন্ত্র)
+                Brand Slogan &amp; Tagline (EN &amp; BN)
               </h3>
               <p className="text-xs text-stone-500 mt-0.5">
-                লোগোর নিচে এবং প্রিন্ট মেমো ও হেডারে প্রদর্শিত স্লোগান।
+                Displayed beneath the header logo, footer brand mark, and printed order memos.
               </p>
             </div>
 
@@ -481,7 +484,7 @@ export default function BrandIdentityManager() {
 
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1.5">
-                  ব্র্যান্ডের স্লোগান (বাংলা)
+                  Company Slogan / Tagline (Bangla)
                 </label>
                 <input
                   type="text"
@@ -489,7 +492,7 @@ export default function BrandIdentityManager() {
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, sloganBn: e.target.value }))
                   }
-                  placeholder="যেমন: গ্রামের পণ্য শহরে, আপনার ঘরে"
+                  placeholder="e.g. গ্রামের পণ্য শহরে, আপনার ঘরে"
                   className="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm font-medium text-stone-900"
                 />
               </div>
@@ -522,15 +525,16 @@ export default function BrandIdentityManager() {
         {/* Right Column (5 cols): Live Interactive Preview */}
         <div className="lg:col-span-5 space-y-5 sticky top-24">
           <div className="bg-white rounded-3xl border border-stone-200/90 p-6 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+            <div className="flex items-start justify-between gap-2 border-b border-stone-100 pb-3">
               <div>
                 <h3 className="text-base font-extrabold text-stone-900 flex items-center gap-2">
                   <Eye className="w-4 h-4 text-[#0F3D2E]" /> Live Interactive Preview
                 </h3>
                 <p className="text-xs text-stone-500">
-                  পরিবর্তনগুলো বিভিন্ন স্থানে কীভাবে দেখাবে তার তাৎক্ষণিক প্রিভিউ:
+                  Preview how your brand renders across English and Bangla storefronts:
                 </p>
               </div>
+              <LocalePreviewToggle value={previewLocale} onChange={setPreviewLocale} />
             </div>
 
             {/* Preview Viewport Switcher */}
@@ -570,143 +574,169 @@ export default function BrandIdentityManager() {
               </button>
             </div>
 
-            {/* PREVIEW 1: Desktop Navbar Header */}
-            {previewTab === "desktop" && (
-              <div className="rounded-2xl border border-stone-200 overflow-hidden shadow-xs bg-stone-50">
-                <div className="px-3 py-1.5 bg-stone-200/70 border-b border-stone-200 text-[10px] font-mono text-stone-600 flex items-center justify-between">
-                  <span>Storefront Sticky Header Preview</span>
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                </div>
-                <div className="p-4 bg-[#FAF8F5]">
-                  <div className="flex items-center gap-3">
-                    {form.logoMode === "custom" && form.logoUrl ? (
-                      <div className="w-11 h-11 rounded-2xl bg-white border border-stone-200 p-1 shadow-xs flex items-center justify-center overflow-hidden">
-                        <img
-                          src={form.logoUrl}
-                          alt="Logo Preview"
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
-                    ) : (
-                      <div className="w-11 h-11 rounded-full bg-white border-2 border-[#0F3D2E] shadow-xs flex flex-col items-center justify-center">
-                        <Leaf className="w-3 h-3 text-emerald-600 -mb-0.5" />
-                        <span className="text-[9px] font-extrabold text-[#0F3D2E] leading-none">
-                          {form.brandNameBn.split(" ")[0] || "সাধ্যের"}
-                        </span>
-                        <span className="text-[8px] font-bold text-[#C83E2B] leading-tight">
-                          {form.brandNameBn.split(" ").slice(1).join(" ") || "বাজার"}
-                        </span>
-                      </div>
-                    )}
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xl font-extrabold tracking-tight text-[#0F3D2E]">
-                          {form.brandNameEn.split(" ")[0] || "Sadhyer"}
-                        </span>
-                        <span className="text-xl font-extrabold tracking-tight text-[#C83E2B]">
-                          {form.brandNameEn.split(" ").slice(1).join(" ") || "Bazar"}
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-stone-500 font-medium leading-none mt-0.5">
-                        {form.sloganEn || "Village Freshness in the City, at Your Home"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+            {(() => {
+              const previewBrand =
+                previewLocale === "bn"
+                  ? form.brandNameBn || "সাধ্যের বাজার"
+                  : form.brandNameEn || "Sadhyer Bazar";
+              const previewSlogan =
+                previewLocale === "bn"
+                  ? form.sloganBn || "গ্রামের পণ্য শহরে, আপনার ঘরে"
+                  : form.sloganEn || "Village Freshness in the City, at Your Home";
+              const previewParts = previewBrand.trim().split(/\s+/);
+              const firstWord = previewParts[0] || previewBrand;
+              const restWords = previewParts.slice(1).join(" ");
 
-            {/* PREVIEW 2: Dark Green Footer */}
-            {previewTab === "footer" && (
-              <div className="rounded-2xl border border-stone-800 overflow-hidden shadow-xs bg-[#0F3D2E] text-white">
-                <div className="px-3 py-1.5 bg-[#0a291f] border-b border-emerald-900 text-[10px] font-mono text-emerald-300 flex items-center justify-between">
-                  <span>Storefront Dark Footer Preview</span>
-                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                </div>
-                <div className="p-5 space-y-3">
-                  <div className="flex items-center gap-3">
-                    {form.logoMode === "custom" && form.logoUrl ? (
-                      <div className="w-11 h-11 rounded-2xl bg-white p-1 flex items-center justify-center overflow-hidden shadow-xs">
-                        <img
-                          src={form.logoUrl}
-                          alt="Logo Preview"
-                          className="w-full h-full object-contain"
-                        />
+              return (
+                <>
+                  {/* PREVIEW 1: Desktop Navbar Header */}
+                  {previewTab === "desktop" && (
+                    <div className="rounded-2xl border border-stone-200 overflow-hidden shadow-xs bg-stone-50">
+                      <div className="px-3 py-1.5 bg-stone-200/70 border-b border-stone-200 text-[10px] font-mono text-stone-600 flex items-center justify-between">
+                        <span>Storefront Sticky Header ({previewLocale.toUpperCase()})</span>
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
                       </div>
-                    ) : (
-                      <div className="w-11 h-11 rounded-full bg-white flex flex-col items-center justify-center">
-                        <span className="text-[10px] font-extrabold text-[#0F3D2E] leading-none">
-                          {form.brandNameBn.split(" ")[0] || "সাধ্যের"}
-                        </span>
-                        <span className="text-[9px] font-bold text-[#C83E2B] leading-tight">
-                          {form.brandNameBn.split(" ").slice(1).join(" ") || "বাজার"}
-                        </span>
+                      <div className="p-4 bg-[#FAF8F5]">
+                        <div className="flex items-center gap-3">
+                          {form.logoMode === "custom" && form.logoUrl ? (
+                            <div className="w-11 h-11 rounded-2xl bg-white border border-stone-200 p-1 shadow-xs flex items-center justify-center overflow-hidden">
+                              <img
+                                src={form.logoUrl}
+                                alt="Logo Preview"
+                                className="w-full h-full object-contain"
+                              />
+                            </div>
+                          ) : (
+                            <div className="w-11 h-11 rounded-full bg-white border-2 border-[#0F3D2E] shadow-xs flex flex-col items-center justify-center">
+                              <Leaf className="w-3 h-3 text-emerald-600 -mb-0.5" />
+                              <span className="text-[9px] font-extrabold text-[#0F3D2E] leading-none">
+                                {firstWord}
+                              </span>
+                              {restWords && (
+                                <span className="text-[8px] font-bold text-[#C83E2B] leading-tight">
+                                  {restWords}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xl font-extrabold tracking-tight text-[#0F3D2E]">
+                                {firstWord}
+                              </span>
+                              {restWords && (
+                                <span className="text-xl font-extrabold tracking-tight text-[#C83E2B]">
+                                  {restWords}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-stone-500 font-medium leading-none mt-0.5">
+                              {previewSlogan}
+                            </p>
+                          </div>
+                        </div>
                       </div>
-                    )}
-                    <div>
-                      <span className="text-lg font-extrabold text-white block">
-                        {form.brandNameEn}
-                      </span>
-                      <p className="text-xs text-emerald-300">
-                        {form.sloganBn}
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-emerald-100/70 leading-relaxed border-t border-emerald-800/80 pt-2.5">
-                    Bringing you wild-caught Jamuna fish, Sirajganj pure Gawa Ghee and authentic Bogura Shahi Doi across Bangladesh.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* PREVIEW 3: Printable Invoice & Watermark */}
-            {previewTab === "invoice" && (
-              <div className="rounded-2xl border border-stone-200 overflow-hidden shadow-xs bg-white text-stone-900 p-5 space-y-4 relative">
-                {/* Simulated Watermark */}
-                <div className="absolute inset-0 flex items-center justify-center opacity-[0.05] pointer-events-none -rotate-12 select-none">
-                  <div className="w-48 h-48 rounded-full border-4 border-dashed border-stone-900 flex flex-col items-center justify-center text-center p-2">
-                    <span className="text-xl font-black">{form.brandNameBn}</span>
-                    <span className="text-sm font-bold uppercase">{form.brandNameEn}</span>
-                    <span className="text-[8px] font-bold uppercase tracking-wider">{form.sloganBn}</span>
-                  </div>
-                </div>
-
-                <div className="border-b-2 border-stone-900 pb-3 flex items-start gap-3 relative z-10">
-                  {form.logoMode === "custom" && form.logoUrl ? (
-                    <img
-                      src={form.logoUrl}
-                      alt="Logo"
-                      className="w-12 h-12 object-contain shrink-0"
-                    />
-                  ) : (
-                    <div className="w-12 h-12 rounded-full bg-stone-100 border border-stone-800 flex flex-col items-center justify-center shrink-0">
-                      <span className="text-[9px] font-black">{form.brandNameBn.split(" ")[0]}</span>
                     </div>
                   )}
-                  <div>
-                    <h4 className="text-sm font-black text-stone-900">
-                      {form.brandNameBn} ({form.brandNameEn})
-                    </h4>
-                    <p className="text-[10px] text-stone-600">
-                      {form.sloganBn} — {form.sloganEn}
-                    </p>
-                    <p className="text-[9px] text-stone-400 mt-1 font-mono">
-                      OFFICIAL TAX INVOICE • QR & RETINA VERIFIED
-                    </p>
-                  </div>
-                </div>
-                <div className="text-[11px] text-stone-500 font-mono space-y-1 relative z-10">
-                  <div className="flex justify-between border-b border-stone-100 pb-1">
-                    <span>Order: SB-2610-SAMPLE</span>
-                    <span>Status: Paid</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Net Total:</span>
-                    <span className="font-bold text-stone-900">৳2,450</span>
-                  </div>
-                </div>
-              </div>
-            )}
+
+                  {/* PREVIEW 2: Dark Green Footer */}
+                  {previewTab === "footer" && (
+                    <div className="rounded-2xl border border-stone-800 overflow-hidden shadow-xs bg-[#0F3D2E] text-white">
+                      <div className="px-3 py-1.5 bg-[#0a291f] border-b border-emerald-900 text-[10px] font-mono text-emerald-300 flex items-center justify-between">
+                        <span>Storefront Dark Footer ({previewLocale.toUpperCase()})</span>
+                        <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                      </div>
+                      <div className="p-5 space-y-3">
+                        <div className="flex items-center gap-3">
+                          {form.logoMode === "custom" && form.logoUrl ? (
+                            <div className="w-11 h-11 rounded-2xl bg-white p-1 flex items-center justify-center overflow-hidden shadow-xs">
+                              <img
+                                src={form.logoUrl}
+                                alt="Logo Preview"
+                                className="w-full h-full object-contain"
+                              />
+                            </div>
+                          ) : (
+                            <div className="w-11 h-11 rounded-full bg-white flex flex-col items-center justify-center">
+                              <span className="text-[10px] font-extrabold text-[#0F3D2E] leading-none">
+                                {firstWord}
+                              </span>
+                              {restWords && (
+                                <span className="text-[9px] font-bold text-[#C83E2B] leading-tight">
+                                  {restWords}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          <div>
+                            <span className="text-lg font-extrabold text-white block">
+                              {previewBrand}
+                            </span>
+                            <p className="text-xs text-emerald-300">{previewSlogan}</p>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-emerald-100/70 leading-relaxed border-t border-emerald-800/80 pt-2.5">
+                          {previewLocale === "bn"
+                            ? "যমুনা নদীর তাজা মাছ, সিরাজগঞ্জের খাঁটি গাওয়া ঘি এবং আসল বগুড়ার শাহী দই সারাদেশে হোম ডেলিভারি।"
+                            : "Bringing you wild-caught Jamuna fish, Sirajganj pure Gawa Ghee and authentic Bogura Shahi Doi across Bangladesh."}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* PREVIEW 3: Printable Invoice & Watermark */}
+                  {previewTab === "invoice" && (
+                    <div className="rounded-2xl border border-stone-200 overflow-hidden shadow-xs bg-white text-stone-900 p-5 space-y-4 relative">
+                      <div className="absolute inset-0 flex items-center justify-center opacity-[0.05] pointer-events-none -rotate-12 select-none">
+                        <div className="w-48 h-48 rounded-full border-4 border-dashed border-stone-900 flex flex-col items-center justify-center text-center p-2">
+                          <span className="text-xl font-black">{previewBrand}</span>
+                          <span className="text-[9px] font-bold uppercase tracking-wider mt-1">
+                            {previewSlogan}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="border-b-2 border-stone-900 pb-3 flex items-start gap-3 relative z-10">
+                        {form.logoMode === "custom" && form.logoUrl ? (
+                          <img
+                            src={form.logoUrl}
+                            alt="Logo"
+                            className="w-12 h-12 object-contain shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-full bg-stone-100 border border-stone-800 flex flex-col items-center justify-center shrink-0">
+                            <span className="text-[9px] font-black">{firstWord}</span>
+                          </div>
+                        )}
+                        <div>
+                          <h4 className="text-sm font-black text-stone-900">
+                            {previewBrand}
+                          </h4>
+                          <p className="text-[10px] text-stone-600">{previewSlogan}</p>
+                          <p className="text-[9px] text-stone-400 mt-1 font-mono">
+                            {previewLocale === "bn"
+                              ? "অফিশিয়াল ট্যাক্স ইনভয়েস • QR ও রেটিনা ভেরিফাইড"
+                              : "OFFICIAL TAX INVOICE • QR & RETINA VERIFIED"}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-[11px] text-stone-500 font-mono space-y-1 relative z-10">
+                        <div className="flex justify-between border-b border-stone-100 pb-1">
+                          <span>Order: SB-2610-SAMPLE</span>
+                          <span>{previewLocale === "bn" ? "স্ট্যাটাস: পরিশোধিত" : "Status: Paid"}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>{previewLocale === "bn" ? "সর্বমোট:" : "Net Total:"}</span>
+                          <span className="font-bold text-stone-900">
+                            {previewLocale === "bn" ? "৳২,৪৫০" : "৳2,450"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
 
             {/* Quick Status Pill */}
             <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-emerald-950 text-xs flex items-center justify-between">

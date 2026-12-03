@@ -10,12 +10,16 @@ import {
 import { generateReceiptVerificationHash } from "@/lib/receipt/receiptGenerator";
 import { useStore } from "@/context/StoreContext";
 import { useI18n } from "@/i18n/context";
+import { resolveOrderItemLabels } from "@/i18n/pick";
+import { SITE_URL } from "@/i18n/seo";
 import {
   formatDateTime,
   formatPhoneDisplay,
   formatPrice,
   toLocaleDigits,
 } from "@/i18n/format";
+
+const SITE_HOST = SITE_URL.replace(/^https?:\/\//i, "");
 
 interface PrintableInvoiceProps {
   order: Order;
@@ -26,7 +30,7 @@ export default function PrintableInvoice({
   order,
   supportPhone,
 }: PrintableInvoiceProps) {
-  const { settings } = useStore();
+  const { settings, products } = useStore();
   const { locale, dict, pick } = useI18n();
   const t = dict.tracking.receipt;
   const orderStatusMap = dict.tracking.orderStatuses;
@@ -47,7 +51,7 @@ export default function PrintableInvoice({
   const qrSvgPath = useMemo(() => {
     if (!order?.orderCode) return "";
     try {
-      const url = `https://sadhyerbazar.com/${locale}/track-order?code=${encodeURIComponent(
+      const url = `${SITE_URL}/${locale}/track-order?code=${encodeURIComponent(
         order.orderCode
       )}`;
       const matrix = generateQrMatrix(url);
@@ -124,7 +128,7 @@ export default function PrintableInvoice({
                 </p>
                 <p>
                   <strong>{t.hotlineLabel}</strong> {supportPhoneDisplay} •{" "}
-                  <strong>{t.websiteLabel}</strong> sadhyerbazar.com
+                  <strong>{t.websiteLabel}</strong> {SITE_HOST}
                 </p>
               </div>
             </div>
@@ -234,35 +238,38 @@ export default function PrintableInvoice({
               </tr>
             </thead>
             <tbody>
-              {order.items.map((item, idx) => (
-                <tr key={item.id} className="border-b border-stone-200">
-                  <td className="p-2.5 border-r border-stone-200 text-center font-mono">
-                    {toLocaleDigits(idx + 1, locale)}
-                  </td>
-                  <td className="p-2.5 border-r border-stone-200">
-                    <p className="font-extrabold text-stone-900">
-                      {pick(item.productTitle, item.productTitleBn)}
-                    </p>
-                    {item.cuttingPreference && (
-                      <p className="text-[10px] font-bold text-[#0F3D2E] mt-0.5">
-                        {t.cuttingPrefix} {item.cuttingPreference}
+              {order.items.map((item, idx) => {
+                const resolved = resolveOrderItemLabels(locale, item, products);
+                return (
+                  <tr key={item.id} className="border-b border-stone-200">
+                    <td className="p-2.5 border-r border-stone-200 text-center font-mono">
+                      {toLocaleDigits(idx + 1, locale)}
+                    </td>
+                    <td className="p-2.5 border-r border-stone-200">
+                      <p className="font-extrabold text-stone-900">
+                        {resolved.title}
                       </p>
-                    )}
-                  </td>
-                  <td className="p-2.5 border-r border-stone-200 text-center font-medium">
-                    {item.variantLabel}
-                  </td>
-                  <td className="p-2.5 border-r border-stone-200 text-center font-bold font-mono">
-                    {toLocaleDigits(item.quantity, locale)}
-                  </td>
-                  <td className="p-2.5 border-r border-stone-200 text-right font-mono">
-                    {formatPrice(item.unitPrice, locale)}
-                  </td>
-                  <td className="p-2.5 text-right font-black font-mono">
-                    {formatPrice(item.lineTotal, locale)}
-                  </td>
-                </tr>
-              ))}
+                      {resolved.cuttingPreference && (
+                        <p className="text-[10px] font-bold text-[#0F3D2E] mt-0.5">
+                          {t.cuttingPrefix} {resolved.cuttingPreference}
+                        </p>
+                      )}
+                    </td>
+                    <td className="p-2.5 border-r border-stone-200 text-center font-medium">
+                      {resolved.variantLabel}
+                    </td>
+                    <td className="p-2.5 border-r border-stone-200 text-center font-bold font-mono">
+                      {toLocaleDigits(item.quantity, locale)}
+                    </td>
+                    <td className="p-2.5 border-r border-stone-200 text-right font-mono">
+                      {formatPrice(item.unitPrice, locale)}
+                    </td>
+                    <td className="p-2.5 text-right font-black font-mono">
+                      {formatPrice(item.lineTotal, locale)}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

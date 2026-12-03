@@ -1563,10 +1563,14 @@ export const INITIAL_REVIEWS: ProductReview[] = [
     productId: "prod-jamuna-small-fish",
     orderCode: "SB-2610-8K4M2",
     customerName: "Tanvir Ahmed",
+    customerNameBn: "তানভীর আহমেদ",
     customerDistrict: "Dhanmondi, Dhaka",
+    customerDistrictBn: "ধানমন্ডি, ঢাকা",
     rating: 5,
     comment:
       "The Piali and Kajoli fish from the Jamuna River were still ice-cold when delivered in Dhanmondi. Cleaned perfectly and tasted 100% authentic river-caught!",
+    commentBn:
+      "ধানমন্ডিতে ডেলিভারির সময় যমুনা নদীর পিয়ালী ও কাজলী মাছ একদম বরফ-ঠান্ডা তাজা ছিল। খুব সুন্দরভাবে পরিষ্কার করা এবং স্বাদে শতভাগ আসল নদীর মাছ!",
     isVerifiedPurchase: true,
     createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
   },
@@ -1575,10 +1579,14 @@ export const INITIAL_REVIEWS: ProductReview[] = [
     productId: "prod-gawa-ghee",
     orderCode: "SB-2610-8K4M2",
     customerName: "Dr. Nafisa Islam",
+    customerNameBn: "ডা. নাফিসা ইসলাম",
     customerDistrict: "Gulshan, Dhaka",
+    customerDistrictBn: "গুলশান, ঢাকা",
     rating: 5,
     comment:
       "Genuine granular Sirajganj Gawa Ghee! As soon as I opened the glass jar, the whole dining room smelled like pure village butter.",
+    commentBn:
+      "একদম খাঁটি দানাদার সিরাজগঞ্জের গাওয়া ঘি! কাচের জার খুলতেই পুরো ডাইনিং রুম গ্রামের খাঁটি ঘিয়ের ঘ্রাণে ভরে গেছে।",
     isVerifiedPurchase: true,
     createdAt: new Date(Date.now() - 86400000 * 5).toISOString(),
   },
@@ -1587,10 +1595,14 @@ export const INITIAL_REVIEWS: ProductReview[] = [
     productId: "prod-bogura-shahi-doi",
     orderCode: "SB-2610-5P9R7",
     customerName: "Farhana Rahman",
+    customerNameBn: "ফারহানা রহমান",
     customerDistrict: "Nasirabad, Chattogram",
+    customerDistrictBn: "নাসিরাবাদ, চট্টগ্রাম",
     rating: 5,
     comment:
       "Thick caramelized malai layer on top and authentic earthen clay sora straight from Bogura. My whole family loved it!",
+    commentBn:
+      "উপরে ঘন সোনালী মালাইয়ের স্তর আর বগুড়া থেকে সরাসরি আসা ঐতিহ্যবাহী মাটির সরার দই। আমার পরিবারের সবাই ভীষণ পছন্দ করেছে!",
     isVerifiedPurchase: true,
     createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
   },

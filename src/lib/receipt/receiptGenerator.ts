@@ -9,7 +9,7 @@
  *   4. Instant PNG Download, Standalone Portable HTML Download, and Clean A4/POS Print
  */
 
-import { Order, SiteSettings } from "@/types";
+import { Order, Product, SiteSettings } from "@/types";
 import { maskAddress, maskPhoneNumber } from "@/lib/security";
 import { generateQrMatrix } from "./qrGenerator";
 import type { Locale } from "@/i18n/config";
@@ -20,7 +20,11 @@ import {
   formatPrice,
   toLocaleDigits,
 } from "@/i18n/format";
-import { pickText } from "@/i18n/pick";
+import { resolveOrderItemLabels } from "@/i18n/pick";
+import { SITE_URL } from "@/i18n/seo";
+import { INITIAL_PRODUCTS } from "@/services/seedData";
+
+const SITE_HOST = SITE_URL.replace(/^https?:\/\//i, "");
 
 const BRAND_DARK_GREEN = "#0F3D2E";
 const BRAND_CRIMSON_RED = "#C83E2B";
@@ -93,7 +97,8 @@ export async function generateReceiptVerificationHash(
 export async function renderReceiptToCanvas(
   order: Order,
   settings: SiteSettings,
-  locale: Locale = "en"
+  locale: Locale = "en",
+  catalogProducts: readonly Product[] = INITIAL_PRODUCTS
 ): Promise<HTMLCanvasElement> {
   // Ensure web fonts (including Hind Siliguri for Bangla) are ready before drawing
   if (typeof document !== "undefined" && document.fonts?.ready) {
@@ -242,7 +247,7 @@ export async function renderReceiptToCanvas(
     cursorY + 76
   );
   ctx.fillText(
-    `${t.hotlineLabel} ${supportPhoneDisplay} • WhatsApp: ${whatsappDisplay} • ${t.websiteLabel} sadhyerbazar.com`,
+    `${t.hotlineLabel} ${supportPhoneDisplay} • WhatsApp: ${whatsappDisplay} • ${t.websiteLabel} ${SITE_HOST}`,
     startX + 92,
     cursorY + 96
   );
@@ -420,19 +425,20 @@ export async function renderReceiptToCanvas(
     ctx.textAlign = "center";
     ctx.fillText(toLocaleDigits(idx + 1, locale), 97, cursorY + 27);
 
+    const resolved = resolveOrderItemLabels(locale, item, catalogProducts);
+
     // Product Title (strictly active locale)
     ctx.textAlign = "left";
     ctx.fillStyle = "#1C1917";
     ctx.font = `bold 14px ${sansFont}`;
-    const titleText = pickText(locale, item.productTitle, item.productTitleBn);
-    ctx.fillText(titleText, colX.desc, cursorY + 20);
+    ctx.fillText(resolved.title, colX.desc, cursorY + 20);
 
     // Cut preference subline
-    if (item.cuttingPreference) {
+    if (resolved.cuttingPreference) {
       ctx.fillStyle = "#059669";
       ctx.font = `bold 11px ${sansFont}`;
       ctx.fillText(
-        `${t.cuttingPrefix} ${item.cuttingPreference}`,
+        `${t.cuttingPrefix} ${resolved.cuttingPreference}`,
         colX.desc,
         cursorY + 36
       );
@@ -442,7 +448,7 @@ export async function renderReceiptToCanvas(
     ctx.textAlign = "center";
     ctx.fillStyle = "#292524";
     ctx.font = `normal 12px ${sansFont}`;
-    ctx.fillText(item.variantLabel, colX.variant + 60, cursorY + 27);
+    ctx.fillText(resolved.variantLabel, colX.variant + 60, cursorY + 27);
 
     // Quantity
     ctx.font = `bold 14px ${monoFont}`;
@@ -493,7 +499,7 @@ export async function renderReceiptToCanvas(
   ctx.fillText(t.qualityDescLine2, 90, summaryTop + 70, 460);
 
   // Draw QR Code pointing to localized track-order URL
-  const qrVerificationUrl = `https://sadhyerbazar.com/${locale}/track-order?code=${encodeURIComponent(order.orderCode)}`;
+  const qrVerificationUrl = `${SITE_URL}/${locale}/track-order?code=${encodeURIComponent(order.orderCode)}`;
   const qrMatrix = generateQrMatrix(qrVerificationUrl);
   const qrSize = 100;
   const qrX = 90;
@@ -531,7 +537,7 @@ export async function renderReceiptToCanvas(
   ctx.font = `normal 11px ${sansFont}`;
   ctx.fillText(t.scanToVerify, qrX + qrSize + 16, qrY + 42);
   ctx.fillText(
-    `sadhyerbazar.com/${locale}/track-order`,
+    `${SITE_HOST}/${locale}/track-order`,
     qrX + qrSize + 16,
     qrY + 60
   );
@@ -697,9 +703,15 @@ export async function renderReceiptToCanvas(
 export async function downloadReceiptAsImage(
   order: Order,
   settings: SiteSettings,
-  locale: Locale = "en"
+  locale: Locale = "en",
+  catalogProducts: readonly Product[] = INITIAL_PRODUCTS
 ): Promise<void> {
-  const canvas = await renderReceiptToCanvas(order, settings, locale);
+  const canvas = await renderReceiptToCanvas(
+    order,
+    settings,
+    locale,
+    catalogProducts
+  );
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob((b) => resolve(b), "image/png", 1.0)
   );
@@ -721,7 +733,8 @@ export async function downloadReceiptAsImage(
 export async function downloadReceiptAsHtml(
   order: Order,
   settings: SiteSettings,
-  locale: Locale = "en"
+  locale: Locale = "en",
+  catalogProducts: readonly Product[] = INITIAL_PRODUCTS
 ): Promise<void> {
   const t = getDictionary(locale).tracking.receipt;
   const formattedDate = formatDateTime(order.createdAt, locale);
@@ -790,7 +803,7 @@ export async function downloadReceiptAsHtml(
         <p class="brand-sub">${escapeHtml(brandSlogan)}</p>
         <p class="brand-meta">
           ${escapeHtml(t.dhakaOfficeLabel)} ${escapeHtml(t.dhakaOfficeAddress)} • ${escapeHtml(t.ruralHubShort)}<br>
-          ${escapeHtml(t.hotlineLabel)} ${escapeHtml(supportPhoneDisplay)} • ${escapeHtml(t.websiteLabel)} sadhyerbazar.com
+          ${escapeHtml(t.hotlineLabel)} ${escapeHtml(supportPhoneDisplay)} • ${escapeHtml(t.websiteLabel)} ${escapeHtml(SITE_HOST)}
         </p>
       </div>
       <div style="text-align: right;">
@@ -828,21 +841,26 @@ export async function downloadReceiptAsHtml(
       </thead>
       <tbody>
         ${order.items
-          .map(
-            (item, idx) => `
+          .map((item, idx) => {
+            const resolved = resolveOrderItemLabels(
+              locale,
+              item,
+              catalogProducts
+            );
+            return `
           <tr>
             <td>${escapeHtml(toLocaleDigits(idx + 1, locale))}</td>
             <td>
-              <strong>${escapeHtml(pickText(locale, item.productTitle, item.productTitleBn))}</strong>
-              ${item.cuttingPreference ? `<br><small style="color:#059669">${escapeHtml(t.cuttingPrefix)} ${escapeHtml(item.cuttingPreference)}</small>` : ""}
+              <strong>${escapeHtml(resolved.title)}</strong>
+              ${resolved.cuttingPreference ? `<br><small style="color:#059669">${escapeHtml(t.cuttingPrefix)} ${escapeHtml(resolved.cuttingPreference)}</small>` : ""}
             </td>
-            <td>${escapeHtml(item.variantLabel)}</td>
+            <td>${escapeHtml(resolved.variantLabel)}</td>
             <td style="text-align:center; font-family:monospace; font-weight:bold">${escapeHtml(toLocaleDigits(item.quantity, locale))}</td>
             <td style="text-align:right; font-family:monospace">${escapeHtml(formatPrice(item.unitPrice, locale))}</td>
             <td style="text-align:right; font-family:monospace; font-weight:bold">${escapeHtml(formatPrice(item.lineTotal, locale))}</td>
           </tr>
-        `
-          )
+        `;
+          })
           .join("")}
       </tbody>
     </table>
@@ -852,7 +870,7 @@ export async function downloadReceiptAsHtml(
         <strong style="color:#0F3D2E;">${escapeHtml(t.qualityHeading)}</strong>
         <p style="margin-top: 6px; color:#4B5563;">${escapeHtml(t.qualityDescLine1)} ${escapeHtml(t.qualityDescLine2)}</p>
         <p style="font-family:monospace; color:#059669; font-weight:bold; margin-top: 10px;">${escapeHtml(t.securityHashLabel)} ${escapeHtml(verificationHash)}</p>
-        <p style="font-size: 10px; color:#6B7280; margin-top: 4px;">${escapeHtml(t.verificationUrlLabel)} sadhyerbazar.com/${locale}/track-order?code=${escapeHtml(order.orderCode)}</p>
+        <p style="font-size: 10px; color:#6B7280; margin-top: 4px;">${escapeHtml(t.verificationUrlLabel)} ${escapeHtml(SITE_HOST)}/${locale}/track-order?code=${escapeHtml(order.orderCode)}</p>
       </div>
 
       <div class="ledger-card">

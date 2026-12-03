@@ -1,4 +1,5 @@
 import type { Locale } from "./config";
+import type { OrderItem, Product } from "@/types";
 
 /**
  * Picks the localized text between English and Bangla values, safely falling
@@ -55,4 +56,54 @@ export function pickOptionLabel(
     return bnArr[idx].trim();
   }
   return val;
+}
+
+/**
+ * Resolves localized title, pack/variant label, and cutting preference for a
+ * saved OrderItem (whose backend values are canonical English) against the live
+ * product catalog (or fallback seed catalog).
+ */
+export function resolveOrderItemLabels(
+  locale: Locale,
+  item: Pick<
+    OrderItem,
+    | "productId"
+    | "variantId"
+    | "productTitle"
+    | "productTitleBn"
+    | "variantLabel"
+    | "variantLabelBn"
+    | "cuttingPreference"
+  >,
+  products?: readonly Product[]
+): {
+  title: string;
+  variantLabel: string;
+  cuttingPreference: string;
+} {
+  const matchedProduct = products?.find((p) => p.id === item.productId);
+  const matchedVariant = matchedProduct?.variants.find(
+    (v) => v.id === item.variantId || v.label === item.variantLabel
+  );
+
+  const title = pickText(
+    locale,
+    item.productTitle,
+    item.productTitleBn || matchedProduct?.titleBn
+  );
+  const variantLabel = pickText(
+    locale,
+    item.variantLabel,
+    item.variantLabelBn || matchedVariant?.labelBn
+  );
+  const cuttingPreference = item.cuttingPreference
+    ? pickOptionLabel(
+        locale,
+        item.cuttingPreference,
+        matchedProduct?.cuttingOptions,
+        matchedProduct?.cuttingOptionsBn
+      )
+    : "";
+
+  return { title, variantLabel, cuttingPreference };
 }

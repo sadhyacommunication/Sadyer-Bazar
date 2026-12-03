@@ -63,70 +63,70 @@ import {
 
 const PRESET_PRODUCT_IMAGES = [
   {
-    label: "Jamuna Mixed Fish (যমুনা নদীর মাছ)",
+    label: "Jamuna Mixed Fish",
     value: "/images/products/jamuna-fish.jpg",
   },
   {
-    label: "Jamuna Big Fish (যমুনার বড় মাছ)",
+    label: "Jamuna Big Fish",
     value: "/images/products/jamuna-big-fish.jpg",
   },
   {
-    label: "Gawa Ghee (গাওয়া ঘি)",
+    label: "Pure Gawa Ghee",
     value: "/images/products/gawa-ghee.jpg",
   },
   {
-    label: "Bogura Shahi Doi (বগুড়ার শাহী দই)",
+    label: "Bogura Shahi Doi",
     value: "/images/products/bogura-doi.jpg",
   },
   {
-    label: "Deshi Chicken (দেশি মুরগি)",
+    label: "Deshi Chicken",
     value: "/images/products/deshi-chicken.jpg",
   },
   {
-    label: "Deshi Eggs (দেশি মুরগির ডিম)",
+    label: "Deshi Eggs",
     value: "/images/products/deshi-eggs.jpg",
   },
   {
-    label: "Full Fiber Red Rice (লাল চাল)",
+    label: "Full Fiber Red Rice",
     value: "/images/products/red-rice.jpg",
   },
   {
-    label: "Pure Honey (খাঁটি প্রাকৃতিক মধু)",
+    label: "Pure Sundarban Honey",
     value: "/images/products/sundarban-honey.jpg",
   },
 ];
 
 const PRESET_CATEGORY_IMAGES = [
   {
-    label: "Jamuna Mixed Fish (যমুনার মাছ)",
+    label: "Jamuna Mixed Fish",
     value: "/images/products/jamuna-fish.jpg",
   },
   {
-    label: "Jamuna Big Fish (যমুনার বড় মাছ)",
+    label: "Jamuna Big Fish",
     value: "/images/products/jamuna-big-fish.jpg",
   },
   {
-    label: "Pure Gawa Ghee (গাওয়া ঘি)",
+    label: "Pure Gawa Ghee",
     value: "/images/products/gawa-ghee.jpg",
   },
   {
-    label: "Bogura Shahi Doi (বগুড়ার শাহী দই)",
+    label: "Bogura Shahi Doi",
     value: "/images/products/bogura-doi.jpg",
   },
   {
-    label: "Deshi Meat & Poultry (মাংস ও মুরগি)",
+    label: "Deshi Meat & Poultry",
     value: "/images/products/deshi-chicken.jpg",
   },
   {
-    label: "Deshi Chicken Eggs (দেশি ডিম)",
+    label: "Deshi Chicken Eggs",
     value: "/images/products/deshi-eggs.jpg",
   },
   {
-    label: "Full Fiber Red Rice (লাল চাল)",
+    label: "Full Fiber Red Rice",
     value: "/images/products/red-rice.jpg",
   },
   {
-    label: "Pure Honey (খাঁটি প্রাকৃতিক মধু)",
+    label: "Pure Sundarban Honey",
     value: "/images/products/sundarban-honey.jpg",
   },
 ];
@@ -382,12 +382,37 @@ export default function AdminDashboardPage() {
   const [prodSeoTitleBn, setProdSeoTitleBn] = useState("");
   const [prodSeoDesc, setProdSeoDesc] = useState("");
   const [prodSeoDescBn, setProdSeoDescBn] = useState("");
-  const [var1Label, setVar1Label] = useState("500g Pack");
-  const [var1LabelBn, setVar1LabelBn] = useState("৫০০ গ্রাম প্যাক");
-  const [var1Price, setVar1Price] = useState(550);
-  const [var2Label, setVar2Label] = useState("1kg Pack");
-  const [var2LabelBn, setVar2LabelBn] = useState("১ কেজি প্যাক");
-  const [var2Price, setVar2Price] = useState(1050);
+  const [prodVariants, setProdVariants] = useState<
+    Array<{
+      id: string;
+      label: string;
+      labelBn: string;
+      weightGrams: number;
+      price: number;
+      compareAtPrice?: number;
+      stockQty: number;
+      isDefault: boolean;
+    }>
+  >([
+    {
+      id: "var-default-1",
+      label: "500g Pack",
+      labelBn: "৫০০ গ্রাম প্যাক",
+      weightGrams: 500,
+      price: 550,
+      stockQty: 40,
+      isDefault: true,
+    },
+    {
+      id: "var-default-2",
+      label: "1kg Pack",
+      labelBn: "১ কেজি প্যাক",
+      weightGrams: 1000,
+      price: 1050,
+      stockQty: 30,
+      isDefault: false,
+    },
+  ]);
 
   // Category Modal State (Create / Edit)
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -609,12 +634,26 @@ export default function AdminDashboardPage() {
     setProdSeoTitleBn("");
     setProdSeoDesc("");
     setProdSeoDescBn("");
-    setVar1Label("500g Jar / Pack");
-    setVar1LabelBn("৫০০ গ্রাম জার / প্যাক");
-    setVar1Price(550);
-    setVar2Label("1kg Family Pack");
-    setVar2LabelBn("১ কেজি ফ্যামিলি প্যাক");
-    setVar2Price(1050);
+    setProdVariants([
+      {
+        id: `var-${Date.now()}-1`,
+        label: "500g Jar / Pack",
+        labelBn: "৫০০ গ্রাম জার / প্যাক",
+        weightGrams: 500,
+        price: 550,
+        stockQty: 40,
+        isDefault: true,
+      },
+      {
+        id: `var-${Date.now()}-2`,
+        label: "1kg Family Pack",
+        labelBn: "১ কেজি ফ্যামিলি প্যাক",
+        weightGrams: 1000,
+        price: 1050,
+        stockQty: 30,
+        isDefault: false,
+      },
+    ]);
     setIsProductModalOpen(true);
   };
 
@@ -648,12 +687,30 @@ export default function AdminDashboardPage() {
     setProdSeoTitleBn(product.seoTitleBn || "");
     setProdSeoDesc(product.seoDescription || "");
     setProdSeoDescBn(product.seoDescriptionBn || "");
-    setVar1Label(product.variants[0]?.label || "500g Pack");
-    setVar1LabelBn(product.variants[0]?.labelBn || "");
-    setVar1Price(product.variants[0]?.price || 500);
-    setVar2Label(product.variants[1]?.label || "");
-    setVar2LabelBn(product.variants[1]?.labelBn || "");
-    setVar2Price(product.variants[1]?.price || 0);
+    setProdVariants(
+      product.variants.length > 0
+        ? product.variants.map((v, idx) => ({
+            id: v.id,
+            label: v.label,
+            labelBn: v.labelBn || "",
+            weightGrams: v.weightGrams || (idx === 0 ? 500 : 1000),
+            price: v.price,
+            compareAtPrice: v.compareAtPrice,
+            stockQty: v.stockQty ?? 30,
+            isDefault: Boolean(v.isDefault || idx === 0),
+          }))
+        : [
+            {
+              id: `var-${Date.now()}-1`,
+              label: "500g Pack",
+              labelBn: "৫০০ গ্রাম প্যাক",
+              weightGrams: 500,
+              price: 500,
+              stockQty: 40,
+              isDefault: true,
+            },
+          ]
+    );
     setIsProductModalOpen(true);
   };
 
@@ -809,10 +866,34 @@ export default function AdminDashboardPage() {
     const highlightsEnList = parseLines(prodHighlightsEn);
     const highlightsBnList = parseLines(prodHighlightsBn);
 
-    const remainingExistingVariants = editingProduct?.variants.slice(2) ?? [];
+    const productId = editingProduct ? editingProduct.id : `prod-${Date.now()}`;
+    const validVariants = prodVariants
+      .filter((v) => v.label.trim() && Number(v.price) > 0)
+      .map((v, idx) => ({
+        id: v.id || `var-${Date.now()}-${idx + 1}`,
+        productId,
+        label: v.label.trim(),
+        labelBn: v.labelBn.trim() || undefined,
+        weightGrams: Number(v.weightGrams) || (idx === 0 ? 500 : 1000),
+        price: Number(v.price),
+        compareAtPrice:
+          v.compareAtPrice && v.compareAtPrice > Number(v.price)
+            ? v.compareAtPrice
+            : Math.round(Number(v.price) * 1.12),
+        stockQty: Number.isFinite(v.stockQty) ? v.stockQty : 30,
+        isDefault: Boolean(v.isDefault),
+      }));
+
+    if (validVariants.length === 0) {
+      showToast("Please add at least one pack variant with a valid label and price.");
+      return;
+    }
+    if (!validVariants.some((v) => v.isDefault)) {
+      validVariants[0].isDefault = true;
+    }
 
     const newProductObj: Product = {
-      id: editingProduct ? editingProduct.id : `prod-${Date.now()}`,
+      id: productId,
       categoryId: cat.id,
       categoryName: cat.name,
       categoryNameBn: cat.nameBn,
@@ -873,39 +954,7 @@ export default function AdminDashboardPage() {
       isActive: editingProduct ? editingProduct.isActive : true,
       rating: editingProduct ? editingProduct.rating : 4.95,
       reviewCount: editingProduct ? editingProduct.reviewCount : 18,
-      variants: [
-        {
-          id: editingProduct?.variants[0]?.id || `var-${Date.now()}-1`,
-          productId: editingProduct ? editingProduct.id : "new",
-          label: var1Label.trim(),
-          labelBn: var1LabelBn.trim() || undefined,
-          weightGrams: editingProduct?.variants[0]?.weightGrams || 500,
-          price: Number(var1Price),
-          compareAtPrice:
-            editingProduct?.variants[0]?.compareAtPrice ||
-            Math.round(Number(var1Price) * 1.12),
-          stockQty: editingProduct?.variants[0]?.stockQty ?? 40,
-          isDefault: true,
-        },
-        ...(var2Label.trim() && Number(var2Price) > 0
-          ? [
-              {
-                id: editingProduct?.variants[1]?.id || `var-${Date.now()}-2`,
-                productId: editingProduct ? editingProduct.id : "new",
-                label: var2Label.trim(),
-                labelBn: var2LabelBn.trim() || undefined,
-                weightGrams: editingProduct?.variants[1]?.weightGrams || 1000,
-                price: Number(var2Price),
-                compareAtPrice:
-                  editingProduct?.variants[1]?.compareAtPrice ||
-                  Math.round(Number(var2Price) * 1.12),
-                stockQty: editingProduct?.variants[1]?.stockQty ?? 30,
-                isDefault: false,
-              },
-            ]
-          : []),
-        ...remainingExistingVariants,
-      ],
+      variants: validVariants,
       createdAt: editingProduct
         ? editingProduct.createdAt
         : new Date().toISOString(),
@@ -1198,7 +1247,7 @@ export default function AdminDashboardPage() {
               },
               {
                 id: "section_sliders",
-                label: `সেকশন ব্যানার ও স্লাইডার (${sectionSlides.length})`,
+                label: `Section Sliders (${sectionSlides.length})`,
                 icon: Sliders,
               },
               {
@@ -1298,7 +1347,7 @@ export default function AdminDashboardPage() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-extrabold uppercase tracking-wider text-[#0F3D2E] flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4" /> Supabase Project:
-                sadhyarbazar (uqyjtlndgnvfqjcdwbop)
+                sadhyerbazar (uqyjtlndgnvfqjcdwbop)
               </span>
               {supabaseStatus === "connected_live" && (
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-extrabold">
@@ -1329,7 +1378,7 @@ export default function AdminDashboardPage() {
               {activeTab === "hero" &&
                 "Hero Banners, Carousel Slider & Homepage Highlights CMS"}
               {activeTab === "section_sliders" &&
-                "হোমপেজ সেকশন ব্যানার ও ক্যারোসেল স্লাইডার CMS (Section Sliders)"}
+                "Homepage Section Banners & Carousel Slider CMS"}
               {activeTab === "preorders" &&
                 "Live Pre-Order Batch Booking & Catch Schedule CMS"}
               {activeTab === "brand" &&
@@ -1658,7 +1707,7 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
                   <span>
-                    <strong>{orders.filter((o) => o.isPendingDbSync).length}</strong> টি অফলাইন/রেজিলিয়েন্ট অর্ডার ডেটাবেসে সিঙ্ক করার অপেক্ষায় রয়েছে।
+                    <strong>{orders.filter((o) => o.isPendingDbSync).length}</strong> offline/resilient order(s) waiting to sync to the database.
                   </span>
                 </div>
                 <button
@@ -1672,7 +1721,7 @@ export default function AdminDashboardPage() {
                   className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer transition text-xs flex items-center gap-1.5 shadow-xs"
                 >
                   <Database className="w-3.5 h-3.5" />
-                  সবগুলো ডেটাবেসে সিঙ্ক করুন (Sync All to DB)
+                  Sync All to DB
                 </button>
               </div>
             )}
@@ -1775,11 +1824,11 @@ export default function AdminDashboardPage() {
                       {ord.paymentMethod === "cod" && !ord.isPhoneVerified && (
                         <div className="flex flex-wrap items-center gap-2 mt-2 p-2 rounded-xl bg-amber-50 border border-amber-200">
                           <span className="text-[11px] font-bold text-amber-900">
-                            COD ডেলিভারি ভেরিফিকেশন:
+                            COD Delivery Verification:
                           </span>
                           <a
                             href={`https://wa.me/88${ord.customerPhone.replace(/\D/g, "")}?text=${encodeURIComponent(
-                              `আসসালামু আলাইকুম ${ord.customerName}, সাধ্যের বাজার (Sadhyer Bazar) থেকে আপনার অর্ডার ${ord.orderCode} কনফার্ম করার জন্য যোগাযোগ করছি।`
+                              `Assalamu Alaikum ${ord.customerName}, reaching out from Sadhyer Bazar to confirm your order ${ord.orderCode}.`
                             )}`}
                             target="_blank"
                             rel="noreferrer"
@@ -1827,19 +1876,19 @@ export default function AdminDashboardPage() {
                               </span>
                             </div>
                             <span className="text-xs font-black text-[#0F3D2E]">
-                              মোট প্রদেয়: ৳{ord.totalAmount.toLocaleString()}
+                              Total Payable: ৳{ord.totalAmount.toLocaleString()}
                             </span>
                           </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                             <div className="p-2 rounded-xl bg-white border border-stone-200">
-                              <span className="text-[10px] text-stone-500 block">মাধ্যম (Channel)</span>
+                              <span className="text-[10px] text-stone-500 block">Channel</span>
                               <span className="font-bold text-stone-900 uppercase">
                                 {ord.manualPayChannel || "MFS / Bank"}
                               </span>
                             </div>
                             <div className="p-2 rounded-xl bg-white border border-stone-200">
-                              <span className="text-[10px] text-stone-500 block">প্রেরক নম্বর (Sender No.)</span>
+                              <span className="text-[10px] text-stone-500 block">Sender Number</span>
                               <span className="font-bold font-mono text-stone-900">
                                 {ord.manualPaySender || ord.customerPhone}
                               </span>
@@ -1856,7 +1905,7 @@ export default function AdminDashboardPage() {
                                   type="button"
                                   onClick={() => {
                                     navigator.clipboard?.writeText(ord.manualPayTrxId || "");
-                                    showToast(`TrxID "${ord.manualPayTrxId}" কপি করা হয়েছে!`);
+                                    showToast(`TrxID "${ord.manualPayTrxId}" copied to clipboard!`);
                                   }}
                                   title="Copy TrxID to clipboard"
                                   className="p-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 transition cursor-pointer shrink-0"
@@ -1869,27 +1918,27 @@ export default function AdminDashboardPage() {
 
                           {ord.manualPayProofUrl && (
                             <div className="flex items-center gap-3 p-2 bg-white rounded-xl border border-stone-200">
-                              <span className="text-xs text-stone-600 font-medium">কাস্টমার আপলোডকৃত প্রমাণ:</span>
+                              <span className="text-xs text-stone-600 font-medium">Customer Payment Proof:</span>
                               <button
                                 type="button"
                                 onClick={() => setSelectedProofImage(ord.manualPayProofUrl || null)}
                                 className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
-                                <span>স্ক্রিনশট দেখুন (View Screenshot)</span>
+                                <span>View Screenshot</span>
                               </button>
                             </div>
                           )}
 
                           {ord.manualPayRejectReason && (
                             <div className="p-2 rounded-xl bg-red-50 border border-red-200 text-red-900 text-xs">
-                              <strong>বাতিলের কারণ:</strong> {ord.manualPayRejectReason}
+                              <strong>Rejection Reason:</strong> {ord.manualPayRejectReason}
                             </div>
                           )}
 
                           {ord.paymentStatus !== "paid" ? (
                             <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-emerald-600/20">
-                              <span className="text-[11px] font-bold text-stone-700">ভেরিফিকেশন অ্যাকশন:</span>
+                              <span className="text-[11px] font-bold text-stone-700">Verification Action:</span>
                               <button
                                 type="button"
                                 disabled={verifyingQrOrderId === ord.id}
@@ -1901,31 +1950,31 @@ export default function AdminDashboardPage() {
                                 ) : (
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                 )}
-                                <span>অ্যাকাউন্টে টাকা এসেছে, অর্ডার কনফার্ম করুন (Mark Paid & Confirm)</span>
+                                <span>Payment Received — Mark Paid &amp; Confirm</span>
                               </button>
                               <button
                                 type="button"
                                 disabled={verifyingQrOrderId === ord.id}
                                 onClick={() => {
                                   const reason = window.prompt(
-                                    "TrxID অমিল বা বাতিল করার কারণ লিখুন:",
-                                    "অ্যাকাউন্ট স্টেটমেন্টে ট্রানজেকশন মেলেনি"
+                                    "Enter reason for TrxID mismatch or rejection:",
+                                    "Transaction not found in bank/MFS statement"
                                   );
                                   if (reason) handleAdminVerifyQr(ord.id, "reject_mismatch", reason);
                                 }}
                                 className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
                               >
                                 <X className="w-3.5 h-3.5" />
-                                <span>টাকা আসেনি / TrxID অমিল (Reject)</span>
+                                <span>Not Received / TrxID Mismatch (Reject)</span>
                               </button>
                             </div>
                           ) : (
                             <div className="text-[11px] text-emerald-800 font-semibold flex items-center gap-1.5 pt-1">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                               <span>
-                                পেমেন্ট ব্যাংক/বিকাশ স্টেটমেন্টের সাথে যাচাইকৃত ও কনফার্মড{" "}
+                                Payment verified against bank/MFS statement &amp; confirmed{" "}
                                 {ord.manualPayVerifiedAt
-                                  ? `(${new Date(ord.manualPayVerifiedAt).toLocaleString("bn-BD")})`
+                                  ? `(${new Date(ord.manualPayVerifiedAt).toLocaleString("en-BD")})`
                                   : ""}
                               </span>
                             </div>
@@ -1938,7 +1987,7 @@ export default function AdminDashboardPage() {
                         <div className="mt-2 p-2 rounded-xl bg-red-50 border border-red-200 text-red-900 text-xs space-y-0.5">
                           <span className="font-bold flex items-center gap-1 text-[11px]">
                             <AlertCircle className="w-3.5 h-3.5 text-red-600" />
-                            সন্দেহজনক অর্ডারের কারণ:
+                            Suspicious Order Flags:
                           </span>
                           <ul className="list-disc list-inside text-[11px] text-red-800 pl-1">
                             {ord.reviewReasons.map((reason, idx) => (
@@ -2143,7 +2192,7 @@ export default function AdminDashboardPage() {
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 pb-4">
               <div>
                 <span className="text-xs font-extrabold uppercase tracking-wider text-[#C83E2B]">
-                  Zero-Math Sourcing Aggregator (বাজারের মোট তালিকা)
+                  Zero-Math Sourcing Aggregator
                 </span>
                 <h2 className="text-xl font-extrabold text-stone-900 mt-0.5">
                   Total Quantity to Collect from Jamuna River, Bogura & Farms
@@ -2970,34 +3019,34 @@ export default function AdminDashboardPage() {
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-[#0F3D2E]">
-                    কাস্টমার ইনবক্স ও অনুসন্ধান
+                    Customer Inbox &amp; Inquiries
                   </span>
                   {unreadMessageCount > 0 ? (
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-500 text-white">
-                      {unreadMessageCount}টি নতুন অপঠিত
+                      {unreadMessageCount} Unread
                     </span>
                   ) : (
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                      সব বার্তা পর্যালোচিত
+                      All Messages Reviewed
                     </span>
                   )}
                 </div>
                 <h2 className="text-xl font-black text-stone-900">
-                  Customer Messages & Inquiries
+                  Customer Messages &amp; Inquiries
                 </h2>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  ওয়েবসাইটের কন্টাক্ট পেজ থেকে আসা বার্তা, নদীর মাছ কাটিং ও বাল্ক অর্ডারের জিজ্ঞাসা।
+                  Messages submitted from the storefront Contact page, including river fish cutting and bulk order inquiries.
                 </p>
               </div>
 
               <div className="flex items-center gap-3">
                 <Link
-                  href="/contact"
+                  href="/en/contact"
                   target="_blank"
                   className="px-4 py-2.5 rounded-xl border border-stone-200 text-xs font-bold text-stone-700 hover:bg-stone-50 transition flex items-center gap-1.5"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  <span>লাইভ কন্টাক্ট পেজ</span>
+                  <span>Live Contact Page</span>
                 </Link>
               </div>
             </div>
@@ -3006,7 +3055,7 @@ export default function AdminDashboardPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="bg-white p-4 rounded-2xl border border-stone-200/80">
                 <span className="text-[11px] font-bold text-stone-400 block uppercase">
-                  মোট বার্তা
+                  Total Messages
                 </span>
                 <span className="text-2xl font-black text-stone-900 mt-1 block">
                   {messages.length}
@@ -3014,7 +3063,7 @@ export default function AdminDashboardPage() {
               </div>
               <div className="bg-white p-4 rounded-2xl border border-amber-200/80 bg-amber-50/20">
                 <span className="text-[11px] font-bold text-amber-700 block uppercase">
-                  অপঠিত / অপেক্ষমাণ
+                  Unread / Pending
                 </span>
                 <span className="text-2xl font-black text-amber-900 mt-1 block">
                   {unreadMessageCount}
@@ -3022,7 +3071,7 @@ export default function AdminDashboardPage() {
               </div>
               <div className="bg-white p-4 rounded-2xl border border-emerald-200/80 bg-emerald-50/20">
                 <span className="text-[11px] font-bold text-emerald-700 block uppercase">
-                  উত্তর দেওয়া হয়েছে
+                  Replied
                 </span>
                 <span className="text-2xl font-black text-emerald-900 mt-1 block">
                   {messages.filter((m) => m.status === "replied").length}
@@ -3030,7 +3079,7 @@ export default function AdminDashboardPage() {
               </div>
               <div className="bg-white p-4 rounded-2xl border border-blue-200/80 bg-blue-50/20">
                 <span className="text-[11px] font-bold text-blue-700 block uppercase">
-                  পঠিত বার্তা
+                  Read
                 </span>
                 <span className="text-2xl font-black text-blue-900 mt-1 block">
                   {messages.filter((m) => m.status === "read").length}
@@ -3046,24 +3095,24 @@ export default function AdminDashboardPage() {
                   type="text"
                   value={messageSearch}
                   onChange={(e) => setMessageSearch(e.target.value)}
-                  placeholder="নাম, ফোন, বিষয় বা মেসেজ দিয়ে খুঁজুন..."
+                  placeholder="Search by name, phone, subject, or message..."
                   className="w-full pl-9 pr-4 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
                 />
               </div>
 
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
                 {[
-                  { id: "all", label: `সব (${messages.length})` },
-                  { id: "unread", label: `অপঠিত (${unreadMessageCount})` },
+                  { id: "all", label: `All (${messages.length})` },
+                  { id: "unread", label: `Unread (${unreadMessageCount})` },
                   {
                     id: "read",
-                    label: `পঠিত (${
+                    label: `Read (${
                       messages.filter((m) => m.status === "read").length
                     })`,
                   },
                   {
                     id: "replied",
-                    label: `উত্তর দেওয়া (${
+                    label: `Replied (${
                       messages.filter((m) => m.status === "replied").length
                     })`,
                   },
@@ -3089,10 +3138,10 @@ export default function AdminDashboardPage() {
                 <div className="p-12 text-center text-stone-400">
                   <MessageSquare className="w-12 h-12 mx-auto mb-3 opacity-30" />
                   <p className="text-sm font-bold text-stone-600">
-                    কোনো মেসেজ পাওয়া যায়নি
+                    No messages found
                   </p>
                   <p className="text-xs text-stone-400 mt-1">
-                    সার্চ বা ফিল্টার পরিবর্তন করে পুনরায় চেষ্টা করুন।
+                    Try adjusting your search query or status filter.
                   </p>
                 </div>
               ) : (
@@ -3100,12 +3149,12 @@ export default function AdminDashboardPage() {
                   <table className="w-full text-left text-xs">
                     <thead className="bg-stone-50 border-b border-stone-200 text-stone-500 font-bold uppercase text-[10px] tracking-wider">
                       <tr>
-                        <th className="py-3 px-4">তারিখ ও সময়</th>
-                        <th className="py-3 px-4">প্রেরক (নাম ও ফোন)</th>
-                        <th className="py-3 px-4">বিষয়</th>
-                        <th className="py-3 px-4">বার্তার বিবরণ</th>
-                        <th className="py-3 px-4">স্ট্যাটাস</th>
-                        <th className="py-3 px-4 text-right">অ্যাকশন</th>
+                        <th className="py-3 px-4">Date &amp; Time</th>
+                        <th className="py-3 px-4">Sender (Name &amp; Phone)</th>
+                        <th className="py-3 px-4">Subject</th>
+                        <th className="py-3 px-4">Message</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-100 font-medium text-stone-800">
@@ -3122,7 +3171,7 @@ export default function AdminDashboardPage() {
                           >
                             <td className="py-3.5 px-4 whitespace-nowrap text-stone-500 text-[11px]">
                               {new Date(msg.createdAt).toLocaleDateString(
-                                "bn-BD",
+                                "en-BD",
                                 {
                                   day: "numeric",
                                   month: "short",
@@ -3170,7 +3219,7 @@ export default function AdminDashboardPage() {
                               </p>
                               {msg.adminReply && (
                                 <p className="text-[11px] text-emerald-800 mt-1 line-clamp-1 italic bg-emerald-50 px-2 py-0.5 rounded">
-                                  রিপ্লাই: {msg.adminReply}
+                                  Reply: {msg.adminReply}
                                 </p>
                               )}
                             </td>
@@ -3179,23 +3228,23 @@ export default function AdminDashboardPage() {
                               {msg.status === "unread" && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">
                                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
-                                  নতুন অপঠিত
+                                  Unread
                                 </span>
                               )}
                               {msg.status === "read" && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800">
-                                  পঠিত
+                                  Read
                                 </span>
                               )}
                               {msg.status === "replied" && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
                                   <Check className="w-3 h-3" />
-                                  উত্তর সম্পন্ন
+                                  Replied
                                 </span>
                               )}
                               {msg.status === "archived" && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-stone-100 text-stone-600">
-                                  আর্কাইভ
+                                  Archived
                                 </span>
                               )}
                             </td>
@@ -3205,12 +3254,12 @@ export default function AdminDashboardPage() {
                                 {/* 1-Click WhatsApp Reply */}
                                 <a
                                   href={`https://wa.me/${cleanP}?text=${encodeURIComponent(
-                                    `আসসালামু আলাইকুম ${msg.name},\nসাধ্যের বাজার কাস্টমার কেয়ার থেকে আপনার বার্তার প্রেক্ষিতে জানাচ্ছি...`
+                                    `Assalamu Alaikum ${msg.name},\nFollowing up from Sadhyer Bazar Customer Care regarding your message...`
                                   )}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="p-1.5 rounded-lg bg-green-50 text-green-700 hover:bg-green-100 transition"
-                                  title="WhatsApp-এ রিপ্লাই দিন"
+                                  title="Reply on WhatsApp"
                                 >
                                   <MessageSquare className="w-3.5 h-3.5" />
                                 </a>
@@ -3219,7 +3268,7 @@ export default function AdminDashboardPage() {
                                 <a
                                   href={`tel:${cleanP}`}
                                   className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition"
-                                  title="সরাসরি কল দিন"
+                                  title="Call Customer"
                                 >
                                   <Phone className="w-3.5 h-3.5" />
                                 </a>
@@ -3236,7 +3285,7 @@ export default function AdminDashboardPage() {
                                   }}
                                   className="px-2.5 py-1.5 rounded-lg bg-[#0F3D2E] text-white hover:bg-emerald-950 font-bold text-[11px] transition cursor-pointer"
                                 >
-                                  পড়ুন
+                                  View
                                 </button>
 
                                 {/* Delete Button */}
@@ -3245,14 +3294,14 @@ export default function AdminDashboardPage() {
                                   onClick={() => {
                                     if (
                                       confirm(
-                                        `আপনি কি নিশ্চিত যে "${msg.name}" এর বার্তাটি মুছে ফেলতে চান?`
+                                        `Are you sure you want to delete the message from "${msg.name}"?`
                                       )
                                     ) {
                                       deleteContactMessage(msg.id);
                                     }
                                   }}
                                   className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
-                                  title="বার্তা ডিলিট করুন"
+                                  title="Delete Message"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -3279,13 +3328,13 @@ export default function AdminDashboardPage() {
             <div>
               <div className="border-b border-stone-200 pb-3 mb-4">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-[#0F3D2E]">
-                  1. Delivery Charges & Thresholds
+                  1. Delivery Charges &amp; Thresholds
                 </span>
                 <h2 className="text-lg font-extrabold text-stone-900 mt-0.5">
-                  হোম ডেলিভারি চার্জ ও ফ্রি ডেলিভারি শর্ত
+                  Home Delivery Fees &amp; Free Delivery Rules
                 </h2>
                 <p className="text-xs text-stone-500">
-                  এখানে পরিবর্তন করলে তাৎক্ষণিকভাবে স্টোরফ্রন্ট, কার্ট ও চেকআউটে আপডেট হবে।
+                  Changes apply immediately across the storefront, cart drawer, and checkout totals.
                 </p>
               </div>
 
@@ -3371,20 +3420,20 @@ export default function AdminDashboardPage() {
             <div>
               <div className="border-b border-pink-200 pb-3 mb-4">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-[#E2136E]">
-                  2. bKash Configuration (বিকাশ পেমেন্ট সেটিংস)
+                  2. bKash Configuration
                 </span>
                 <h3 className="text-lg font-extrabold text-stone-900 mt-0.5">
-                  বিকাশ অ্যাকাউন্ট ও গেটওয়ে সেটিংস
+                  bKash Account &amp; Gateway Settings
                 </h3>
                 <p className="text-xs text-stone-500">
-                  চেকআউটে গ্রাহকদের এই নম্বরটি প্রদর্শিত হবে এবং ১-ক্লিকে কপি করতে পারবে।
+                  Displayed to customers at checkout with 1-click copy support.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1.5">
-                    bKash Account Number (বিকাশ নম্বর) *
+                    bKash Account Number *
                   </label>
                   <input
                     type="text"
@@ -3403,7 +3452,7 @@ export default function AdminDashboardPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1.5">
-                    bKash Account Type (অ্যাকাউন্টের ধরন)
+                    bKash Account Type
                   </label>
                   <select
                     value={settingsForm.bkashAccountType || "merchant"}
@@ -3416,10 +3465,10 @@ export default function AdminDashboardPage() {
                     className="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm font-bold cursor-pointer"
                   >
                     <option value="merchant">
-                      Merchant Account (গ্রাহক “Make Payment” করবেন)
+                      Merchant Account (Customers use &ldquo;Make Payment&rdquo;)
                     </option>
                     <option value="personal">
-                      Personal Account (গ্রাহক “Send Money” করবেন)
+                      Personal Account (Customers use &ldquo;Send Money&rdquo;)
                     </option>
                   </select>
                 </div>
@@ -3438,7 +3487,7 @@ export default function AdminDashboardPage() {
                       className="w-4 h-4 accent-[#E2136E]"
                     />
                     <span className="text-xs font-bold text-stone-800">
-                      Enable bKash in Checkout (চেকআউট পেজে বিকাশ পেমেন্ট অপশন চালু রাখুন)
+                      Enable bKash Payment Option in Checkout
                     </span>
                     {!settingsForm.bkashEnabled && (
                       <span className="ml-auto px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
@@ -3468,20 +3517,20 @@ export default function AdminDashboardPage() {
             <div>
               <div className="border-b border-orange-200 pb-3 mb-4">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-[#E35124]">
-                  3. Nagad Configuration (নগদ পেমেন্ট সেটিংস)
+                  3. Nagad Configuration
                 </span>
                 <h3 className="text-lg font-extrabold text-stone-900 mt-0.5">
-                  নগদ মার্চেন্ট অ্যাকাউন্ট ও গেটওয়ে সেটিংস
+                  Nagad Merchant Account &amp; Gateway Settings
                 </h3>
                 <p className="text-xs text-stone-500">
-                  চেকআউটে নগদ মার্চেন্ট পেমেন্ট অপশন ও ডিসপ্লে নম্বর কনফিগারেশন।
+                  Configure Nagad merchant payment availability and display number at checkout.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1.5">
-                    Nagad Account Number (নগদ নম্বর) *
+                    Nagad Account Number *
                   </label>
                   <input
                     type="text"
@@ -3500,7 +3549,7 @@ export default function AdminDashboardPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1.5">
-                    Nagad Account Type (অ্যাকাউন্টের ধরন)
+                    Nagad Account Type
                   </label>
                   <select
                     value={settingsForm.nagadAccountType || "merchant"}
@@ -3513,10 +3562,10 @@ export default function AdminDashboardPage() {
                     className="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm font-bold cursor-pointer"
                   >
                     <option value="merchant">
-                      Merchant Account (গ্রাহক “Merchant Pay” করবেন)
+                      Merchant Account (Customers use &ldquo;Merchant Pay&rdquo;)
                     </option>
                     <option value="personal">
-                      Personal Account (গ্রাহক “Send Money” করবেন)
+                      Personal Account (Customers use &ldquo;Send Money&rdquo;)
                     </option>
                   </select>
                 </div>
@@ -3535,7 +3584,7 @@ export default function AdminDashboardPage() {
                       className="w-4 h-4 accent-[#E35124]"
                     />
                     <span className="text-xs font-bold text-stone-800">
-                      Enable Nagad in Checkout (চেকআউট পেজে নগদ পেমেন্ট অপশন চালু রাখুন)
+                      Enable Nagad Payment Option in Checkout
                     </span>
                     {!settingsForm.nagadEnabled && (
                       <span className="ml-auto px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
@@ -3564,20 +3613,20 @@ export default function AdminDashboardPage() {
             <div>
               <div className="border-b border-emerald-300 pb-3 mb-4">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
-                  4. Bangla QR Configuration (বাংলা কিউআর পেমেন্ট সেটিংস)
+                  4. Bangla QR Configuration
                 </span>
                 <h3 className="text-lg font-extrabold text-stone-900 mt-0.5">
-                  বাংলা কিউআর মার্চেন্ট কোড ও ডিসপ্লে সেটিংস
+                  Bangla QR Merchant Code &amp; Display Settings
                 </h3>
                 <p className="text-xs text-stone-500">
-                  চেকআউটে গ্রাহকদের এই কিউআর কোড প্রদর্শিত হবে যা বিকাশ, নগদ ও যেকোনো ব্যাংক অ্যাপ দিয়ে স্ক্যান করা যাবে।
+                  Displayed at checkout so customers can scan and pay via bKash, Nagad, or any Bangla QR banking app.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1.5">
-                    Merchant Name (মার্চেন্ট নাম) *
+                    Merchant Name *
                   </label>
                   <input
                     type="text"
@@ -3596,7 +3645,7 @@ export default function AdminDashboardPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1.5">
-                    QR Code Image URL (কিউআর ছবির পাথ / URL) *
+                    QR Code Image URL *
                   </label>
                   <input
                     type="text"
@@ -3626,7 +3675,7 @@ export default function AdminDashboardPage() {
                       className="w-4 h-4 accent-[#0F3D2E]"
                     />
                     <span className="text-xs font-bold text-stone-800">
-                      Enable Bangla QR in Checkout (চেকআউট পেজে বাংলা কিউআর পেমেন্ট সক্রিয় রাখুন)
+                      Enable Bangla QR Payment in Checkout
                     </span>
                   </label>
                 </div>
@@ -3655,7 +3704,7 @@ export default function AdminDashboardPage() {
                   5. Online Payment Gateways (Currently On Hold)
                 </span>
                 <h3 className="text-lg font-extrabold text-stone-900 mt-0.5">
-                  অনলাইন গেটওয়ে স্ট্যাটাস (bKash, Nagad ও SSLCommerz অন হোল্ড)
+                  Gateway Status (bKash, Nagad &amp; SSLCommerz On Hold)
                 </h3>
               </div>
 
@@ -3663,9 +3712,9 @@ export default function AdminDashboardPage() {
                 <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                 <div>
                   <span className="font-bold text-amber-900">
-                    ক্লায়েন্টের নির্দেশনায় অনলাইন গেটওয়ে অন হোল্ড (On Hold):
+                    Online Gateways On Hold per Store Configuration:
                   </span>{" "}
-                  বর্তমানে <strong>Cash on Delivery (COD / ক্যাশ অন ডেলিভারি)</strong> একমাত্র সক্রিয় পেমেন্ট মাধ্যম হিসেবে চালু রাখা হয়েছে। বিকাশ, নগদ এবং SSLCommerz গেটওয়ের ব্যাকএন্ড ও এপিআই প্রস্তুত রাখা হয়েছে—ভবিষ্যতে প্রয়োজন অনুযায়ী উপরের চেকবক্স চালু করলেই চেকআউটে তাৎক্ষণিকভাবে তা পুনরায় গ্রাহকদের জন্য সক্রিয় হয়ে যাবে।
+                  Currently <strong>Cash on Delivery (COD)</strong> and <strong>Bangla QR Pay</strong> are the active checkout methods. Direct bKash, Nagad, and SSLCommerz backend integrations remain ready to re-enable whenever needed.
                 </div>
               </div>
             </div>
@@ -3674,15 +3723,15 @@ export default function AdminDashboardPage() {
             <div>
               <div className="border-b border-stone-200 pb-3 mb-4">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-[#0F3D2E]">
-                  6. Customer Support & Announcement
+                  6. Customer Support &amp; Announcement Banner
                 </span>
                 <h3 className="text-lg font-extrabold text-stone-900 mt-0.5">
-                  সাপোর্ট ফোন নম্বর ও অ্যানাউন্সমেন্ট ব্যানার
+                  Support Hotline &amp; Bilingual Top Announcement Bar
                 </h3>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-stone-700 mb-1.5">
                     Customer Hotline / Support Number *
                   </label>
@@ -3702,7 +3751,7 @@ export default function AdminDashboardPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1.5">
-                    Top Bar Live Announcement Banner
+                    Top Bar Announcement Banner (English)
                   </label>
                   <input
                     type="text"
@@ -3713,6 +3762,25 @@ export default function AdminDashboardPage() {
                         announcementEn: e.target.value,
                       })
                     }
+                    placeholder="Pre-Order Live: Fresh Jamuna River Fish & Authentic Bogura Shahi Doi..."
+                    className="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 mb-1.5">
+                    Top Bar Announcement Banner (Bangla)
+                  </label>
+                  <input
+                    type="text"
+                    value={settingsForm.announcementBn}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        announcementBn: e.target.value,
+                      })
+                    }
+                    placeholder="যমুনা নদীর তাজা মাছ ও বগুড়ার শাহী দইয়ের প্রি-অর্ডার চলছে!"
                     className="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm"
                   />
                 </div>
@@ -4070,82 +4138,166 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
 
-                  {/* Pricing & Weight Variants */}
+                  {/* Pricing & Weight Variants (Dynamic Multi-Variant Editor) */}
                   <div className="bg-stone-50/70 p-4 rounded-2xl border border-stone-200 space-y-3.5">
-                    <h4 className="text-xs font-black uppercase text-stone-700 tracking-wider flex items-center gap-1.5">
-                      <Scale className="w-3.5 h-3.5 text-[#0F3D2E]" />
-                      Weight Packs &amp; Pricing (
-                      {prodLang === "en" ? "English Labels" : "Bangla Labels"})
-                    </h4>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-xs font-black uppercase text-stone-700 tracking-wider flex items-center gap-1.5">
+                        <Scale className="w-3.5 h-3.5 text-[#0F3D2E]" />
+                        Weight Packs &amp; Pricing ({prodVariants.length}) —{" "}
+                        {prodLang === "en" ? "English Labels" : "Bangla Labels"}
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProdVariants((prev) => [
+                            ...prev,
+                            {
+                              id: `var-${Date.now()}-${prev.length + 1}`,
+                              label: "",
+                              labelBn: "",
+                              weightGrams: 1000,
+                              price: 0,
+                              stockQty: 25,
+                              isDefault: prev.length === 0,
+                            },
+                          ])
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-[#0F3D2E] hover:bg-[#165b44] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition"
+                      >
+                        <Plus className="w-3 h-3" /> Add Pack Size
+                      </button>
+                    </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div className="p-3 bg-white rounded-xl border border-stone-200 space-y-2">
-                        <label className="block font-bold text-stone-700">
-                          Variant 1 (Default Pack) *
-                        </label>
-                        {prodLang === "en" ? (
-                          <input
-                            type="text"
-                            required
-                            value={var1Label}
-                            onChange={(e) => setVar1Label(e.target.value)}
-                            placeholder="e.g. 500g Pack / Jar"
-                            className="w-full px-3 py-2 rounded-lg bg-stone-50 border border-stone-200 text-xs"
-                          />
-                        ) : (
-                          <input
-                            type="text"
-                            value={var1LabelBn}
-                            onChange={(e) => setVar1LabelBn(e.target.value)}
-                            placeholder="e.g. ৫০০ গ্রাম প্যাক / জার"
-                            className="w-full px-3 py-2 rounded-lg bg-stone-50 border border-stone-200 text-xs"
-                          />
-                        )}
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-stone-500">Price: ৳</span>
-                          <input
-                            type="number"
-                            required
-                            min={1}
-                            value={var1Price}
-                            onChange={(e) => setVar1Price(Number(e.target.value))}
-                            className="flex-1 px-3 py-2 rounded-lg bg-stone-50 border border-stone-200 font-black text-sm text-[#0F3D2E]"
-                          />
-                        </div>
-                      </div>
+                      {prodVariants.map((variant, vIdx) => (
+                        <div
+                          key={variant.id}
+                          className={`p-3 bg-white rounded-xl border space-y-2 ${
+                            variant.isDefault
+                              ? "border-[#0F3D2E]/50 ring-1 ring-emerald-500/20"
+                              : "border-stone-200"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="font-bold text-stone-700 flex items-center gap-1.5">
+                              <span>Pack {vIdx + 1}</span>
+                              {variant.isDefault && (
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-[#0F3D2E] text-[9px] font-black uppercase">
+                                  Default
+                                </span>
+                              )}
+                            </label>
+                            <div className="flex items-center gap-1">
+                              {!variant.isDefault && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setProdVariants((prev) =>
+                                      prev.map((v, i) => ({
+                                        ...v,
+                                        isDefault: i === vIdx,
+                                      }))
+                                    )
+                                  }
+                                  className="px-2 py-0.5 rounded bg-stone-100 hover:bg-emerald-50 text-stone-600 hover:text-[#0F3D2E] text-[10px] font-bold cursor-pointer"
+                                >
+                                  Set Default
+                                </button>
+                              )}
+                              {prodVariants.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setProdVariants((prev) => {
+                                      const next = prev.filter((_, i) => i !== vIdx);
+                                      if (next.length > 0 && !next.some((v) => v.isDefault)) {
+                                        next[0] = { ...next[0], isDefault: true };
+                                      }
+                                      return next;
+                                    })
+                                  }
+                                  className="p-1 rounded text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                  title="Remove pack variant"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
 
-                      <div className="p-3 bg-white rounded-xl border border-stone-200 space-y-2">
-                        <label className="block font-bold text-stone-700">
-                          Variant 2 (Family Pack - Optional)
-                        </label>
-                        {prodLang === "en" ? (
-                          <input
-                            type="text"
-                            value={var2Label}
-                            onChange={(e) => setVar2Label(e.target.value)}
-                            placeholder="e.g. 1kg Family Pack"
-                            className="w-full px-3 py-2 rounded-lg bg-stone-50 border border-stone-200 text-xs"
-                          />
-                        ) : (
-                          <input
-                            type="text"
-                            value={var2LabelBn}
-                            onChange={(e) => setVar2LabelBn(e.target.value)}
-                            placeholder="e.g. ১ কেজি ফ্যামিলি প্যাক"
-                            className="w-full px-3 py-2 rounded-lg bg-stone-50 border border-stone-200 text-xs"
-                          />
-                        )}
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-stone-500">Price: ৳</span>
-                          <input
-                            type="number"
-                            min={0}
-                            value={var2Price}
-                            onChange={(e) => setVar2Price(Number(e.target.value))}
-                            className="flex-1 px-3 py-2 rounded-lg bg-stone-50 border border-stone-200 font-black text-sm text-[#0F3D2E]"
-                          />
+                          {prodLang === "en" ? (
+                            <input
+                              type="text"
+                              required={vIdx === 0}
+                              value={variant.label}
+                              onChange={(e) =>
+                                setProdVariants((prev) =>
+                                  prev.map((v, i) =>
+                                    i === vIdx ? { ...v, label: e.target.value } : v
+                                  )
+                                )
+                              }
+                              placeholder="e.g. 500g Pack / 2 kg Pack"
+                              className="w-full px-3 py-2 rounded-lg bg-stone-50 border border-stone-200 text-xs"
+                            />
+                          ) : (
+                            <input
+                              type="text"
+                              value={variant.labelBn}
+                              onChange={(e) =>
+                                setProdVariants((prev) =>
+                                  prev.map((v, i) =>
+                                    i === vIdx ? { ...v, labelBn: e.target.value } : v
+                                  )
+                                )
+                              }
+                              placeholder="e.g. ৫০০ গ্রাম প্যাক / ২ কেজি প্যাক"
+                              className="w-full px-3 py-2 rounded-lg bg-stone-50 border border-stone-200 text-xs"
+                            />
+                          )}
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[11px] font-bold text-stone-500">৳</span>
+                              <input
+                                type="number"
+                                required={vIdx === 0}
+                                min={0}
+                                value={variant.price}
+                                onChange={(e) =>
+                                  setProdVariants((prev) =>
+                                    prev.map((v, i) =>
+                                      i === vIdx
+                                        ? { ...v, price: Number(e.target.value) }
+                                        : v
+                                    )
+                                  )
+                                }
+                                placeholder="Price"
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-stone-50 border border-stone-200 font-black text-xs text-[#0F3D2E]"
+                              />
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] font-bold text-stone-400">Stock</span>
+                              <input
+                                type="number"
+                                min={0}
+                                value={variant.stockQty}
+                                onChange={(e) =>
+                                  setProdVariants((prev) =>
+                                    prev.map((v, i) =>
+                                      i === vIdx
+                                        ? { ...v, stockQty: Number(e.target.value) }
+                                        : v
+                                    )
+                                  )
+                                }
+                                className="w-full px-2 py-1.5 rounded-lg bg-stone-50 border border-stone-200 font-bold text-xs text-stone-700"
+                              />
+                            </div>
+                          </div>
                         </div>
-                      </div>
+                      ))}
                     </div>
                   </div>
 
@@ -4848,7 +5000,7 @@ export default function AdminDashboardPage() {
             <div className="flex items-center justify-between border-b border-stone-200 pb-4">
               <div>
                 <h3 className="text-lg font-black text-[#0F3D2E]">
-                  Sadhyer Bazar (সাধ্যের বাজার) — Delivery Label
+                  Sadhyer Bazar — Delivery Label
                 </h3>
                 <p className="text-xs text-stone-500">
                   Hotline: {settings.supportPhone}
@@ -4964,7 +5116,7 @@ export default function AdminDashboardPage() {
               <div className="flex items-center gap-2">
                 <MessageSquare className="w-5 h-5 text-[#0F3D2E]" />
                 <h3 className="text-base font-extrabold text-stone-900">
-                  গ্রাহক বার্তা ও ফলো-আপ
+                  Customer Message &amp; Follow-up
                 </h3>
               </div>
               <button
@@ -4980,7 +5132,7 @@ export default function AdminDashboardPage() {
               <div className="flex justify-between items-start">
                 <div>
                   <span className="text-stone-400 block text-[10px] uppercase font-bold">
-                    প্রেরকের নাম
+                    Sender Name
                   </span>
                   <span className="text-sm font-extrabold text-stone-900">
                     {selectedMessage.name}
@@ -4988,10 +5140,10 @@ export default function AdminDashboardPage() {
                 </div>
                 <div className="text-right">
                   <span className="text-stone-400 block text-[10px] uppercase font-bold">
-                    তারিখ ও সময়
+                    Date &amp; Time
                   </span>
                   <span className="text-stone-600 font-mono text-[11px]">
-                    {new Date(selectedMessage.createdAt).toLocaleString("bn-BD")}
+                    {new Date(selectedMessage.createdAt).toLocaleString("en-BD")}
                   </span>
                 </div>
               </div>
@@ -4999,7 +5151,7 @@ export default function AdminDashboardPage() {
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-stone-200/60">
                 <div>
                   <span className="text-stone-400 block text-[10px] uppercase font-bold">
-                    মোবাইল নম্বর
+                    Mobile Number
                   </span>
                   <a
                     href={`tel:${selectedMessage.phone.replace(/[^0-9]/g, "")}`}
@@ -5011,10 +5163,10 @@ export default function AdminDashboardPage() {
                 </div>
                 <div>
                   <span className="text-stone-400 block text-[10px] uppercase font-bold">
-                    ইমেইল
+                    Email Address
                   </span>
                   <span className="text-stone-700 font-mono">
-                    {selectedMessage.email || "উল্লেখ নেই"}
+                    {selectedMessage.email || "Not provided"}
                   </span>
                 </div>
               </div>
@@ -5023,7 +5175,7 @@ export default function AdminDashboardPage() {
             {/* Inquiry Content */}
             <div>
               <span className="text-[11px] font-bold text-stone-400 uppercase tracking-wider block mb-1">
-                বার্তার বিষয়: <span className="text-stone-800">{selectedMessage.subject}</span>
+                Subject: <span className="text-stone-800">{selectedMessage.subject}</span>
               </span>
               <div className="p-4 rounded-2xl bg-amber-50/40 border border-amber-200/60 text-xs text-stone-800 leading-relaxed whitespace-pre-wrap">
                 {selectedMessage.message}
@@ -5034,14 +5186,14 @@ export default function AdminDashboardPage() {
             <div className="flex flex-wrap gap-2 pt-1">
               <a
                 href={`https://wa.me/${selectedMessage.phone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
-                  `আসসালামু আলাইকুম ${selectedMessage.name},\nসাধ্যের বাজার কাস্টমার কেয়ার থেকে আপনার বার্তার প্রেক্ষিতে জানাচ্ছি...`
+                  `Assalamu Alaikum ${selectedMessage.name},\nFollowing up from Sadhyer Bazar Customer Care regarding your inquiry...`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex-1 py-2.5 px-3 bg-green-600 hover:bg-green-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
-                <span>WhatsApp-এ সরাসরি রিপ্লাই</span>
+                <span>Reply on WhatsApp</span>
               </a>
 
               <a
@@ -5049,20 +5201,20 @@ export default function AdminDashboardPage() {
                 className="py-2.5 px-3 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
               >
                 <Phone className="w-3.5 h-3.5" />
-                <span>সরাসরি কল</span>
+                <span>Call Directly</span>
               </a>
             </div>
 
             {/* Admin Reply & Internal Notes */}
             <div className="space-y-2 pt-2 border-t border-stone-200">
               <label className="block text-xs font-bold text-stone-700">
-                অ্যাডমিন নোট / দেওয়া উত্তরের বিবরণ (Internal Log & Status)
+                Admin Notes / Resolution Log (Internal Log &amp; Status)
               </label>
               <textarea
                 rows={3}
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
-                placeholder="গ্রাহকের সাথে ফোনে বা হোয়াটসঅ্যাপে কী কথা হয়েছে বা উত্তর কী দেওয়া হয়েছে তা লিখে রাখুন..."
+                placeholder="Log notes from your phone or WhatsApp follow-up with the customer..."
                 className="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E] resize-none"
               />
               <div className="flex justify-between items-center gap-2 pt-1">
@@ -5079,7 +5231,7 @@ export default function AdminDashboardPage() {
                     }}
                     className="px-4 py-2 bg-[#0F3D2E] text-white rounded-xl text-xs font-bold hover:bg-emerald-950 transition cursor-pointer"
                   >
-                    উত্তর সম্পন্ন মার্ক করুন
+                    Mark as Replied
                   </button>
                   <button
                     type="button"
@@ -5089,20 +5241,20 @@ export default function AdminDashboardPage() {
                     }}
                     className="px-3 py-2 bg-stone-100 text-stone-700 rounded-xl text-xs font-semibold hover:bg-stone-200 transition cursor-pointer"
                   >
-                    অপঠিত রাখুন
+                    Keep Unread
                   </button>
                 </div>
 
                 <button
                   type="button"
                   onClick={async () => {
-                    if (confirm("বার্তাটি সম্পূর্ণরূপে মুছে ফেলতে চান?")) {
+                    if (confirm("Are you sure you want to permanently delete this message?")) {
                       await deleteContactMessage(selectedMessage.id);
                       setSelectedMessage(null);
                     }
                   }}
                   className="p-2 text-stone-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition cursor-pointer"
-                  title="ডিলিট করুন"
+                  title="Delete Message"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

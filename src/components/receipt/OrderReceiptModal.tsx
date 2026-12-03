@@ -28,12 +28,17 @@ import {
   qrMatrixToSvgPath,
 } from "@/lib/receipt/qrGenerator";
 import { useI18n } from "@/i18n/context";
+import { useStore } from "@/context/StoreContext";
+import { resolveOrderItemLabels } from "@/i18n/pick";
+import { SITE_URL } from "@/i18n/seo";
 import {
   formatDateTime,
   formatPhoneDisplay,
   formatPrice,
   toLocaleDigits,
 } from "@/i18n/format";
+
+const SITE_HOST = SITE_URL.replace(/^https?:\/\//i, "");
 
 interface OrderReceiptModalProps {
   order: Order;
@@ -48,6 +53,7 @@ export default function OrderReceiptModal({
   isOpen,
   onClose,
 }: OrderReceiptModalProps) {
+  const { products } = useStore();
   const { locale, dict, pick } = useI18n();
   const t = dict.tracking.receipt;
   const orderStatusMap = dict.tracking.orderStatuses;
@@ -68,7 +74,7 @@ export default function OrderReceiptModal({
       order.customerPhone
     ).then((hash) => setVerificationHash(hash));
 
-    const qrUrl = `https://sadhyerbazar.com/${locale}/track-order?code=${encodeURIComponent(
+    const qrUrl = `${SITE_URL}/${locale}/track-order?code=${encodeURIComponent(
       order.orderCode
     )}`;
     try {
@@ -96,7 +102,7 @@ export default function OrderReceiptModal({
   const handleDownloadImage = async () => {
     try {
       setDownloadingImg(true);
-      await downloadReceiptAsImage(order, settings, locale);
+      await downloadReceiptAsImage(order, settings, locale, products);
     } catch (err) {
       console.error("Failed to generate image receipt:", err);
     } finally {
@@ -107,7 +113,7 @@ export default function OrderReceiptModal({
   const handleDownloadHtml = async () => {
     try {
       setDownloadingHtml(true);
-      await downloadReceiptAsHtml(order, settings, locale);
+      await downloadReceiptAsHtml(order, settings, locale, products);
     } catch (err) {
       console.error("Failed to generate HTML receipt:", err);
     } finally {
@@ -318,7 +324,7 @@ export default function OrderReceiptModal({
                       </p>
                       <p>
                         <strong>{t.hotlineLabel}</strong> {supportPhoneDisplay}{" "}
-                        • <strong>{t.websiteLabel}</strong> sadhyerbazar.com
+                        • <strong>{t.websiteLabel}</strong> {SITE_HOST}
                       </p>
                     </div>
                   </div>
@@ -431,42 +437,49 @@ export default function OrderReceiptModal({
                     </tr>
                   </thead>
                   <tbody>
-                    {order.items.map((item, idx) => (
-                      <tr
-                        key={item.id}
-                        className={
-                          idx % 2 === 0
-                            ? "bg-white border-b border-stone-200"
-                            : "bg-stone-50/70 border-b border-stone-200"
-                        }
-                      >
-                        <td className="p-2.5 border-r border-stone-200 text-center font-mono font-bold text-stone-500">
-                          {toLocaleDigits(idx + 1, locale)}
-                        </td>
-                        <td className="p-2.5 border-r border-stone-200">
-                          <p className="font-bold text-stone-900">
-                            {pick(item.productTitle, item.productTitleBn)}
-                          </p>
-                          {item.cuttingPreference && (
-                            <p className="text-[10px] font-bold text-emerald-800 mt-0.5">
-                              {t.cuttingPrefix} {item.cuttingPreference}
+                    {order.items.map((item, idx) => {
+                      const resolved = resolveOrderItemLabels(
+                        locale,
+                        item,
+                        products
+                      );
+                      return (
+                        <tr
+                          key={item.id}
+                          className={
+                            idx % 2 === 0
+                              ? "bg-white border-b border-stone-200"
+                              : "bg-stone-50/70 border-b border-stone-200"
+                          }
+                        >
+                          <td className="p-2.5 border-r border-stone-200 text-center font-mono font-bold text-stone-500">
+                            {toLocaleDigits(idx + 1, locale)}
+                          </td>
+                          <td className="p-2.5 border-r border-stone-200">
+                            <p className="font-bold text-stone-900">
+                              {resolved.title}
                             </p>
-                          )}
-                        </td>
-                        <td className="p-2.5 border-r border-stone-200 text-center text-stone-700">
-                          {item.variantLabel}
-                        </td>
-                        <td className="p-2.5 border-r border-stone-200 text-center font-bold font-mono">
-                          {toLocaleDigits(item.quantity, locale)}
-                        </td>
-                        <td className="p-2.5 border-r border-stone-200 text-right font-mono">
-                          {formatPrice(item.unitPrice, locale)}
-                        </td>
-                        <td className="p-2.5 text-right font-black font-mono text-stone-900">
-                          {formatPrice(item.lineTotal, locale)}
-                        </td>
-                      </tr>
-                    ))}
+                            {resolved.cuttingPreference && (
+                              <p className="text-[10px] font-bold text-emerald-800 mt-0.5">
+                                {t.cuttingPrefix} {resolved.cuttingPreference}
+                              </p>
+                            )}
+                          </td>
+                          <td className="p-2.5 border-r border-stone-200 text-center text-stone-700">
+                            {resolved.variantLabel}
+                          </td>
+                          <td className="p-2.5 border-r border-stone-200 text-center font-bold font-mono">
+                            {toLocaleDigits(item.quantity, locale)}
+                          </td>
+                          <td className="p-2.5 border-r border-stone-200 text-right font-mono">
+                            {formatPrice(item.unitPrice, locale)}
+                          </td>
+                          <td className="p-2.5 text-right font-black font-mono text-stone-900">
+                            {formatPrice(item.lineTotal, locale)}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

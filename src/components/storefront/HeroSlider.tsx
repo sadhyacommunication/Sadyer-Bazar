@@ -24,6 +24,7 @@ import { DEFAULT_HERO_SETTINGS, DEFAULT_HERO_SLIDES, isHeroSlideLive } from "@/l
 import type { HeroIconKey, HeroImagePosition, HeroSettings, HeroSlide } from "@/types";
 import type { Locale } from "@/i18n/config";
 import { useI18n } from "@/i18n/context";
+import { getDictionary } from "@/i18n/dictionaries";
 import { pickText } from "@/i18n/pick";
 import { padTwoDigits } from "@/i18n/format";
 import LocaleLink from "@/i18n/LocaleLink";
@@ -96,9 +97,9 @@ export default function HeroSlider({
   previewLocale,
 }: HeroSliderProps) {
   const { heroSlides: storeSlides, heroSettings: storeSettings } = useStore();
-  const { locale: ctxLocale, dict } = useI18n();
+  const { locale: ctxLocale } = useI18n();
   const activeLocale = previewLocale ?? ctxLocale;
-  const hDict = dict.storefront.hero;
+  const hDict = getDictionary(activeLocale).storefront.hero;
 
   const settings = propSettings ?? storeSettings ?? DEFAULT_HERO_SETTINGS;
   const rawSlides = propSlides ?? storeSlides ?? DEFAULT_HERO_SLIDES;

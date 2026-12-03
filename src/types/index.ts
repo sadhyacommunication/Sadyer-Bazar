@@ -144,9 +144,12 @@ export interface ProductReview {
   productId: string;
   orderCode: string;
   customerName: string;
+  customerNameBn?: string;
   customerDistrict: string;
+  customerDistrictBn?: string;
   rating: number;
   comment: string;
+  commentBn?: string;
   isVerifiedPurchase: boolean;
   createdAt: string;
 }
