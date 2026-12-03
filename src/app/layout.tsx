@@ -1,9 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { StoreProvider } from "@/context/StoreContext";
-import Navbar from "@/components/layout/Navbar";
-import SlideCart from "@/components/storefront/SlideCart";
-import Footer from "@/components/layout/Footer";
+import { SITE_URL } from "@/i18n/seo";
 
 export const viewport: Viewport = {
   themeColor: "#0F3D2E",
@@ -12,35 +10,14 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://sadhyerbazar.com"
-  ),
+  metadataBase: new URL(SITE_URL),
   title: {
     default:
-      "Sadhyer Bazar (সাধ্যের বাজার) | Fresh Jamuna River Fish, Pure Gawa Ghee & Bogura Doi",
-    template: "%s | Sadhyer Bazar (সাধ্যের বাজার)",
+      "Sadhyer Bazar | Fresh Jamuna River Fish, Pure Gawa Ghee & Bogura Doi",
+    template: "%s",
   },
   description:
-    "Order 100% chemical-free wild Jamuna River Fish (যমুনা নদীর মাছ), Sirajganj Pure Gawa Ghee (গাওয়া ঘি), Authentic Bogura Shahi Doi (বগুড়ার দই), Free-Range Deshi Chicken, Eggs, Kataribhog, Basmati & Full-Fiber Red Rice with nationwide home delivery across Bangladesh.",
-  keywords: [
-    "Sadhyer Bazar",
-    "সাধ্যের বাজার",
-    "Jamuna river fish online Bangladesh",
-    "যমুনা নদীর মাছ",
-    "Pure Gawa Ghee price in BD",
-    "গাওয়া ঘি",
-    "Bogurar Shahi Doi online delivery",
-    "বগুড়ার দই",
-    "Deshi chicken meat",
-    "দেশি মুরগির ডিম",
-    "Kataribhog rice",
-    "কাটারিভোগ চাল",
-    "Basmati rice",
-    "বাসমতি চাল",
-    "Full fiber red rice",
-    "লাল চাল",
-    "Organic food Bangladesh",
-  ],
+    "Order 100% chemical-free wild Jamuna River Fish, Sirajganj Pure Gawa Ghee, Authentic Bogura Shahi Doi, Free-Range Deshi Chicken, Eggs, Kataribhog, Basmati & Full-Fiber Red Rice with nationwide home delivery across Bangladesh.",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -52,34 +29,6 @@ export const metadata: Metadata = {
       { url: "/apple-icon.png", sizes: "180x180", type: "image/png" },
     ],
     shortcut: ["/favicon.ico"],
-  },
-  openGraph: {
-    type: "website",
-    locale: "en_BD",
-    siteName: "Sadhyer Bazar (সাধ্যের বাজার)",
-    title:
-      "Sadhyer Bazar (সাধ্যের বাজার) — গ্রামের পণ্য শহরে, আপনার ঘরে",
-    description:
-      "Direct from Jamuna River fishermen & rural homesteads to your doorstep. Pre-order fresh river catch, Gawa Ghee, Bogura Doi & organic staples.",
-    images: [
-      {
-        url: "/images/hero-banner-bn.jpg",
-        width: 1200,
-        height: 675,
-        alt: "Sadhyer Bazar (সাধ্যের বাজার) — গ্রামের পণ্য শহরে, আপনার ঘরে",
-      },
-    ],
-  },
-  alternates: {
-    canonical: "https://sadhyerbazar.com",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title:
-      "Sadhyer Bazar (সাধ্যের বাজার) — গ্রামের পণ্য শহরে, আপনার ঘরে",
-    description:
-      "Direct from Jamuna River fishermen & rural homesteads to your doorstep. Pre-order fresh river catch, Gawa Ghee, Bogura Doi & organic staples.",
-    images: ["/images/hero-banner-bn.jpg"],
   },
   robots: {
     index: true,
@@ -99,87 +48,8 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const websiteSchema = {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: "Sadhyer Bazar (সাধ্যের বাজার)",
-    url: "https://sadhyerbazar.com",
-    description:
-      "100% formalin-free Jamuna River fish, pure Gawa Ghee, and authentic Bogura Shahi Doi online store in Bangladesh.",
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate:
-          "https://sadhyerbazar.com/shop?q={search_term_string}",
-      },
-      "query-input": "required name=search_term_string",
-    },
-  };
-
-  const storeSchema = {
-    "@context": "https://schema.org",
-    "@type": "GroceryStore",
-    name: "Sadhyer Bazar (সাধ্যের বাজার)",
-    alternateName: "Sadhyer Bazar",
-    description:
-      "Nationwide pre-order and home delivery of wild Jamuna River fish, pure Gawa Ghee, authentic Bogura Shahi Doi, village Deshi chicken, eggs, and heritage organic rice.",
-    telephone: "+8801713477780",
-    url: "https://sadhyerbazar.com",
-    image:
-      "https://sadhyerbazar.com/images/hero-banner-bn.jpg",
-    logo: "https://sadhyerbazar.com/images/hero-banner-bn.jpg",
-    priceRange: "৳৳",
-    currenciesAccepted: "BDT",
-    paymentAccepted: "bKash, SSLCommerz, Nagad, Cash on Delivery",
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: "বাড়ি ৯০, রোড ২, ব্লক এ, নিকেতন, গুলশান",
-      addressLocality: "Gulshan, Dhaka",
-      postalCode: "1212",
-      addressCountry: "BD",
-    },
-    geo: {
-      "@type": "GeoCoordinates",
-      latitude: "23.7749",
-      longitude: "90.4079",
-    },
-    openingHoursSpecification: [
-      {
-        "@type": "OpeningHoursSpecification",
-        dayOfWeek: [
-          "Monday",
-          "Tuesday",
-          "Wednesday",
-          "Thursday",
-          "Friday",
-          "Saturday",
-          "Sunday",
-        ],
-        opens: "08:00",
-        closes: "22:00",
-      },
-    ],
-    contactPoint: {
-      "@type": "ContactPoint",
-      telephone: "+8801713477780",
-      contactType: "customer service",
-      availableLanguage: ["bn", "en"],
-      areaServed: "BD",
-    },
-    brand: {
-      "@type": "Brand",
-      name: "Sadhyer Bazar (সাধ্যের বাজার)",
-      alternateName: "সাধ্যের বাজার",
-    },
-    sameAs: [
-      "https://facebook.com/sadhyerbazar",
-      "https://wa.me/8801713477780",
-    ],
-  };
-
   return (
-    <html lang="bn">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />
@@ -196,20 +66,7 @@ export default function RootLayout({
         />
       </head>
       <body className="antialiased min-h-screen flex flex-col">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(storeSchema) }}
-        />
-        <StoreProvider>
-          <Navbar />
-          <SlideCart />
-          <main className="flex-1">{children}</main>
-          <Footer />
-        </StoreProvider>
+        <StoreProvider>{children}</StoreProvider>
       </body>
     </html>
   );

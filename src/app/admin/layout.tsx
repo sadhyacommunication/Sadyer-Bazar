@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LocaleProvider } from "@/i18n/context";
 
 export const metadata: Metadata = {
   title: "Admin Portal | Sadhyer Bazar",
@@ -13,5 +14,5 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  return <LocaleProvider locale="en">{children}</LocaleProvider>;
 }

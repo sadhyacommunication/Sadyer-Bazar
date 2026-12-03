@@ -83,6 +83,17 @@ export async function hashIp(ip: string, salt: string): Promise<string> {
 }
 
 /**
+ * Resolves the visitor's preferred storefront locale ("en" | "bn") from the
+ * `sb_locale` cookie. Defaults strictly to "en" per product specification.
+ */
+export function resolveLocaleFromRequest(request: Request): "en" | "bn" {
+  const cookieHeader = request.headers.get("cookie") ?? "";
+  const match = cookieHeader.match(/(?:^|;\s*)sb_locale=(en|bn)(?:;|$)/);
+  if (match?.[1] === "bn") return "bn";
+  return "en";
+}
+
+/**
  * Redirect to a path on OUR site only. Host comes from validated config, never from the request,
  * and only primitive, caller-controlled query values are accepted.
  */

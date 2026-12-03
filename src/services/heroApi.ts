@@ -29,10 +29,14 @@ import {
 import type { HeroSettings, HeroSlide } from "@/types";
 import { executeAdminActionViaEdgeApi } from "./supabaseSync";
 
-const SLIDE_COLUMNS =
+const SLIDE_COLUMNS_BASE: string =
   "id, sort_order, is_active, image_url, image_alt, image_position, badge_text, badge_icon, title, subtitle, cta_text, cta_link, starts_at, ends_at, updated_at";
-const SETTINGS_COLUMNS =
+const SLIDE_COLUMNS: string =
+  `${SLIDE_COLUMNS_BASE}, image_url_en, image_alt_en, badge_text_en, title_en, subtitle_en, cta_text_en`;
+const SETTINGS_COLUMNS_BASE: string =
   "show_headline, headline, subheadline, show_guarantee, guarantee_text, show_counter, autoplay, autoplay_seconds, show_trust_items, trust_items, updated_at";
+const SETTINGS_COLUMNS: string =
+  `${SETTINGS_COLUMNS_BASE}, headline_en, subheadline_en, guarantee_text_en, trust_items_en`;
 
 export type HeroFetchResult =
   | { status: "ok"; slides: HeroSlide[]; settings: HeroSettings | null }
@@ -43,7 +47,7 @@ async function fetchHero(): Promise<HeroFetchResult> {
   if (!supabase) return { status: "unavailable", reason: "not_configured" };
 
   try {
-    const [slidesRes, settingsRes] = await Promise.all([
+    let [slidesRes, settingsRes] = await Promise.all([
       supabase
         .from("hero_slides")
         .select(SLIDE_COLUMNS)
@@ -51,6 +55,18 @@ async function fetchHero(): Promise<HeroFetchResult> {
         .order("created_at", { ascending: true }),
       supabase.from("hero_settings").select(SETTINGS_COLUMNS).eq("id", 1).maybeSingle(),
     ]);
+
+    // Graceful fallback if Migration 16 hasn't been applied yet
+    if (slidesRes.error && /column.*does not exist/i.test(slidesRes.error.message ?? "")) {
+      slidesRes = await supabase
+        .from("hero_slides")
+        .select(SLIDE_COLUMNS_BASE)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true });
+    }
+    if (settingsRes.error && /column.*does not exist/i.test(settingsRes.error.message ?? "")) {
+      settingsRes = await supabase.from("hero_settings").select(SETTINGS_COLUMNS_BASE).eq("id", 1).maybeSingle();
+    }
 
     if (slidesRes.error) {
       const missing =
@@ -101,7 +117,7 @@ export async function saveHeroSettingsDirect(settings: HeroSettingsInput): Promi
   if (!supabase) return { success: false, error: "Database client is not available" };
 
   try {
-    const payload = {
+    const basePayload = {
       id: 1,
       show_headline: settings.showHeadline,
       headline: settings.headline,
@@ -115,10 +131,23 @@ export async function saveHeroSettingsDirect(settings: HeroSettingsInput): Promi
       trust_items: settings.trustItems,
       updated_at: new Date().toISOString(),
     };
+    const payload = {
+      ...basePayload,
+      headline_en: settings.headlineEn || "",
+      subheadline_en: settings.subheadlineEn || "",
+      guarantee_text_en: settings.guaranteeTextEn || "",
+      trust_items_en: settings.trustItemsEn || [],
+    };
 
-    const { error } = await supabase
+    let { error } = await supabase
       .from("hero_settings")
       .upsert(payload, { onConflict: "id" });
+
+    if (error && /column.*does not exist/i.test(error.message ?? "")) {
+      ({ error } = await supabase
+        .from("hero_settings")
+        .upsert(basePayload, { onConflict: "id" }));
+    }
 
     if (error) {
       console.warn("[heroApi] direct saveHeroSettings error:", error.message);
@@ -138,7 +167,7 @@ export async function saveHeroSlideDirect(
 
   try {
     const id = slide.id || crypto.randomUUID();
-    const row = {
+    const baseRow = {
       id,
       image_url: slide.imageUrl,
       image_alt: slide.imageAlt || "",
@@ -154,12 +183,29 @@ export async function saveHeroSlideDirect(
       ends_at: slide.endsAt || null,
       updated_at: new Date().toISOString(),
     };
+    const row = {
+      ...baseRow,
+      image_url_en: slide.imageUrlEn || "",
+      image_alt_en: slide.imageAltEn || "",
+      badge_text_en: slide.badgeTextEn || "",
+      title_en: slide.titleEn || "",
+      subtitle_en: slide.subtitleEn || "",
+      cta_text_en: slide.ctaTextEn || "",
+    };
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("hero_slides")
       .upsert(row, { onConflict: "id" })
       .select(SLIDE_COLUMNS)
       .maybeSingle();
+
+    if (error && /column.*does not exist/i.test(error.message ?? "")) {
+      ({ data, error } = await supabase
+        .from("hero_slides")
+        .upsert(baseRow, { onConflict: "id" })
+        .select(SLIDE_COLUMNS_BASE)
+        .maybeSingle());
+    }
 
     if (error) {
       console.warn("[heroApi] direct saveHeroSlide error:", error.message);

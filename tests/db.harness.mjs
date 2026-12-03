@@ -47,14 +47,14 @@ await db.exec(`
    VALUES ('c1','SAVE10','10%','percentage',10,100);
   UPDATE site_settings SET inside_dhaka_fee=70, outside_dhaka_fee=130, free_delivery_threshold=3000, preorder_advance_percent=25;
 `);
-for (const f of ["01_foundation", "02_orders", "03_payments", "04_admin_ops", "05_rls_lockdown", "06_hero_cms", "07_preorder_settings", "08_admin_orders_resilience", "09_brand_identity", "10_payment_gateways_on_hold", "11_qr_payment_verification", "12_section_sliders_cms", "13_qr_quote_and_tracking_fix", "14_qr_review_pending_and_section_cms_fix", "15_resilient_order_sync_and_coupons"]) {
+for (const f of ["01_foundation", "02_orders", "03_payments", "04_admin_ops", "05_rls_lockdown", "06_hero_cms", "07_preorder_settings", "08_admin_orders_resilience", "09_brand_identity", "10_payment_gateways_on_hold", "11_qr_payment_verification", "12_section_sliders_cms", "13_qr_quote_and_tracking_fix", "14_qr_review_pending_and_section_cms_fix", "15_resilient_order_sync_and_coupons", "16_bilingual_en_bn_content"]) {
   const file = fs.readdirSync(`${root}/migrations`).find((n) => n.includes(f));
   try { await db.exec(read(`migrations/${file}`)); console.log(`applied ${file}`); }
   catch (e) { console.log(`MIGRATION FAILED ${file}: ${e.message}`); process.exit(2); }
 }
 await db.exec("UPDATE coupons SET max_uses = 2 WHERE id = 'c1'; UPDATE site_settings SET bkash_enabled = true, nagad_enabled = true;");
 // idempotency: re-running every migration must succeed too
-for (const f of ["01_foundation", "02_orders", "03_payments", "04_admin_ops", "05_rls_lockdown", "06_hero_cms", "07_preorder_settings", "08_admin_orders_resilience", "09_brand_identity", "10_payment_gateways_on_hold", "11_qr_payment_verification", "12_section_sliders_cms", "13_qr_quote_and_tracking_fix", "14_qr_review_pending_and_section_cms_fix", "15_resilient_order_sync_and_coupons"]) {
+for (const f of ["01_foundation", "02_orders", "03_payments", "04_admin_ops", "05_rls_lockdown", "06_hero_cms", "07_preorder_settings", "08_admin_orders_resilience", "09_brand_identity", "10_payment_gateways_on_hold", "11_qr_payment_verification", "12_section_sliders_cms", "13_qr_quote_and_tracking_fix", "14_qr_review_pending_and_section_cms_fix", "15_resilient_order_sync_and_coupons", "16_bilingual_en_bn_content"]) {
   const file = fs.readdirSync(`${root}/migrations`).find((n) => n.includes(f));
   try { await db.exec(read(`migrations/${file}`)); } catch (e) { check(`re-run ${file}`, false, e.message); }
 }
@@ -607,6 +607,56 @@ if (newSlideId) {
   // Admin delete
   let secDel = await fn("admin_section_delete_slide", actor, newSlideId);
   check("section: admin can delete slide", secDel.ok && secDel.r.deleted === true, secDel.err);
+}
+
+console.log("\n=== Migration 16: bilingual EN/BN schema & RPC round-trips ===");
+{
+  let hSave = await fn("admin_hero_save_slide", actor, JSON.stringify({
+    imageUrl: "/images/banners/hero-jamuna-river-dawn.jpg",
+    title: "যমুনার তাজা মাছ",
+    titleEn: "Fresh Jamuna River Fish",
+    subtitle: "১০০% ফরমালিনমুক্ত",
+    subtitleEn: "100% formalin free",
+    ctaText: "অর্ডার করুন",
+    ctaTextEn: "Order Now",
+    ctaLink: "/pre-orders",
+    isActive: true,
+  }));
+  check("bilingual hero_save_slide persists EN & BN fields", hSave.ok && hSave.r.slide.titleEn === "Fresh Jamuna River Fish" && hSave.r.slide.title === "যমুনার তাজা মাছ", hSave.err);
+
+  let poSave = await fn("admin_preorder_save_settings", actor, JSON.stringify({
+    isBatchActive: true,
+    batchStatus: "booking_open",
+    badgeText: "LIVE PRE-ORDER",
+    badgeTextBn: "লাইভ প্রি-অর্ডার",
+    headline: "Next River Catch",
+    headlineBn: "পরবর্তী নদীর মাছ",
+    expectedDeliveryDate: "Friday Morning",
+    expectedDeliveryDateBn: "শুক্রবার সকাল",
+    advancePercent: 25,
+    maxBatchCapacity: 200,
+  }));
+  check("bilingual preorder_save_settings persists EN & BN fields", poSave.ok && poSave.r.settings.headlineBn === "পরবর্তী নদীর মাছ" && poSave.r.settings.expectedDeliveryDateBn === "শুক্রবার সকাল", poSave.err);
+
+  let poSync = await fn("admin_preorder_sync_product_dates", actor, new Date(Date.now() + 86400000).toISOString(), "Saturday Morning", "শনিবার সকাল");
+  let syncedProd = (await svc("SELECT expected_delivery_date, expected_delivery_date_bn FROM products WHERE id='p-doi'")).rows[0];
+  check("bilingual preorder_sync_product_dates updates EN & BN delivery date", poSync.ok && syncedProd.expected_delivery_date === "Saturday Morning" && syncedProd.expected_delivery_date_bn === "শনিবার সকাল", JSON.stringify(syncedProd));
+
+  let sSave = await fn("admin_section_save_slide", actor, JSON.stringify({
+    sectionId: "dept_ghee_doi",
+    titleEn: "Pure Sirajganj Ghee",
+    headlineBn: "সিরাজগঞ্জের খাঁটি ঘি",
+    imageUrl: "/images/banners/ghee-bogura-doi-banner.jpg",
+    originLocation: "Sirajganj",
+    originLocationBn: "সিরাজগঞ্জ",
+    highlights: ["100% Pure"],
+    highlightsBn: ["১০০% খাঁটি"],
+    ctaText: "Shop Ghee",
+    ctaTextBn: "ঘি কিনুন",
+    ctaLink: "/shop",
+    isActive: true,
+  }));
+  check("bilingual section_save_slide persists EN & BN fields", sSave.ok && sSave.r.slide.originLocationBn === "সিরাজগঞ্জ" && sSave.r.slide.ctaTextBn === "ঘি কিনুন", sSave.err);
 }
 
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

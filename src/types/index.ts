@@ -65,8 +65,10 @@ export interface Category {
   nameBn: string;
   slug: string;
   description: string;
+  descriptionBn?: string;
   imageUrl: string;
   badgeText?: string;
+  badgeTextBn?: string;
   sortOrder: number;
   isActive: boolean;
 }
@@ -75,6 +77,7 @@ export interface ProductVariant {
   id: string;
   productId: string;
   label: string; // e.g., "500g Jar", "1kg Jar", "12 Pcs (1 Dozen)"
+  labelBn?: string; // e.g., "৫০০ গ্রাম জার", "১ কেজি জার", "১২ পিস (১ ডজন)"
   weightGrams: number;
   price: number;
   compareAtPrice?: number;
@@ -86,25 +89,34 @@ export interface Product {
   id: string;
   categoryId: string;
   categoryName: string;
+  categoryNameBn?: string;
   categorySlug: string;
   title: string;
   titleBn: string;
   slug: string;
   shortDescription: string;
+  shortDescriptionBn?: string;
   description: string;
+  descriptionBn?: string;
   originSource: string;
+  originSourceBn?: string;
   primaryImage: string;
   galleryImages: string[];
   isPreorder: boolean;
   preorderCutoffAt?: string;
   expectedDeliveryDate?: string;
+  expectedDeliveryDateBn?: string;
   batchTargetQty: number;
   batchBookedQty: number;
   unitType: "kg" | "jar" | "dozen" | "pot" | "pack";
-  cuttingOptions: string[]; // e.g., ["Whole Uncut", "Standard Curry Cut", "Small Family Cut"]
+  cuttingOptions: string[]; // Canonical English keys sent to backend/admin procurement
+  cuttingOptionsBn?: string[]; // Positional Bangla labels matching cuttingOptions[]
   nutritionHighlights: string[];
+  nutritionHighlightsBn?: string[];
   seoTitle: string;
+  seoTitleBn?: string;
   seoDescription: string;
+  seoDescriptionBn?: string;
   searchKeywords: string[];
   isFeatured: boolean;
   isActive: boolean;
@@ -118,6 +130,7 @@ export interface Coupon {
   id: string;
   code: string; // e.g. "SADHYER100", "JAMUNA10"
   title: string;
+  titleBn?: string;
   discountType: "flat" | "percentage";
   discountValue: number;
   minOrderAmount: number;
@@ -147,12 +160,15 @@ export interface CartItem {
   titleBn: string;
   image: string;
   variantLabel: string;
+  variantLabelBn?: string;
   cuttingPreference?: string;
+  cuttingPreferenceBn?: string;
   unitPrice: number;
   compareAtPrice?: number;
   quantity: number;
   isPreorder: boolean;
   expectedDeliveryDate?: string;
+  expectedDeliveryDateBn?: string;
 }
 
 export interface OrderItem {
@@ -164,6 +180,7 @@ export interface OrderItem {
   productTitleBn: string;
   productImage: string;
   variantLabel: string;
+  variantLabelBn?: string;
   cuttingPreference?: string;
   isPreorder: boolean;
   quantity: number;
@@ -285,13 +302,19 @@ export interface HeroSlide {
   sortOrder: number;
   isActive: boolean;
   imageUrl: string;
+  imageUrlEn?: string;
   imageAlt: string;
+  imageAltEn?: string;
   imagePosition: HeroImagePosition;
   badgeText: string;
+  badgeTextEn?: string;
   badgeIcon: HeroIconKey;
   title: string;
+  titleEn?: string;
   subtitle: string;
+  subtitleEn?: string;
   ctaText: string;
+  ctaTextEn?: string;
   ctaLink: string;
   startsAt: string | null;
   endsAt: string | null;
@@ -308,14 +331,18 @@ export interface HeroTrustItem {
 export interface HeroSettings {
   showHeadline: boolean;
   headline: string;
+  headlineEn?: string;
   subheadline: string;
+  subheadlineEn?: string;
   showGuarantee: boolean;
   guaranteeText: string;
+  guaranteeTextEn?: string;
   showCounter: boolean;
   autoplay: boolean;
   autoplaySeconds: number;
   showTrustItems: boolean;
   trustItems: HeroTrustItem[];
+  trustItemsEn?: HeroTrustItem[];
   updatedAt?: string;
 }
 
@@ -333,16 +360,23 @@ export interface PreorderSettings {
   isBatchActive: boolean;
   batchStatus: PreorderBatchStatus;
   badgeText: string;
+  badgeTextBn?: string;
   headline: string;
+  headlineBn?: string;
   subheadline: string;
+  subheadlineBn?: string;
   cutoffTime: string;
   expectedDeliveryDate: string;
+  expectedDeliveryDateBn?: string;
   dispatchLocation: string;
+  dispatchLocationBn?: string;
   closedMessage: string;
+  closedMessageEn?: string;
   showCountdown: boolean;
   requireAdvancePayment: boolean;
   advancePercent: number;
   bannerAlert: string;
+  bannerAlertEn?: string;
   showBannerAlert: boolean;
   maxBatchCapacity: number;
   updatedAt?: string;

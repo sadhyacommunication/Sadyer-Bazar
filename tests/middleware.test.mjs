@@ -136,6 +136,48 @@ await t("preview derives callback origin from request; production never does", a
   assert.equal(loadConfig(baseEnv(), "https://evil.example/api/x").siteUrl, "https://sadhyerbazar.com");
 });
 
+const { default: worker } = await import(new URL("../functions/worker.ts", import.meta.url).href);
+const mockAssets = {
+  fetch: async (req) => new Response(`ASSET:${new URL(typeof req === "string" ? req : req.url).pathname}`, { status: 200 }),
+};
+
+await t("worker i18n routing: / redirects to /en by default, /bn with sb_locale=bn cookie", async () => {
+  const r1 = await worker.fetch(new Request("https://sadhyerbazar.com/"), { ...baseEnv(), ASSETS: mockAssets });
+  assert.equal(r1.status, 302);
+  assert.equal(r1.headers.get("location"), "https://sadhyerbazar.com/en");
+
+  const r2 = await worker.fetch(
+    new Request("https://sadhyerbazar.com/", { headers: { Cookie: "foo=1; sb_locale=bn" } }),
+    { ...baseEnv(), ASSETS: mockAssets }
+  );
+  assert.equal(r2.status, 302);
+  assert.equal(r2.headers.get("location"), "https://sadhyerbazar.com/bn");
+});
+
+await t("worker i18n routing: legacy unprefixed paths redirect preserving query params; /en/*, /bn/*, /admin pass through to ASSETS", async () => {
+  const r1 = await worker.fetch(
+    new Request("https://sadhyerbazar.com/track-order?code=SB-2610-XYZ&payment=success"),
+    { ...baseEnv(), ASSETS: mockAssets }
+  );
+  assert.equal(r1.status, 302);
+  assert.equal(r1.headers.get("location"), "https://sadhyerbazar.com/en/track-order?code=SB-2610-XYZ&payment=success");
+
+  const r2 = await worker.fetch(
+    new Request("https://sadhyerbazar.com/product/jamuna-fish", { headers: { Cookie: "sb_locale=bn" } }),
+    { ...baseEnv(), ASSETS: mockAssets }
+  );
+  assert.equal(r2.status, 302);
+  assert.equal(r2.headers.get("location"), "https://sadhyerbazar.com/bn/product/jamuna-fish");
+
+  const r3 = await worker.fetch(new Request("https://sadhyerbazar.com/en/shop"), { ...baseEnv(), ASSETS: mockAssets });
+  assert.equal(r3.status, 200);
+  assert.equal(await r3.text(), "ASSET:/en/shop");
+
+  const r4 = await worker.fetch(new Request("https://sadhyerbazar.com/admin"), { ...baseEnv(), ASSETS: mockAssets });
+  assert.equal(r4.status, 200);
+  assert.equal(await r4.text(), "ASSET:/admin");
+});
+
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
 

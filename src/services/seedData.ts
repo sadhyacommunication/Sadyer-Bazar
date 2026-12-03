@@ -8,6 +8,11 @@ import {
   ProductReview,
   SiteSettings,
 } from "@/types";
+import {
+  applyCategoryBilingualSeed,
+  applyCouponBilingualSeed,
+  applyProductBilingualSeed,
+} from "./seedDataBilingual";
 
 export const INITIAL_SITE_SETTINGS: SiteSettings = {
   id: 1,
@@ -45,7 +50,7 @@ export const INITIAL_SITE_SETTINGS: SiteSettings = {
   updatedAt: new Date().toISOString(),
 };
 
-export const INITIAL_CATEGORIES: Category[] = [
+export const INITIAL_CATEGORIES: Category[] = applyCategoryBilingualSeed([
   {
     id: "cat-river-fish",
     name: "Jamuna River Fish",
@@ -106,9 +111,9 @@ export const INITIAL_CATEGORIES: Category[] = [
     sortOrder: 5,
     isActive: true,
   },
-];
+]);
 
-export const INITIAL_PRODUCTS: Product[] = [
+export const INITIAL_PRODUCTS: Product[] = applyProductBilingualSeed([
   {
     id: "prod-jamuna-small-fish",
     categoryId: "cat-river-fish",
@@ -887,7 +892,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     titleBn: "চলনবিলের দেশি হাঁসের বড় ডিম",
     slug: "chalan-beel-free-range-duck-eggs",
     shortDescription:
-      "Large, creamy-yolked free-range duck eggs from Chalan Beel wetland flocks. Perfect for traditional dim ভুনা & high-protein breakfasts.",
+      "Large, creamy-yolked free-range duck eggs from Chalan Beel wetland flocks. Perfect for traditional egg bhuna & high-protein breakfasts.",
     description:
       "Our Chalan Beel Deshi Duck Eggs come from ducks that swim and feed naturally on aquatic snails and greens in northern Bangladesh's largest wetland. Each egg boasts a large, deep-orange yolk rich in Vitamin B12, Vitamin D, and natural Omega-3s.",
     originSource: "Chalan Beel (Natore & Sirajganj Border)",
@@ -1209,7 +1214,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     ],
     createdAt: new Date().toISOString(),
   },
-];
+]);
 
 export const INITIAL_ORDERS: Order[] = [
   {
@@ -1497,7 +1502,7 @@ export const INITIAL_TRANSACTIONS: PaymentTransaction[] = [
   },
 ];
 
-export const INITIAL_COUPONS: Coupon[] = [
+export const INITIAL_COUPONS: Coupon[] = applyCouponBilingualSeed([
   {
     id: "coup-sadhyer100",
     code: "SADHYER100",
@@ -1550,7 +1555,7 @@ export const INITIAL_COUPONS: Coupon[] = [
     isActive: true,
     usageCount: 27,
   },
-];
+]);
 
 export const INITIAL_REVIEWS: ProductReview[] = [
   {

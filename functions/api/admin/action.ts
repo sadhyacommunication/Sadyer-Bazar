@@ -127,6 +127,7 @@ const actionSchema = z.discriminatedUnion("action", [
     action: z.literal("preorder_sync_product_dates"),
     cutoffTime: z.string().min(1),
     expectedDeliveryDate: z.string().trim().min(1).max(120),
+    expectedDeliveryDateBn: z.string().trim().max(140).optional().default(""),
   }),
   z.object({
     action: z.literal("preorder_reset_batch_booked"),
@@ -320,6 +321,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
         p_actor: admin.userId,
         p_cutoff: d.cutoffTime,
         p_delivery: d.expectedDeliveryDate,
+        p_delivery_bn: d.expectedDeliveryDateBn || null,
       });
       return json({ success: true, result });
     }

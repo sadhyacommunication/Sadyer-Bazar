@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   PhoneCall,
@@ -21,14 +20,41 @@ import {
   PackageSearch,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
+import { stripLocalePrefix } from "@/i18n/config";
+import { useI18n } from "@/i18n/context";
+import LocaleLink from "@/i18n/LocaleLink";
 
 export default function Footer() {
   const pathname = usePathname();
+  const { dict, pick, formatPrice, formatPhone, toDigits } = useI18n();
   const { settings, cartCount, cartSubtotal, setIsCartOpen } = useStore();
 
   if (pathname?.startsWith("/admin")) {
     return null;
   }
+
+  const currentRoute = stripLocalePrefix(pathname);
+  const f = dict.storefront.footer;
+
+  const brandName = pick(
+    settings.brandNameEn || dict.common.brand.name,
+    settings.brandNameBn || dict.common.brand.name
+  );
+  const brandParts = brandName.split(" ");
+  const brandFirst = brandParts[0] || brandName;
+  const brandRest = brandParts.length > 1 ? brandParts.slice(1).join(" ") : "";
+
+  const slogan = pick(
+    settings.sloganEn || dict.common.brand.slogan,
+    settings.sloganBn || dict.common.brand.slogan
+  );
+
+  const deliveryTrustDesc = f.trust[1].desc
+    .replace("{insideFee}", formatPrice(settings.insideDhakaFee))
+    .replace("{outsideFee}", formatPrice(settings.outsideDhakaFee));
+
+  const waDisplayPhone = `0${settings.whatsappNumber.replace(/^88/, "")}`;
+  const currentYear = toDigits(new Date().getFullYear());
 
   return (
     <>
@@ -41,12 +67,8 @@ export default function Footer() {
                 <Leaf className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
-                  100% Chemical & Formalin Free
-                </h3>
-                <p className="text-xs text-emerald-200/80 mt-0.5">
-                  Direct from Jamuna River fishermen & rural organic homesteads.
-                </p>
+                <h3 className="text-sm font-bold text-white">{f.trust[0].title}</h3>
+                <p className="text-xs text-emerald-200/80 mt-0.5">{f.trust[0].desc}</p>
               </div>
             </div>
 
@@ -55,13 +77,8 @@ export default function Footer() {
                 <Truck className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
-                  Nationwide Insulated Delivery
-                </h3>
-                <p className="text-xs text-emerald-200/80 mt-0.5">
-                  Inside Dhaka ৳{settings.insideDhakaFee} • Outside Dhaka ৳
-                  {settings.outsideDhakaFee} home delivery.
-                </p>
+                <h3 className="text-sm font-bold text-white">{f.trust[1].title}</h3>
+                <p className="text-xs text-emerald-200/80 mt-0.5">{deliveryTrustDesc}</p>
               </div>
             </div>
 
@@ -70,12 +87,8 @@ export default function Footer() {
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
-                  100% Cash on Delivery (ক্যাশ অন ডেলিভারি)
-                </h3>
-                <p className="text-xs text-emerald-200/80 mt-0.5">
-                  পণ্য হাতে পেয়ে নিশ্চিন্তে মূল্য পরিশোধ করুন (Zero Risk).
-                </p>
+                <h3 className="text-sm font-bold text-white">{f.trust[2].title}</h3>
+                <p className="text-xs text-emerald-200/80 mt-0.5">{f.trust[2].desc}</p>
               </div>
             </div>
 
@@ -84,12 +97,8 @@ export default function Footer() {
                 <Clock className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
-                  Real-Time Order ID Tracking
-                </h3>
-                <p className="text-xs text-emerald-200/80 mt-0.5">
-                  Track your catch & delivery status anytime with your Order ID.
-                </p>
+                <h3 className="text-sm font-bold text-white">{f.trust[3].title}</h3>
+                <p className="text-xs text-emerald-200/80 mt-0.5">{f.trust[3].desc}</p>
               </div>
             </div>
           </div>
@@ -103,51 +112,47 @@ export default function Footer() {
                 <div className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center p-1 overflow-hidden shadow-xs">
                   <img
                     src={settings.logoUrl}
-                    alt={settings.brandNameEn || "Sadhyer Bazar"}
+                    alt={brandName}
                     className="w-full h-full object-contain"
                   />
                 </div>
               ) : (
                 <div className="w-11 h-11 rounded-full bg-white flex flex-col items-center justify-center">
-                  <span className="text-[10px] font-extrabold text-[#0F3D2E] leading-none">
-                    {settings.brandNameBn ? settings.brandNameBn.split(" ")[0] : "সাধ্যের"}
+                  <span className="text-[9px] font-extrabold text-[#0F3D2E] leading-none">
+                    {brandFirst}
                   </span>
-                  <span className="text-[9px] font-bold text-[#C83E2B] leading-tight">
-                    {settings.brandNameBn && settings.brandNameBn.split(" ").length > 1
-                      ? settings.brandNameBn.split(" ").slice(1).join(" ")
-                      : "বাজার"}
-                  </span>
+                  {brandRest && (
+                    <span className="text-[8px] font-bold text-[#C83E2B] leading-tight">
+                      {brandRest}
+                    </span>
+                  )}
                 </div>
               )}
               <div>
-                <span className="text-xl font-extrabold text-white">
-                  {settings.brandNameEn || "Sadhyer Bazar"}
-                </span>
-                <p className="text-xs text-emerald-300">
-                  {settings.sloganBn || "গ্রামের পণ্য শহরে, আপনার ঘরে"}
-                </p>
+                <span className="text-xl font-extrabold text-white">{brandName}</span>
+                <p className="text-xs text-emerald-300">{slogan}</p>
               </div>
             </div>
             <p className="text-xs text-emerald-100/80 leading-relaxed">
-              Bringing you freshly caught Jamuna River fish, Sirajganj pure Gawa
-              Ghee, authentic Bogura Shahi Doi, village Deshi chicken, eggs, and
-              full-fiber red rice across Bangladesh.
+              {f.brandBlurb}
             </p>
             <div className="pt-1 space-y-2 text-xs text-emerald-200">
               <p className="flex items-center gap-2">
                 <PhoneCall className="w-4 h-4 text-amber-400 shrink-0" />
-                Hotline: <strong>{settings.supportPhone}</strong>
+                {f.hotlineLabel} <strong>{formatPhone(settings.supportPhone)}</strong>
               </p>
               <p className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-white">ঢাকা প্রধান কার্যালয়:</strong> বাড়ি ৯০, রোড ২, ব্লক এ, নিকেতন, গুলশান
+                  <strong className="text-white">{f.dhakaOfficeLabel}</strong>{" "}
+                  {f.dhakaOfficeAddress}
                 </span>
               </p>
               <p className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-white">গ্রামের ওয়্যারহাউজ/স্টোর:</strong> ধুনট সদর, ধুনট বাজার, বগুড়া
+                  <strong className="text-white">{f.villageHubLabel}</strong>{" "}
+                  {f.villageHubAddress}
                 </span>
               </p>
             </div>
@@ -155,48 +160,48 @@ export default function Footer() {
 
           <div>
             <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">
-              Fresh Categories
+              {f.categoriesHeading}
             </h4>
             <ul className="space-y-2.5 text-xs text-emerald-100/85">
               <li>
-                <Link
+                <LocaleLink
                   href="/shop?category=jamuna-river-fish"
                   className="hover:text-amber-300 transition"
                 >
-                  Jamuna River Fish (যমুনা নদীর মাছ)
-                </Link>
+                  {f.categoriesLinks.riverFish}
+                </LocaleLink>
               </li>
               <li>
-                <Link
+                <LocaleLink
                   href="/shop?category=ghee-and-dairy"
                   className="hover:text-amber-300 transition"
                 >
-                  Pure Gawa Ghee & Bogura Doi (ঘি ও দই)
-                </Link>
+                  {f.categoriesLinks.gheeDoi}
+                </LocaleLink>
               </li>
               <li>
-                <Link
+                <LocaleLink
                   href="/shop?category=deshi-meat-poultry"
                   className="hover:text-amber-300 transition"
                 >
-                  Village Deshi Chicken (দেশি মুরগি)
-                </Link>
+                  {f.categoriesLinks.deshiChicken}
+                </LocaleLink>
               </li>
               <li>
-                <Link
+                <LocaleLink
                   href="/shop?category=farm-fresh-eggs"
                   className="hover:text-amber-300 transition"
                 >
-                  Deshi Chicken Eggs (দেশি মুরগির ডিম)
-                </Link>
+                  {f.categoriesLinks.deshiEggs}
+                </LocaleLink>
               </li>
               <li>
-                <Link
+                <LocaleLink
                   href="/shop?category=organic-rice-honey"
                   className="hover:text-amber-300 transition"
                 >
-                  Full-Fiber Red Rice & Honey (লাল চাল ও মধু)
-                </Link>
+                  {f.categoriesLinks.riceHoney}
+                </LocaleLink>
               </li>
             </ul>
           </div>
@@ -204,146 +209,137 @@ export default function Footer() {
           {/* Column 3: Customer Care & Quick Services */}
           <div>
             <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">
-              Customer Care
+              {f.customerCareHeading}
             </h4>
             <ul className="space-y-2.5 text-xs text-emerald-100/85">
               <li>
-                <Link
+                <LocaleLink
                   href="/track-order"
                   className="hover:text-amber-300 transition font-semibold text-amber-200"
                 >
-                  Track Your Order by ID (অর্ডার ট্র্যাকিং)
-                </Link>
+                  {f.customerCareLinks.trackOrder}
+                </LocaleLink>
               </li>
               <li>
-                <Link
+                <LocaleLink
                   href="/pre-orders"
                   className="hover:text-amber-300 transition"
                 >
-                  Live Pre-Order Schedule (প্রি-অর্ডার)
-                </Link>
+                  {f.customerCareLinks.preOrderSchedule}
+                </LocaleLink>
               </li>
               <li>
-                <Link
+                <LocaleLink
                   href="/shop"
                   className="hover:text-amber-300 transition"
                 >
-                  All Fresh Groceries (সব পণ্য ক্যাটালগ)
-                </Link>
+                  {f.customerCareLinks.allGroceries}
+                </LocaleLink>
               </li>
               <li>
-                <Link
+                <LocaleLink
                   href="/checkout"
                   className="hover:text-amber-300 transition"
                 >
-                  1-Click Express Checkout (দ্রুত চেকআউট)
-                </Link>
+                  {f.customerCareLinks.expressCheckout}
+                </LocaleLink>
               </li>
               <li>
-                <Link
+                <LocaleLink
                   href="/admin"
                   className="hover:text-amber-300 transition text-emerald-300/70 hover:text-emerald-200"
                 >
-                  Merchant Management Portal (অ্যাডমিন)
-                </Link>
+                  {f.customerCareLinks.adminPortal}
+                </LocaleLink>
               </li>
             </ul>
           </div>
 
-          {/* Column 4: Company & Policies (Replaces square redmark section) */}
+          {/* Column 4: Company & Policies */}
           <div>
             <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">
-              Company & Policies
+              {f.companyHeading}
             </h4>
             <ul className="space-y-2.5 text-xs text-emerald-100/85">
               <li>
-                <Link
-                  href="/about"
-                  className="hover:text-amber-300 transition"
-                >
-                  About Our Story (আমাদের গল্প ও পরিচয়)
-                </Link>
+                <LocaleLink href="/about" className="hover:text-amber-300 transition">
+                  {f.companyLinks.about}
+                </LocaleLink>
               </li>
               <li>
-                <Link
-                  href="/contact"
-                  className="hover:text-amber-300 transition"
-                >
-                  Contact & Support (যোগাযোগ ও সহায়তা)
-                </Link>
+                <LocaleLink href="/contact" className="hover:text-amber-300 transition">
+                  {f.companyLinks.contact}
+                </LocaleLink>
               </li>
               <li>
-                <Link
+                <LocaleLink
                   href="/terms-and-conditions"
                   className="hover:text-amber-300 transition"
                 >
-                  Terms & Conditions (শর্তাবলী)
-                </Link>
+                  {f.companyLinks.terms}
+                </LocaleLink>
               </li>
               <li>
-                <Link
+                <LocaleLink
                   href="/refund-policy"
                   className="hover:text-amber-300 transition"
                 >
-                  Refund & Return Policy (রিফান্ড নীতি)
-                </Link>
+                  {f.companyLinks.refund}
+                </LocaleLink>
               </li>
               <li>
-                <Link
+                <LocaleLink
                   href="/privacy-policy"
                   className="hover:text-amber-300 transition"
                 >
-                  Privacy Policy (গোপনীয়তা নীতি)
-                </Link>
+                  {f.companyLinks.privacy}
+                </LocaleLink>
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Payment Partners & Security Showcase in Blank Redmark Area */}
+        {/* Payment Partners & Security Showcase */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">
           <div className="pt-8 border-t border-emerald-800/60 flex flex-col lg:flex-row items-center justify-between gap-5">
-            {/* Left Security Note */}
             <div className="flex items-center gap-3.5 text-center sm:text-left">
               <div className="w-10 h-10 rounded-2xl bg-emerald-800/80 border border-emerald-700/60 text-amber-300 flex items-center justify-center shrink-0 shadow-xs">
                 <Lock className="w-5 h-5 text-amber-400" />
               </div>
               <div>
                 <p className="text-xs font-bold text-white uppercase tracking-wider">
-                  100% Secured Payment Gateways
+                  {f.paymentHeading}
                 </p>
                 <p className="text-[11px] text-emerald-200/80 mt-0.5">
-                  নিরাপদ ও সহজ ক্যাশ অন ডেলিভারি — পণ্য গ্রহণের পর মূল্য পরিশোধ করুন
+                  {f.paymentSubtitle}
                 </p>
               </div>
             </div>
 
-            {/* Payment Method Badges */}
             <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
               {/* Cash on Delivery (Primary Active) */}
               <div
                 className="h-9 px-3.5 bg-emerald-950 text-white rounded-xl shadow-xs border-2 border-emerald-400 flex items-center gap-2 select-none hover:scale-105 hover:shadow-md transition-all cursor-default"
-                title="Cash on Delivery (ক্যাশ অন ডেলিভারি - সক্রিয়)"
+                title={f.codBadgeTitle}
               >
                 <div className="w-5 h-5 rounded-md bg-emerald-500 text-stone-950 flex items-center justify-center shrink-0">
                   <Banknote className="w-3.5 h-3.5 text-stone-950" />
                 </div>
                 <div className="flex flex-col text-left">
                   <span className="text-white font-black text-[11px] leading-tight flex items-center gap-1">
-                    Cash on Delivery
-                    <span className="text-[9px] font-extrabold px-1.5 py-0.2 bg-emerald-400 text-stone-950 rounded">সক্রিয়</span>
+                    {f.codBadgeTitle}
+                    <span className="text-[9px] font-extrabold px-1.5 py-0.2 bg-emerald-400 text-stone-950 rounded">
+                      {f.codBadgeActive}
+                    </span>
                   </span>
                   <span className="text-emerald-300 font-semibold text-[9px] leading-none">
-                    ক্যাশ অন ডেলিভারি
+                    {f.codBadgeSubtitle}
                   </span>
                 </div>
               </div>
 
               {/* bKash (On Hold) */}
-              <div
-                className="h-9 px-3 bg-white/90 rounded-xl shadow-xs border border-white/20 flex items-center gap-1.5 select-none opacity-60 hover:opacity-80 transition-all cursor-default"
-                title="bKash (বিকাশ) - বর্তমানে On Hold"
-              >
+              <div className="h-9 px-3 bg-white/90 rounded-xl shadow-xs border border-white/20 flex items-center gap-1.5 select-none opacity-60 hover:opacity-80 transition-all cursor-default">
                 <svg
                   viewBox="0 0 45 40"
                   className="h-5 w-auto shrink-0"
@@ -360,14 +356,13 @@ export default function Footer() {
                 <span className="text-[#D12053] font-black text-xs tracking-tight">
                   bKash
                 </span>
-                <span className="text-[8px] font-extrabold bg-stone-200 text-stone-600 px-1 rounded">On Hold</span>
+                <span className="text-[8px] font-extrabold bg-stone-200 text-stone-600 px-1 rounded">
+                  {f.onHoldBadge}
+                </span>
               </div>
 
               {/* Nagad (On Hold) */}
-              <div
-                className="h-9 px-3 bg-white/90 rounded-xl shadow-xs border border-white/20 flex items-center gap-1.5 select-none opacity-60 hover:opacity-80 transition-all cursor-default"
-                title="Nagad (নগদ) - বর্তমানে On Hold"
-              >
+              <div className="h-9 px-3 bg-white/90 rounded-xl shadow-xs border border-white/20 flex items-center gap-1.5 select-none opacity-60 hover:opacity-80 transition-all cursor-default">
                 <svg
                   viewBox="0 0 36 32"
                   className="h-5 w-auto shrink-0"
@@ -401,14 +396,13 @@ export default function Footer() {
                 <span className="text-[#ED1C24] font-black text-xs tracking-tight">
                   nagad
                 </span>
-                <span className="text-[8px] font-extrabold bg-stone-200 text-stone-600 px-1 rounded">On Hold</span>
+                <span className="text-[8px] font-extrabold bg-stone-200 text-stone-600 px-1 rounded">
+                  {f.onHoldBadge}
+                </span>
               </div>
 
-              {/* Visa Card (On Hold) */}
-              <div
-                className="h-9 px-3.5 bg-white/90 rounded-xl shadow-xs border border-white/20 flex items-center justify-center select-none opacity-60 hover:opacity-80 transition-all cursor-default"
-                title="Visa Card Payment - বর্তমানে On Hold"
-              >
+              {/* Visa */}
+              <div className="h-9 px-3.5 bg-white/90 rounded-xl shadow-xs border border-white/20 flex items-center justify-center select-none opacity-60 hover:opacity-80 transition-all cursor-default">
                 <svg
                   viewBox="0 0 54 18"
                   className="h-4 w-auto shrink-0"
@@ -426,11 +420,8 @@ export default function Footer() {
                 </svg>
               </div>
 
-              {/* Mastercard (On Hold) */}
-              <div
-                className="h-9 px-3 bg-white/90 rounded-xl shadow-xs border border-white/20 flex items-center gap-1.5 select-none opacity-60 hover:opacity-80 transition-all cursor-default"
-                title="Mastercard Payment - বর্তমানে On Hold"
-              >
+              {/* Mastercard */}
+              <div className="h-9 px-3 bg-white/90 rounded-xl shadow-xs border border-white/20 flex items-center gap-1.5 select-none opacity-60 hover:opacity-80 transition-all cursor-default">
                 <svg
                   viewBox="0 0 36 22"
                   className="h-4.5 w-auto shrink-0"
@@ -449,29 +440,8 @@ export default function Footer() {
                 </span>
               </div>
 
-              {/* Cash on Delivery */}
-              <div
-                className="h-9 px-3 bg-white rounded-xl shadow-xs border border-emerald-600/30 flex items-center gap-2 select-none hover:scale-105 hover:shadow-md transition-all cursor-default"
-                title="Cash on Delivery (ক্যাশ অন ডেলিভারি)"
-              >
-                <div className="w-5 h-5 rounded-md bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-                  <Banknote className="w-3.5 h-3.5 text-emerald-700" />
-                </div>
-                <div className="flex flex-col text-left">
-                  <span className="text-stone-900 font-extrabold text-[11px] leading-tight">
-                    Cash on Delivery
-                  </span>
-                  <span className="text-emerald-700 font-semibold text-[9px] leading-none">
-                    ক্যাশ অন ডেলিভারি
-                  </span>
-                </div>
-              </div>
-
               {/* SSLCommerz Gateway */}
-              <div
-                className="h-9 px-3 bg-white rounded-xl shadow-xs border border-white/20 flex items-center gap-1.5 select-none hover:scale-105 hover:shadow-md transition-all cursor-default"
-                title="SSLCommerz Verified Payment Gateway"
-              >
+              <div className="h-9 px-3 bg-white rounded-xl shadow-xs border border-white/20 flex items-center gap-1.5 select-none hover:scale-105 hover:shadow-md transition-all cursor-default">
                 <div className="w-5 h-5 rounded-full bg-[#1A4B8C] text-white flex items-center justify-center font-extrabold text-[9px] shrink-0">
                   SSL
                 </div>
@@ -480,7 +450,7 @@ export default function Footer() {
                     SSLCommerz
                   </span>
                   <span className="text-stone-500 font-semibold text-[8px] leading-none uppercase">
-                    Verified Gateway
+                    {f.sslVerified}
                   </span>
                 </div>
               </div>
@@ -488,14 +458,14 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Bottom Minimal Copyright Bar */}
+        {/* Bottom Copyright Bar */}
         <div className="border-t border-emerald-900/90 bg-emerald-950/70 py-5 px-4 pb-28 sm:pb-5 text-center text-xs text-emerald-300/70">
           <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-3 px-4">
             <span className="text-center lg:text-left lg:pl-48">
-              © {new Date().getFullYear()} Sadhyer Bazar (সাধ্যের বাজার). All rights reserved.
+              © {currentYear} {brandName}. {f.rightsReserved}
             </span>
             <div className="text-xs text-emerald-300/90">
-              developed by{" "}
+              {f.developedBy}{" "}
               <a
                 href="https://abuhanifmia.com"
                 target="_blank"
@@ -506,117 +476,109 @@ export default function Footer() {
               </a>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-emerald-200/80">
-              <Link
-                href="/about"
-                className="hover:text-white transition"
-              >
-                About Us
-              </Link>
+              <LocaleLink href="/about" className="hover:text-white transition">
+                {f.bottomLinks.about}
+              </LocaleLink>
               <span>•</span>
-              <Link
-                href="/contact"
-                className="hover:text-white transition"
-              >
-                Contact
-              </Link>
+              <LocaleLink href="/contact" className="hover:text-white transition">
+                {f.bottomLinks.contact}
+              </LocaleLink>
               <span>•</span>
-              <Link
+              <LocaleLink
                 href="/terms-and-conditions"
                 className="hover:text-white transition"
               >
-                Terms & Conditions
-              </Link>
+                {f.bottomLinks.terms}
+              </LocaleLink>
               <span>•</span>
-              <Link
+              <LocaleLink
                 href="/refund-policy"
                 className="hover:text-white transition"
               >
-                Refund Policy
-              </Link>
+                {f.bottomLinks.refund}
+              </LocaleLink>
               <span>•</span>
-              <Link
+              <LocaleLink
                 href="/privacy-policy"
                 className="hover:text-white transition"
               >
-                Privacy Policy
-              </Link>
+                {f.bottomLinks.privacy}
+              </LocaleLink>
             </div>
           </div>
         </div>
       </footer>
 
-      {/* Floating WhatsApp & Direct Call Quick Pill */}
+      {/* Floating WhatsApp Quick Pill */}
       <a
         href={`https://wa.me/${settings.whatsappNumber}?text=${encodeURIComponent(
-          "Hello Sadhyer Bazar! I would like to pre-order fresh products."
+          f.whatsappPrefill
         )}`}
         target="_blank"
         rel="noopener noreferrer"
         className={`fixed left-4 z-40 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xl border border-white/20 transition-all duration-200 hover:scale-105 no-print ${
-          pathname !== "/checkout"
-            ? "bottom-20 sm:bottom-4"
-            : "bottom-4"
+          currentRoute !== "/checkout" ? "bottom-20 sm:bottom-4" : "bottom-4"
         }`}
-        title="Chat with Sadhyer Bazar on WhatsApp"
+        title={f.whatsappTitle}
       >
         <MessageCircle className="w-4 h-4 fill-current shrink-0" />
         <span className="tabular-nums">
-          WhatsApp: 0{settings.whatsappNumber.replace(/^88/, "")}
+          {f.whatsappPrefix} {formatPhone(waDisplayPhone)}
         </span>
       </a>
 
-      {/* Mobile Sticky Bottom Thumb Navigation Dock (When Cart is Empty & not on checkout or PDP) */}
+      {/* Mobile Sticky Bottom Thumb Navigation Dock */}
       {cartCount === 0 &&
-        pathname !== "/checkout" &&
-        !pathname?.startsWith("/product") && (
+        currentRoute !== "/checkout" &&
+        !currentRoute.startsWith("/product") && (
           <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-2 py-1.5 shadow-2xl flex items-center justify-around no-print">
-            <Link
+            <LocaleLink
               href="/"
               className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl transition ${
-                pathname === "/"
+                currentRoute === "/"
                   ? "text-[#0F3D2E] font-bold"
                   : "text-stone-500 hover:text-stone-800"
               }`}
             >
               <Home className="w-5 h-5" />
-              <span className="text-[10px]">হোম</span>
-            </Link>
+              <span className="text-[10px]">{f.mobileDock.home}</span>
+            </LocaleLink>
 
-            <Link
+            <LocaleLink
               href="/shop"
               className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl transition ${
-                pathname === "/shop"
+                currentRoute === "/shop"
                   ? "text-[#0F3D2E] font-bold"
                   : "text-stone-500 hover:text-stone-800"
               }`}
             >
               <Store className="w-5 h-5" />
-              <span className="text-[10px]">সব পণ্য</span>
-            </Link>
+              <span className="text-[10px]">{f.mobileDock.shop}</span>
+            </LocaleLink>
 
-            <Link
+            <LocaleLink
               href="/pre-orders"
               className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl transition ${
-                pathname === "/pre-orders"
+                currentRoute === "/pre-orders"
                   ? "text-[#C83E2B] font-bold"
                   : "text-stone-500 hover:text-stone-800"
               }`}
             >
               <Flame className="w-5 h-5 text-[#C83E2B]" />
-              <span className="text-[10px]">প্রি-অর্ডার</span>
-            </Link>
+              <span className="text-[10px]">{f.mobileDock.preOrders}</span>
+            </LocaleLink>
 
-            <Link
+            <LocaleLink
               href="/track-order"
               className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl transition ${
-                pathname === "/track-order"
+                currentRoute === "/track-order"
                   ? "text-[#0F3D2E] font-bold"
                   : "text-stone-500 hover:text-stone-800"
               }`}
             >
               <PackageSearch className="w-5 h-5" />
-              <span className="text-[10px]">ট্র্যাকিং</span>
-            </Link>
+              <span className="text-[10px]">{f.mobileDock.track}</span>
+            </LocaleLink>
 
             <button
               type="button"
@@ -624,13 +586,13 @@ export default function Footer() {
               className="flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl text-stone-500 hover:text-stone-800 cursor-pointer"
             >
               <ShoppingBag className="w-5 h-5" />
-              <span className="text-[10px]">ব্যাগ</span>
+              <span className="text-[10px]">{f.mobileDock.bag}</span>
             </button>
           </div>
         )}
 
-      {/* Mobile Sticky Bottom Basket & Express 1-Click Checkout Ribbon (When Cart Has Items) */}
-      {cartCount > 0 && pathname !== "/checkout" && (
+      {/* Mobile Sticky Bottom Basket & Express 1-Click Checkout Ribbon */}
+      {cartCount > 0 && currentRoute !== "/checkout" && (
         <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-[#0F3D2E] text-white border-t border-emerald-700/80 px-4 py-2.5 shadow-2xl flex items-center justify-between gap-3 no-print">
           <button
             type="button"
@@ -640,26 +602,26 @@ export default function Footer() {
             <div className="relative w-9 h-9 rounded-xl bg-amber-400 text-stone-950 flex items-center justify-center font-extrabold">
               <ShoppingBag className="w-4 h-4" />
               <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#C83E2B] text-white text-[9px] font-extrabold flex items-center justify-center">
-                {cartCount}
+                {toDigits(cartCount)}
               </span>
             </div>
             <div>
               <span className="text-[10px] text-emerald-200 block leading-none">
-                Your Organic Basket
+                {f.mobileDock.yourBasket}
               </span>
               <strong className="text-sm font-extrabold text-white">
-                ৳{cartSubtotal.toLocaleString()}
+                {formatPrice(cartSubtotal)}
               </strong>
             </div>
           </button>
 
-          <Link
+          <LocaleLink
             href="/checkout"
             className="px-3.5 py-2 rounded-xl bg-[#C83E2B] hover:bg-[#b03221] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-lg active:scale-95 transition"
           >
-            <span>1-Click Checkout</span>
+            <span>{f.mobileDock.oneClickCheckout}</span>
             <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+          </LocaleLink>
         </div>
       )}
     </>

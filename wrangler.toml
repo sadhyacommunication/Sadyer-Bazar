@@ -22,7 +22,29 @@ compatibility_flags = ["nodejs_compat"]
 directory = "./out"
 binding = "ASSETS"
 not_found_handling = "404-page"
-run_worker_first = ["/api/*"]
+run_worker_first = [
+  "/api/*",
+  "/",
+  "/shop",
+  "/shop/*",
+  "/pre-orders",
+  "/pre-orders/*",
+  "/product/*",
+  "/checkout",
+  "/checkout/*",
+  "/track-order",
+  "/track-order/*",
+  "/about",
+  "/about/*",
+  "/contact",
+  "/contact/*",
+  "/privacy-policy",
+  "/privacy-policy/*",
+  "/refund-policy",
+  "/refund-policy/*",
+  "/terms-and-conditions",
+  "/terms-and-conditions/*"
+]
 
 [vars]
 APP_ENV = "production"

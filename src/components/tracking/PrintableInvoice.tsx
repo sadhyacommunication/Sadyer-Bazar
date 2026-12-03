@@ -3,9 +3,19 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Order } from "@/types";
 import { maskAddress, maskPhoneNumber } from "@/lib/security";
-import { generateQrMatrix, qrMatrixToSvgPath } from "@/lib/receipt/qrGenerator";
+import {
+  generateQrMatrix,
+  qrMatrixToSvgPath,
+} from "@/lib/receipt/qrGenerator";
 import { generateReceiptVerificationHash } from "@/lib/receipt/receiptGenerator";
 import { useStore } from "@/context/StoreContext";
+import { useI18n } from "@/i18n/context";
+import {
+  formatDateTime,
+  formatPhoneDisplay,
+  formatPrice,
+  toLocaleDigits,
+} from "@/i18n/format";
 
 interface PrintableInvoiceProps {
   order: Order;
@@ -17,6 +27,12 @@ export default function PrintableInvoice({
   supportPhone,
 }: PrintableInvoiceProps) {
   const { settings } = useStore();
+  const { locale, dict, pick } = useI18n();
+  const t = dict.tracking.receipt;
+  const orderStatusMap = dict.tracking.orderStatuses;
+  const paymentStatusMap = dict.tracking.paymentStatuses;
+  const paymentMethodMap = dict.tracking.paymentMethods;
+
   const [verificationHash, setVerificationHash] = useState("");
 
   useEffect(() => {
@@ -31,7 +47,7 @@ export default function PrintableInvoice({
   const qrSvgPath = useMemo(() => {
     if (!order?.orderCode) return "";
     try {
-      const url = `https://sadhyerbazar.com/track-order?code=${encodeURIComponent(
+      const url = `https://sadhyerbazar.com/${locale}/track-order?code=${encodeURIComponent(
         order.orderCode
       )}`;
       const matrix = generateQrMatrix(url);
@@ -39,7 +55,24 @@ export default function PrintableInvoice({
     } catch {
       return "";
     }
-  }, [order?.orderCode]);
+  }, [order?.orderCode, locale]);
+
+  const brandName = pick(
+    settings.brandNameEn || "Sadhyer Bazar",
+    settings.brandNameBn || "সাধ্যের বাজার"
+  );
+  const brandSlogan = pick(
+    settings.sloganEn || "Village Freshness in the City, at Your Home",
+    settings.sloganBn || "গ্রামের পণ্য শহরে, আপনার ঘরে"
+  );
+  const supportPhoneDisplay = formatPhoneDisplay(supportPhone, locale);
+  const maskedPhone = order.customerPhone.includes("*")
+    ? order.customerPhone
+    : maskPhoneNumber(order.customerPhone);
+  const paymentMethodLabel =
+    order.paymentMethod === "qr_pay"
+      ? `${paymentMethodMap.qr_pay} (${(order.manualPayChannel || "MFS").toUpperCase()})`
+      : paymentMethodMap[order.paymentMethod] ?? order.paymentMethod;
 
   return (
     <div className="hidden print:block relative p-8 bg-white text-stone-900 font-sans text-xs space-y-6 overflow-hidden">
@@ -51,14 +84,14 @@ export default function PrintableInvoice({
       >
         <div className="transform -rotate-12 flex flex-col items-center justify-center text-center">
           <div className="w-80 h-80 rounded-full border-8 border-stone-800 flex flex-col items-center justify-center p-6 border-dashed">
-            <span className="text-5xl font-black text-[#0F3D2E] tracking-tight">
-              {settings.brandNameBn || "সাধ্যের বাজার"}
+            <span className="text-4xl font-black text-[#0F3D2E] tracking-tight">
+              {brandName}
             </span>
-            <span className="text-2xl font-black text-[#C83E2B] mt-1 tracking-wider uppercase">
-              {settings.brandNameEn || "Sadhyer Bazar"}
+            <span className="text-lg font-black text-[#C83E2B] mt-2 tracking-wider uppercase">
+              {t.invoiceBadge}
             </span>
-            <span className="text-[11px] font-bold text-stone-700 mt-2 tracking-widest uppercase">
-              Official Tax Invoice • {settings.sloganBn || "গ্রামে খাঁটি"}
+            <span className="text-[11px] font-bold text-stone-700 mt-2 tracking-widest">
+              {brandSlogan}
             </span>
           </div>
         </div>
@@ -71,26 +104,27 @@ export default function PrintableInvoice({
             {settings.logoMode === "custom" && settings.logoUrl && (
               <img
                 src={settings.logoUrl}
-                alt={settings.brandNameEn || "Logo"}
+                alt={brandName}
                 className="w-16 h-16 object-contain"
               />
             )}
             <div>
               <h1 className="text-2xl font-black text-[#0F3D2E] tracking-tight">
-                {settings.brandNameBn || "সাধ্যের বাজার"} ({settings.brandNameEn || "Sadhyer Bazar"})
+                {brandName}
               </h1>
               <p className="text-xs font-bold text-stone-600 mt-0.5">
-                {settings.sloganBn || "গ্রামের পণ্য শহরে, আপনার ঘরে"} — {settings.sloganEn || "Village Freshness in the City, at Your Home"}
+                {brandSlogan}
               </p>
               <div className="mt-2 text-[11px] text-stone-600 space-y-0.5">
                 <p>
-                  <strong>ঢাকা প্রধান কার্যালয়:</strong> বাড়ি ৯০, রোড ২, ব্লক এ, নিকেতন, গুলশান, ঢাকা-১২১২
+                  <strong>{t.dhakaOfficeLabel}</strong> {t.dhakaOfficeAddress}
                 </p>
                 <p>
-                  <strong>গ্রামীণ ওয়্যারহাউস/ঘাট হাব:</strong> ধুনট সদর, ধুনট বাজার, বগুড়া
+                  <strong>{t.ruralHubLabel}</strong> {t.ruralHubAddress}
                 </p>
                 <p>
-                  <strong>হটলাইন:</strong> {supportPhone} • <strong>ওয়েবসাইট:</strong> sadhyerbazar.com
+                  <strong>{t.hotlineLabel}</strong> {supportPhoneDisplay} •{" "}
+                  <strong>{t.websiteLabel}</strong> sadhyerbazar.com
                 </p>
               </div>
             </div>
@@ -98,15 +132,13 @@ export default function PrintableInvoice({
 
           <div className="text-right space-y-1">
             <span className="inline-block px-3 py-1 bg-[#0F3D2E] text-white text-[11px] font-black uppercase rounded shadow-xs">
-              Official Tax Invoice / চালান
+              {t.invoiceBadge}
             </span>
-            <p className="text-base font-black font-mono text-[#C83E2B]">{order.orderCode}</p>
+            <p className="text-base font-black font-mono text-[#C83E2B]">
+              {order.orderCode}
+            </p>
             <p className="text-[11px] text-stone-500">
-              তারিখ:{" "}
-              {new Date(order.createdAt).toLocaleString("en-BD", {
-                dateStyle: "medium",
-                timeStyle: "short",
-              })}
+              {t.dateLabel} {formatDateTime(order.createdAt, locale)}
             </p>
           </div>
         </div>
@@ -115,65 +147,64 @@ export default function PrintableInvoice({
         <div className="grid grid-cols-2 gap-6 p-4 rounded-xl bg-stone-50 border border-stone-200">
           <div>
             <h3 className="text-[11px] font-black uppercase tracking-wider text-stone-500 mb-1">
-              গ্রাহকের তথ্য (Billed / Shipped To)
+              {t.billedToHeading}
             </h3>
             <p className="text-sm font-extrabold text-stone-900">
               {order.customerName}
             </p>
             <p className="font-mono text-xs">
-              মোবাইল:{" "}
-              {order.customerPhone.includes("*")
-                ? order.customerPhone
-                : maskPhoneNumber(order.customerPhone)}
+              {t.mobileLabel} {formatPhoneDisplay(maskedPhone, locale)}
             </p>
             <p className="text-xs text-stone-700 mt-1">
-              ঠিকানা:{" "}
+              {t.addressLabel}{" "}
               {order.customerAddress.includes("*")
                 ? order.customerAddress
                 : maskAddress(order.customerAddress, order.customerDistrict)}
             </p>
-            <p className="text-xs font-semibold text-stone-600 uppercase mt-0.5">
-              জোন: {order.deliveryZone === "inside_dhaka" ? "Inside Dhaka (ঢাকা শহর)" : "Outside Dhaka (ঢাকার বাইরে)"}
+            <p className="text-xs font-semibold text-stone-600 mt-0.5">
+              {t.zoneLabel}{" "}
+              {order.deliveryZone === "inside_dhaka"
+                ? t.insideDhakaZone
+                : t.outsideDhakaZone}
             </p>
           </div>
 
           <div className="space-y-1 text-right">
             <h3 className="text-[11px] font-black uppercase tracking-wider text-stone-500 mb-1">
-              অর্ডার ও ডেলিভারি বিবরণ
+              {t.orderDetailsHeading}
             </h3>
             <p className="text-xs">
-              অর্ডার স্ট্যাটাস: <strong className="uppercase">{order.orderStatus}</strong>
-            </p>
-            <p className="text-xs">
-              পেমেন্ট মাধ্যম:{" "}
+              {t.orderStatusLabel}{" "}
               <strong className="uppercase">
-                {order.paymentMethod === "qr_pay"
-                  ? `Bangla QR (${order.manualPayChannel || "MFS"})`
-                  : order.paymentMethod}
+                {orderStatusMap[order.orderStatus] ?? order.orderStatus}
               </strong>
             </p>
             <p className="text-xs">
-              পেমেন্ট স্ট্যাটাস:{" "}
-              <strong className="uppercase">
-                {order.paymentStatus === "review_pending"
-                  ? "Review Pending"
-                  : order.paymentStatus.replace("_", " ")}
+              {t.paymentMethodLabel} <strong>{paymentMethodLabel}</strong>
+            </p>
+            <p className="text-xs">
+              {t.paymentStatusLabel}{" "}
+              <strong>
+                {paymentStatusMap[order.paymentStatus] ?? order.paymentStatus}
               </strong>
             </p>
             {order.manualPayTrxId && (
               <p className="text-xs">
-                TrxID: <strong className="font-mono">{order.manualPayTrxId}</strong>
+                TrxID:{" "}
+                <strong className="font-mono">{order.manualPayTrxId}</strong>
               </p>
             )}
             {order.courierName && (
               <p className="text-xs">
-                কুরিয়ার: <strong>{order.courierName}</strong>
-                {order.trackingReference ? ` (Ref: ${order.trackingReference})` : ""}
+                {t.courierLabel} <strong>{order.courierName}</strong>
+                {order.trackingReference
+                  ? ` (Ref: ${order.trackingReference})`
+                  : ""}
               </p>
             )}
             {order.hasPreorderItems && (
               <p className="text-xs font-bold text-amber-800">
-                * প্রি-অর্ডার যমুনা রিভার ক্যাচ ব্যাচ
+                * {t.preorderNote}
               </p>
             )}
           </div>
@@ -184,28 +215,37 @@ export default function PrintableInvoice({
           <table className="w-full text-left border-collapse border border-stone-300">
             <thead>
               <tr className="bg-stone-100 text-stone-900 border-b border-stone-300 text-[11px] uppercase font-bold">
-                <th className="p-2.5 border-r border-stone-300 w-12 text-center">#</th>
-                <th className="p-2.5 border-r border-stone-300">পণ্যের বিবরণ (Item & Preparation)</th>
-                <th className="p-2.5 border-r border-stone-300 w-24 text-center">প্যাক সাইজ</th>
-                <th className="p-2.5 border-r border-stone-300 w-16 text-center">পরিমাণ</th>
-                <th className="p-2.5 border-r border-stone-300 w-24 text-right">একক মূল্য</th>
-                <th className="p-2.5 w-28 text-right">মোট টাকা</th>
+                <th className="p-2.5 border-r border-stone-300 w-12 text-center">
+                  {t.tableColNum}
+                </th>
+                <th className="p-2.5 border-r border-stone-300">
+                  {t.tableColItem}
+                </th>
+                <th className="p-2.5 border-r border-stone-300 w-24 text-center">
+                  {t.tableColPack}
+                </th>
+                <th className="p-2.5 border-r border-stone-300 w-16 text-center">
+                  {t.tableColQty}
+                </th>
+                <th className="p-2.5 border-r border-stone-300 w-24 text-right">
+                  {t.tableColUnit}
+                </th>
+                <th className="p-2.5 w-28 text-right">{t.tableColTotal}</th>
               </tr>
             </thead>
             <tbody>
               {order.items.map((item, idx) => (
                 <tr key={item.id} className="border-b border-stone-200">
                   <td className="p-2.5 border-r border-stone-200 text-center font-mono">
-                    {idx + 1}
+                    {toLocaleDigits(idx + 1, locale)}
                   </td>
                   <td className="p-2.5 border-r border-stone-200">
                     <p className="font-extrabold text-stone-900">
-                      {item.productTitleBn || item.productTitle}
+                      {pick(item.productTitle, item.productTitleBn)}
                     </p>
-                    <p className="text-[10px] text-stone-500">{item.productTitle}</p>
                     {item.cuttingPreference && (
                       <p className="text-[10px] font-bold text-[#0F3D2E] mt-0.5">
-                        কাটিং পছন্দ: {item.cuttingPreference}
+                        {t.cuttingPrefix} {item.cuttingPreference}
                       </p>
                     )}
                   </td>
@@ -213,13 +253,13 @@ export default function PrintableInvoice({
                     {item.variantLabel}
                   </td>
                   <td className="p-2.5 border-r border-stone-200 text-center font-bold font-mono">
-                    {item.quantity}
+                    {toLocaleDigits(item.quantity, locale)}
                   </td>
                   <td className="p-2.5 border-r border-stone-200 text-right font-mono">
-                    ৳{item.unitPrice.toLocaleString()}
+                    {formatPrice(item.unitPrice, locale)}
                   </td>
                   <td className="p-2.5 text-right font-black font-mono">
-                    ৳{item.lineTotal.toLocaleString()}
+                    {formatPrice(item.lineTotal, locale)}
                   </td>
                 </tr>
               ))}
@@ -241,24 +281,26 @@ export default function PrintableInvoice({
                   <path d={qrSvgPath} />
                 </svg>
                 <p className="text-[8px] font-mono text-center text-stone-500 mt-1">
-                  Scan to Verify
+                  {t.scanToVerify}
                 </p>
               </div>
             )}
 
             <div className="space-y-1.5 flex-1">
               <h4 className="text-[11px] font-bold uppercase text-[#0F3D2E]">
-                গুণগত মান ও ডিজিটাল সিকিউরিটি
+                {t.qualityHeading}
               </h4>
               <p className="text-[10px] text-stone-600 leading-relaxed">
-                সাধ্যের বাজারের সকল দেশি মাছ শতভাগ কেমিক্যালমুক্ত। ০°–৪°C তাপমাত্রায় কোল্ড-চেইন ডেলিভারিকৃত।
+                {t.qualityDescLine1} {t.qualityDescLine2}
               </p>
               <div className="pt-1 text-[9px] font-mono text-emerald-900 space-y-0.5">
                 <p>
-                  <strong>ANTI-TAMPER HASH:</strong> {verificationHash || "SB-SEC-VERIFIED"}
+                  <strong>{t.securityHashLabel}</strong>{" "}
+                  {verificationHash || "SB-SEC-VERIFIED"}
                 </p>
                 <p className="text-stone-500">
-                  URL: sadhyerbazar.com/track-order?code={order.orderCode}
+                  URL: sadhyerbazar.com/{locale}/track-order?code=
+                  {order.orderCode}
                 </p>
               </div>
             </div>
@@ -267,44 +309,62 @@ export default function PrintableInvoice({
           {/* Right: Ledger Breakdown */}
           <div className="p-4 rounded-xl border border-stone-200 bg-stone-50 space-y-1.5 text-right">
             <div className="flex justify-between text-stone-600">
-              <span>পণ্য উপমোট (Subtotal):</span>
-              <span className="font-mono">৳{order.subtotal.toLocaleString()}</span>
+              <span>{t.subtotalLabel}</span>
+              <span className="font-mono">
+                {formatPrice(order.subtotal, locale)}
+              </span>
             </div>
 
             {order.discountAmount > 0 && (
               <div className="flex justify-between text-emerald-800 font-semibold">
-                <span>প্রোমো ডিসকাউন্ট {order.couponCode ? `(${order.couponCode})` : ""}:</span>
-                <span className="font-mono">- ৳{order.discountAmount.toLocaleString()}</span>
-              </div>
-            )}
-
-            <div className="flex justify-between text-stone-600">
-              <span>কোল্ড-চেইন ডেলিভারি চার্জ:</span>
-              <span className="font-mono">৳{order.deliveryCharge.toLocaleString()}</span>
-            </div>
-
-            {order.weightAdjustmentAmount !== undefined && order.weightAdjustmentAmount !== 0 && (
-              <div className="flex justify-between text-amber-900 font-semibold">
-                <span>ডিজিটাল স্কেল সমন্বয়:</span>
+                <span>
+                  {t.discountLabel}{" "}
+                  {order.couponCode ? `(${order.couponCode})` : ""}:
+                </span>
                 <span className="font-mono">
-                  {order.weightAdjustmentAmount > 0 ? "+" : ""}৳{order.weightAdjustmentAmount.toLocaleString()}
+                  - {formatPrice(order.discountAmount, locale)}
                 </span>
               </div>
             )}
 
+            <div className="flex justify-between text-stone-600">
+              <span>{t.deliveryLabel}</span>
+              <span className="font-mono">
+                {formatPrice(order.deliveryCharge, locale)}
+              </span>
+            </div>
+
+            {order.weightAdjustmentAmount !== undefined &&
+              order.weightAdjustmentAmount !== 0 && (
+                <div className="flex justify-between text-amber-900 font-semibold">
+                  <span>{t.scaleLabel}</span>
+                  <span className="font-mono">
+                    {formatPrice(order.weightAdjustmentAmount, locale, {
+                      signed: true,
+                    })}
+                  </span>
+                </div>
+              )}
+
             <div className="flex justify-between text-stone-900 font-bold border-t border-stone-300 pt-1">
-              <span>সর্বমোট ইনভয়েস মূল্য:</span>
-              <span className="font-mono font-black text-sm">৳{order.totalAmount.toLocaleString()}</span>
+              <span>{t.invoiceTotalLabel}</span>
+              <span className="font-mono font-black text-sm">
+                {formatPrice(order.totalAmount, locale)}
+              </span>
             </div>
 
             <div className="flex justify-between text-emerald-800 font-bold">
-              <span>অগ্রিম পরিশোধিত (Paid):</span>
-              <span className="font-mono">- ৳{order.advancePaid.toLocaleString()}</span>
+              <span>{t.advancePaidLabel}</span>
+              <span className="font-mono">
+                - {formatPrice(order.advancePaid, locale)}
+              </span>
             </div>
 
             <div className="flex justify-between text-stone-900 font-black border-t-2 border-stone-900 pt-1.5 text-sm">
-              <span>বকেয়া দেয় টাকা (Due on Delivery):</span>
-              <span className="font-mono text-base">৳{order.dueAmount.toLocaleString()}</span>
+              <span>{t.dueOnDeliveryLabel}</span>
+              <span className="font-mono text-base">
+                {formatPrice(order.dueAmount, locale)}
+              </span>
             </div>
           </div>
         </div>
@@ -313,22 +373,21 @@ export default function PrintableInvoice({
         <div className="grid grid-cols-2 gap-8 pt-8">
           <div className="text-center">
             <div className="border-t border-stone-400 w-44 mx-auto pt-1 font-mono text-[10px] text-stone-600">
-              প্রস্তুতকারক ও কোয়ালিটি চেকার
+              {t.qualityCheckerSig}
             </div>
           </div>
           <div className="text-center">
             <div className="border-t border-stone-400 w-44 mx-auto pt-1 font-mono text-[10px] text-stone-600">
-              অনুমোদিত স্বাক্ষর (সাধ্যের বাজার)
+              {t.authoritySignature}
             </div>
           </div>
         </div>
 
         <div className="border-t border-stone-200 pt-3 text-[10px] text-stone-500 text-center">
-          <p>
-            ডেলিভারি গ্রহণের সময় মাছ ও পণ্যের ফ্রেশনেস যাচাই করে নিন। যেকোনো প্রয়োজনে কল করুন: {supportPhone}
-          </p>
+          <p>{t.footerLine1}</p>
           <p className="mt-0.5 font-medium">
-            ধন্যবাদ! সাধ্যের বাজার — গ্রামের পণ্য শহরে, আপনার ঘরে।
+            {t.footerThankYouPrefix} {brandName} — {brandSlogan}.{" "}
+            {t.helplinePrefix} {supportPhoneDisplay}
           </p>
         </div>
       </div>

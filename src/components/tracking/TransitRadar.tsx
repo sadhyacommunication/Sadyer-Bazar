@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import {
-  MapPin,
   Truck,
   PhoneCall,
   Copy,
@@ -14,6 +13,8 @@ import {
   Navigation,
 } from "lucide-react";
 import { OrderStatus } from "@/types";
+import { useI18n } from "@/i18n/context";
+import { formatPhoneDisplay } from "@/i18n/format";
 
 interface TransitRadarProps {
   orderStatus: OrderStatus;
@@ -26,6 +27,8 @@ interface TransitRadarProps {
   supportPhone: string;
 }
 
+const WAYPOINT_ICONS = [Navigation, Truck, Building2, Home] as const;
+
 export default function TransitRadar({
   orderStatus,
   deliveryZone,
@@ -36,6 +39,8 @@ export default function TransitRadar({
   riderPhone,
   supportPhone,
 }: TransitRadarProps) {
+  const { locale, dict } = useI18n();
+  const t = dict.tracking.transit;
   const [copiedRef, setCopiedRef] = useState(false);
 
   const handleCopyRef = (refText: string) => {
@@ -62,37 +67,6 @@ export default function TransitRadar({
 
   const activeWaypoint = getActiveWaypointIndex(orderStatus);
 
-  const WAYPOINTS = [
-    {
-      titleBn: "ধুনট ও সিরাজগঞ্জ যমুনা ঘাট",
-      titleEn: "Dhunot & Sirajganj Jamuna Ghat Hub",
-      subtext: "নদী থেকে আহরণ ও প্রাথমিক বরফজাতকরণ",
-      icon: Navigation,
-      badge: "Origin Hub",
-    },
-    {
-      titleBn: "বঙ্গবন্ধু যমুনা সেতু এক্সপ্রেসওয়ে",
-      titleEn: "Bangabandhu Jamuna Bridge Expressway",
-      subtext: "ইনসুলেটেড ভ্যানে হাইওয়ে কোল্ড-চেইন ট্রানজিট",
-      icon: Truck,
-      badge: "Highway Corridor",
-    },
-    {
-      titleBn: "ঢাকা সেন্ট্রাল ডিস্ট্রিবিউশন হাব",
-      titleEn: "Dhaka Central Distribution Hub",
-      subtext: "বাড়ি ৯০, রোড ২, ব্লক এ, নিকেতন, গুলশান",
-      icon: Building2,
-      badge: "City Sorting Hub",
-    },
-    {
-      titleBn: "আপনার ডেলিভারি ঠিকানা",
-      titleEn: "Your Doorstep Delivery",
-      subtext: deliveryAddress || (deliveryZone === "inside_dhaka" ? "ঢাকা শহর" : "ঢাকার বাইরে"),
-      icon: Home,
-      badge: "Destination",
-    },
-  ];
-
   return (
     <div className="space-y-4">
       {/* Visual Route Schematic Card */}
@@ -101,14 +75,14 @@ export default function TransitRadar({
           <div className="space-y-0.5">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0F3D2E]">
               <Compass className="w-4 h-4 text-emerald-700" />
-              Live Route Radar & Highway Transit
+              {t.headerBadge}
             </span>
             <h3 className="text-lg font-black text-stone-900">
-              যমুনা ঘাট থেকে আপনার বাড়ি — কোল্ড-চেইন ট্রানজিট ম্যাপ
+              {t.headerTitle}
             </h3>
           </div>
           <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200 text-xs font-bold font-mono">
-            Direct Cold-Chain Corridor
+            {t.corridorPill}
           </span>
         </div>
 
@@ -119,16 +93,23 @@ export default function TransitRadar({
             <div
               className="h-full bg-[#0F3D2E] transition-all duration-700 ease-out"
               style={{
-                width: `${(activeWaypoint / (WAYPOINTS.length - 1)) * 100}%`,
+                width: `${(activeWaypoint / (t.waypoints.length - 1)) * 100}%`,
               }}
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 relative z-10">
-            {WAYPOINTS.map((wp, idx) => {
+            {t.waypoints.map((wp, idx) => {
               const isPast = idx < activeWaypoint;
               const isCurrent = idx === activeWaypoint;
-              const IconComp = wp.icon;
+              const IconComp = WAYPOINT_ICONS[idx] || Home;
+              const subtext =
+                idx === 3
+                  ? deliveryAddress ||
+                    (deliveryZone === "inside_dhaka"
+                      ? t.destinationInside
+                      : t.destinationOutside)
+                  : wp.desc;
 
               return (
                 <div
@@ -167,18 +148,18 @@ export default function TransitRadar({
                           : "bg-stone-200 text-stone-600"
                       }`}
                     >
-                      {isCurrent ? "Active Radar" : wp.badge}
+                      {isCurrent ? t.activeRadarPill : wp.badge}
                     </span>
                   </div>
 
                   <h4 className="text-xs sm:text-sm font-extrabold text-stone-900 line-clamp-1">
-                    {wp.titleBn}
+                    {wp.title}
                   </h4>
                   <p className="text-[11px] text-[#0F3D2E] font-medium truncate">
-                    {wp.titleEn}
+                    {wp.subtitle}
                   </p>
                   <p className="text-[11px] text-stone-500 mt-1 line-clamp-2">
-                    {wp.subtext}
+                    {subtext}
                   </p>
                 </div>
               );
@@ -197,7 +178,7 @@ export default function TransitRadar({
 
             <div className="space-y-1">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-800">
-                Assigned Cold-Chain Courier & Dispatch Fleet
+                {t.courierEyebrow}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <h4 className="text-base sm:text-lg font-black text-stone-900">
@@ -205,12 +186,12 @@ export default function TransitRadar({
                 </h4>
                 {trackingReference && (
                   <span className="inline-flex items-center gap-1.5 font-mono text-xs px-2.5 py-1 rounded-xl bg-white border border-blue-200 text-blue-950 font-bold">
-                    Ref: {trackingReference}
+                    {t.refPrefix} {trackingReference}
                     <button
                       type="button"
                       onClick={() => handleCopyRef(trackingReference)}
                       className="p-0.5 hover:text-blue-600 cursor-pointer"
-                      title="Copy Reference"
+                      title={t.copyRefTitle}
                     >
                       {copiedRef ? (
                         <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -224,8 +205,10 @@ export default function TransitRadar({
 
               {riderName && (
                 <p className="text-xs text-stone-700">
-                  Delivery Agent / Rider:{" "}
-                  <strong className="text-stone-900 font-bold">{riderName}</strong>
+                  {t.riderLabel}{" "}
+                  <strong className="text-stone-900 font-bold">
+                    {riderName}
+                  </strong>
                 </p>
               )}
             </div>
@@ -239,14 +222,16 @@ export default function TransitRadar({
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow-sm transition"
               >
                 <PhoneCall className="w-3.5 h-3.5" />
-                <span>Call Rider ({riderPhone})</span>
+                <span>
+                  {t.callRiderPrefix} ({formatPhoneDisplay(riderPhone, locale)})
+                </span>
               </a>
             )}
             <a
               href={`tel:${supportPhone}`}
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-700 text-xs font-bold transition"
             >
-              <span>Hotline Help</span>
+              <span>{t.hotlineHelp}</span>
             </a>
           </div>
         </div>

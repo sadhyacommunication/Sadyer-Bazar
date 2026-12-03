@@ -4,6 +4,8 @@
  * Redirects user back to order tracking page with cancelled status notice.
  */
 
+import { resolveLocaleFromRequest } from "../../../_lib/http";
+
 interface Env {
   NEXT_PUBLIC_SITE_URL?: string;
 }
@@ -14,6 +16,7 @@ async function handleCancel(request: Request, env: Env): Promise<Response> {
     new URL(request.url).origin ||
     "https://sadhyerbazar.com"
   ).replace(/\/$/, "");
+  const locale = resolveLocaleFromRequest(request);
 
   let tranId = "";
 
@@ -38,8 +41,8 @@ async function handleCancel(request: Request, env: Env): Promise<Response> {
 
   const cleanTranId = tranId.trim().toUpperCase();
   const targetUrl = cleanTranId
-    ? `${siteUrl}/track-order?code=${encodeURIComponent(cleanTranId)}&payment=cancelled&gateway=sslcommerz`
-    : `${siteUrl}/track-order?payment=cancelled&gateway=sslcommerz`;
+    ? `${siteUrl}/${locale}/track-order?code=${encodeURIComponent(cleanTranId)}&payment=cancelled&gateway=sslcommerz`
+    : `${siteUrl}/${locale}/track-order?payment=cancelled&gateway=sslcommerz`;
 
   return Response.redirect(targetUrl, 303);
 }

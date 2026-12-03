@@ -43,9 +43,13 @@ export function sanitizeText(input: string | undefined): string {
 
 /**
  * Normalizes Bangladeshi mobile numbers to standard 11-digit format (01XXXXXXXXX).
+ * Automatically converts Bangla digits (০-৯) to ASCII digits first.
  */
 export function normalizeBdPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
+  const ascii = phone.replace(/[০-৯]/g, (ch) =>
+    String("০১২৩৪৫৬৭৮৯".indexOf(ch))
+  );
+  const digits = ascii.replace(/\D/g, "");
   if (digits.startsWith("8801") && digits.length === 13) {
     return digits.slice(2);
   }

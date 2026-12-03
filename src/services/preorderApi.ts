@@ -20,8 +20,11 @@ import {
 import type { PreorderSettings } from "@/types";
 import { executeAdminActionViaEdgeApi } from "./supabaseSync";
 
-export const PREORDER_SETTINGS_COLUMNS =
+export const PREORDER_SETTINGS_COLUMNS_BASE: string =
   "id, is_batch_active, batch_status, badge_text, headline, subheadline, cutoff_time, expected_delivery_date, dispatch_location, closed_message, show_countdown, require_advance_payment, advance_percent, banner_alert, show_banner_alert, max_batch_capacity, updated_at";
+
+export const PREORDER_SETTINGS_COLUMNS: string =
+  `${PREORDER_SETTINGS_COLUMNS_BASE}, badge_text_bn, headline_bn, subheadline_bn, expected_delivery_date_bn, dispatch_location_bn, closed_message_en, banner_alert_en`;
 
 export type PreorderFetchResult =
   | { status: "ok"; settings: PreorderSettings }
@@ -43,11 +46,19 @@ export async function fetchPreorderSettings(): Promise<PreorderFetchResult> {
   }
 
   try {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("preorder_settings")
       .select(PREORDER_SETTINGS_COLUMNS)
       .eq("id", 1)
       .maybeSingle();
+
+    if (error && /column.*does not exist/i.test(error.message ?? "")) {
+      ({ data, error } = await supabase
+        .from("preorder_settings")
+        .select(PREORDER_SETTINGS_COLUMNS_BASE)
+        .eq("id", 1)
+        .maybeSingle());
+    }
 
     if (error) {
       const missing =
@@ -64,7 +75,9 @@ export async function fetchPreorderSettings(): Promise<PreorderFetchResult> {
 
     return {
       status: "ok",
-      settings: data ? mapPreorderSettings(data) : DEFAULT_PREORDER_SETTINGS,
+      settings: data
+        ? mapPreorderSettings(data as unknown as Record<string, unknown>)
+        : DEFAULT_PREORDER_SETTINGS,
     };
   } catch (err) {
     return {
@@ -107,7 +120,7 @@ export async function savePreorderSettingsDirect(
   }
 
   try {
-    const row = {
+    const baseRow = {
       id: 1,
       is_batch_active: settings.isBatchActive,
       batch_status: settings.batchStatus,
@@ -126,19 +139,39 @@ export async function savePreorderSettingsDirect(
       max_batch_capacity: settings.maxBatchCapacity,
       updated_at: new Date().toISOString(),
     };
+    const row = {
+      ...baseRow,
+      badge_text_bn: settings.badgeTextBn || "",
+      headline_bn: settings.headlineBn || "",
+      subheadline_bn: settings.subheadlineBn || "",
+      expected_delivery_date_bn: settings.expectedDeliveryDateBn || "",
+      dispatch_location_bn: settings.dispatchLocationBn || "",
+      closed_message_en: settings.closedMessageEn || "",
+      banner_alert_en: settings.bannerAlertEn || "",
+    };
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("preorder_settings")
       .upsert(row, { onConflict: "id" })
       .select(PREORDER_SETTINGS_COLUMNS)
       .maybeSingle();
+
+    if (error && /column.*does not exist/i.test(error.message ?? "")) {
+      ({ data, error } = await supabase
+        .from("preorder_settings")
+        .upsert(baseRow, { onConflict: "id" })
+        .select(PREORDER_SETTINGS_COLUMNS_BASE)
+        .maybeSingle());
+    }
 
     if (error) {
       console.warn("[preorderApi] direct savePreorderSettings error:", error.message);
       return { success: false, error: error.message };
     }
 
-    const mapped = data ? mapPreorderSettings(data) : mapPreorderSettings(row);
+    const mapped = data
+      ? mapPreorderSettings(data as unknown as Record<string, unknown>)
+      : mapPreorderSettings(row);
     return { success: true, result: { settings: mapped } };
   } catch (err) {
     return {
@@ -177,7 +210,8 @@ export async function savePreorderSettings(
 
 export async function syncPreorderProductDatesDirect(
   cutoffTime: string,
-  expectedDeliveryDate: string
+  expectedDeliveryDate: string,
+  expectedDeliveryDateBn?: string
 ): Promise<ActionResult<{ updated: number }>> {
   const supabase = getSupabaseClient();
   if (!supabase) {
@@ -185,14 +219,30 @@ export async function syncPreorderProductDatesDirect(
   }
 
   try {
-    const { data, error } = await supabase
+    const updatePayload: Record<string, string> = {
+      preorder_cutoff_at: cutoffTime,
+      expected_delivery_date: expectedDeliveryDate,
+    };
+    if (expectedDeliveryDateBn?.trim()) {
+      updatePayload.expected_delivery_date_bn = expectedDeliveryDateBn.trim();
+    }
+
+    let { data, error } = await supabase
       .from("products")
-      .update({
-        preorder_cutoff_at: cutoffTime,
-        expected_delivery_date: expectedDeliveryDate,
-      })
+      .update(updatePayload)
       .eq("is_preorder", true)
       .select("id");
+
+    if (error && /column.*does not exist/i.test(error.message ?? "")) {
+      ({ data, error } = await supabase
+        .from("products")
+        .update({
+          preorder_cutoff_at: cutoffTime,
+          expected_delivery_date: expectedDeliveryDate,
+        })
+        .eq("is_preorder", true)
+        .select("id"));
+    }
 
     if (error) {
       console.warn("[preorderApi] direct syncPreorderProductDates error:", error.message);
@@ -210,15 +260,21 @@ export async function syncPreorderProductDatesDirect(
 
 export async function syncPreorderProductDates(
   cutoffTime: string,
-  expectedDeliveryDate: string
+  expectedDeliveryDate: string,
+  expectedDeliveryDateBn?: string
 ): Promise<ActionResult<{ updated: number }>> {
   const res = await run<{ updated: number }>({
     action: "preorder_sync_product_dates",
     cutoffTime,
     expectedDeliveryDate,
+    expectedDeliveryDateBn,
   });
   if (res.success) return res;
-  return syncPreorderProductDatesDirect(cutoffTime, expectedDeliveryDate);
+  return syncPreorderProductDatesDirect(
+    cutoffTime,
+    expectedDeliveryDate,
+    expectedDeliveryDateBn
+  );
 }
 
 export async function resetPreorderBatchBookedDirect(): Promise<

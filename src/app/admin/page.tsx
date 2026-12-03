@@ -49,6 +49,8 @@ import HeroCmsManager from "@/components/admin/HeroCmsManager";
 import PreorderManager from "@/components/admin/PreorderManager";
 import BrandIdentityManager from "@/components/admin/BrandIdentityManager";
 import SectionCmsManager from "@/components/admin/SectionCmsManager";
+import { BilingualFieldTabs } from "@/components/admin/BilingualFieldTabs";
+import type { Locale } from "@/i18n/config";
 import {
   Category,
   ContactMessage,
@@ -338,6 +340,7 @@ export default function AdminDashboardPage() {
   // Coupon Creation Form State (Step 3)
   const [newCouponCode, setNewCouponCode] = useState("");
   const [newCouponTitle, setNewCouponTitle] = useState("");
+  const [newCouponTitleBn, setNewCouponTitleBn] = useState("");
   const [newCouponType, setNewCouponType] = useState<"flat" | "percentage">(
     "flat"
   );
@@ -347,6 +350,7 @@ export default function AdminDashboardPage() {
   // Product Modal State (Create / Edit)
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [prodLang, setProdLang] = useState<Locale>("en");
   const [prodTitle, setProdTitle] = useState("");
   const [prodTitleBn, setProdTitleBn] = useState("");
   const [prodCategorySlug, setProdCategorySlug] =
@@ -357,24 +361,43 @@ export default function AdminDashboardPage() {
   );
   const [prodImageError, setProdImageError] = useState(false);
   const [prodShortDesc, setProdShortDesc] = useState("");
+  const [prodShortDescBn, setProdShortDescBn] = useState("");
+  const [prodDesc, setProdDesc] = useState("");
+  const [prodDescBn, setProdDescBn] = useState("");
   const [prodOrigin, setProdOrigin] = useState("Sirajganj / Jamuna Basin");
+  const [prodOriginBn, setProdOriginBn] = useState("সিরাজগঞ্জ / যমুনা অববাহিকা");
   const [prodIsPreorder, setProdIsPreorder] = useState(true);
   const [prodDeliveryDate, setProdDeliveryDate] = useState(
     "Friday Morning Batch"
   );
+  const [prodDeliveryDateBn, setProdDeliveryDateBn] = useState(
+    "শুক্রবার সকালের ব্যাচ"
+  );
   const [prodTargetQty, setProdTargetQty] = useState(50);
+  const [prodCuttingEn, setProdCuttingEn] = useState("");
+  const [prodCuttingBn, setProdCuttingBn] = useState("");
+  const [prodHighlightsEn, setProdHighlightsEn] = useState("");
+  const [prodHighlightsBn, setProdHighlightsBn] = useState("");
+  const [prodSeoTitle, setProdSeoTitle] = useState("");
+  const [prodSeoTitleBn, setProdSeoTitleBn] = useState("");
+  const [prodSeoDesc, setProdSeoDesc] = useState("");
+  const [prodSeoDescBn, setProdSeoDescBn] = useState("");
   const [var1Label, setVar1Label] = useState("500g Pack");
+  const [var1LabelBn, setVar1LabelBn] = useState("৫০০ গ্রাম প্যাক");
   const [var1Price, setVar1Price] = useState(550);
   const [var2Label, setVar2Label] = useState("1kg Pack");
+  const [var2LabelBn, setVar2LabelBn] = useState("১ কেজি প্যাক");
   const [var2Price, setVar2Price] = useState(1050);
 
   // Category Modal State (Create / Edit)
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [catLang, setCatLang] = useState<Locale>("en");
   const [catName, setCatName] = useState("");
   const [catNameBn, setCatNameBn] = useState("");
   const [catSlug, setCatSlug] = useState("");
   const [catDescription, setCatDescription] = useState("");
+  const [catDescriptionBn, setCatDescriptionBn] = useState("");
   const [catImageUrl, setCatImageUrl] = useState(
     "/images/products/jamuna-fish.jpg"
   );
@@ -383,6 +406,7 @@ export default function AdminDashboardPage() {
   );
   const [catImageError, setCatImageError] = useState(false);
   const [catBadgeText, setCatBadgeText] = useState("");
+  const [catBadgeTextBn, setCatBadgeTextBn] = useState("");
   const [catSortOrder, setCatSortOrder] = useState<number>(1);
   const [catIsActive, setCatIsActive] = useState<boolean>(true);
 
@@ -556,6 +580,7 @@ export default function AdminDashboardPage() {
 
   const openCreateProductModal = () => {
     setEditingProduct(null);
+    setProdLang("en");
     setProdTitle("");
     setProdTitleBn("");
     setProdCategorySlug(categories[0]?.slug || "jamuna-river-fish");
@@ -563,19 +588,39 @@ export default function AdminDashboardPage() {
     setProdImageMode("preset");
     setProdImageError(false);
     setProdShortDesc("");
+    setProdShortDescBn("");
+    setProdDesc("");
+    setProdDescBn("");
     setProdOrigin("Sirajganj / Jamuna River Basin");
+    setProdOriginBn("সিরাজগঞ্জ / যমুনা নদী অববাহিকা");
     setProdIsPreorder(true);
     setProdDeliveryDate("Friday Morning Batch");
+    setProdDeliveryDateBn("শুক্রবার সকালের ব্যাচ");
     setProdTargetQty(50);
+    setProdCuttingEn("Standard Bengali Curry Cut\nWhole Uncut (Fresh on Ice)");
+    setProdCuttingBn("স্ট্যান্ডার্ড বাঙালি কারি কাট\nআস্ত কাটা ছাড়া (তাজা বরফে)");
+    setProdHighlightsEn(
+      "100% Chemical & Formalin Free\nDirect Source Harvest\nInsulated Nationwide Home Delivery"
+    );
+    setProdHighlightsBn(
+      "১০০% কেমিক্যাল ও ফরমালিনমুক্ত\nসরাসরি নদী ও খামার থেকে সংগ্রহ\nইনসুলেটেড হোম ডেলিভারি"
+    );
+    setProdSeoTitle("");
+    setProdSeoTitleBn("");
+    setProdSeoDesc("");
+    setProdSeoDescBn("");
     setVar1Label("500g Jar / Pack");
+    setVar1LabelBn("৫০০ গ্রাম জার / প্যাক");
     setVar1Price(550);
     setVar2Label("1kg Family Pack");
+    setVar2LabelBn("১ কেজি ফ্যামিলি প্যাক");
     setVar2Price(1050);
     setIsProductModalOpen(true);
   };
 
   const openEditProductModal = (product: Product) => {
     setEditingProduct(product);
+    setProdLang("en");
     setProdTitle(product.title);
     setProdTitleBn(product.titleBn);
     setProdCategorySlug(product.categorySlug);
@@ -586,14 +631,29 @@ export default function AdminDashboardPage() {
     setProdImageMode(isPreset ? "preset" : "custom");
     setProdImageError(false);
     setProdShortDesc(product.shortDescription);
+    setProdShortDescBn(product.shortDescriptionBn || "");
+    setProdDesc(product.description || "");
+    setProdDescBn(product.descriptionBn || "");
     setProdOrigin(product.originSource);
+    setProdOriginBn(product.originSourceBn || "");
     setProdIsPreorder(product.isPreorder);
     setProdDeliveryDate(product.expectedDeliveryDate || "Friday Morning Batch");
+    setProdDeliveryDateBn(product.expectedDeliveryDateBn || "");
     setProdTargetQty(product.batchTargetQty);
+    setProdCuttingEn((product.cuttingOptions || []).join("\n"));
+    setProdCuttingBn((product.cuttingOptionsBn || []).join("\n"));
+    setProdHighlightsEn((product.nutritionHighlights || []).join("\n"));
+    setProdHighlightsBn((product.nutritionHighlightsBn || []).join("\n"));
+    setProdSeoTitle(product.seoTitle || "");
+    setProdSeoTitleBn(product.seoTitleBn || "");
+    setProdSeoDesc(product.seoDescription || "");
+    setProdSeoDescBn(product.seoDescriptionBn || "");
     setVar1Label(product.variants[0]?.label || "500g Pack");
+    setVar1LabelBn(product.variants[0]?.labelBn || "");
     setVar1Price(product.variants[0]?.price || 500);
-    setVar2Label(product.variants[1]?.label || "1kg Pack");
-    setVar2Price(product.variants[1]?.price || 950);
+    setVar2Label(product.variants[1]?.label || "");
+    setVar2LabelBn(product.variants[1]?.labelBn || "");
+    setVar2Price(product.variants[1]?.price || 0);
     setIsProductModalOpen(true);
   };
 
@@ -611,14 +671,17 @@ export default function AdminDashboardPage() {
   // Category Actions
   const openCreateCategoryModal = () => {
     setEditingCategory(null);
+    setCatLang("en");
     setCatName("");
     setCatNameBn("");
     setCatSlug("");
     setCatDescription("");
+    setCatDescriptionBn("");
     setCatImageUrl(PRESET_CATEGORY_IMAGES[0].value);
     setCatImageMode("preset");
     setCatImageError(false);
     setCatBadgeText("");
+    setCatBadgeTextBn("");
     setCatSortOrder(categories.length + 1);
     setCatIsActive(true);
     setIsCategoryModalOpen(true);
@@ -626,10 +689,12 @@ export default function AdminDashboardPage() {
 
   const openEditCategoryModal = (cat: Category) => {
     setEditingCategory(cat);
+    setCatLang("en");
     setCatName(cat.name);
     setCatNameBn(cat.nameBn);
     setCatSlug(cat.slug);
     setCatDescription(cat.description || "");
+    setCatDescriptionBn(cat.descriptionBn || "");
     setCatImageUrl(cat.imageUrl || PRESET_CATEGORY_IMAGES[0].value);
     const isPreset = PRESET_CATEGORY_IMAGES.some(
       (p) => p.value === cat.imageUrl
@@ -637,6 +702,7 @@ export default function AdminDashboardPage() {
     setCatImageMode(isPreset ? "preset" : "custom");
     setCatImageError(false);
     setCatBadgeText(cat.badgeText || "");
+    setCatBadgeTextBn(cat.badgeTextBn || "");
     setCatSortOrder(cat.sortOrder ?? 1);
     setCatIsActive(cat.isActive !== false);
     setIsCategoryModalOpen(true);
@@ -662,9 +728,11 @@ export default function AdminDashboardPage() {
       slug: autoSlug || `cat-${Date.now().toString().slice(-4)}`,
       description:
         catDescription.trim() ||
-        `${catName.trim()} (${catNameBn.trim()}) available at Sadhyer Bazar.`,
+        `${catName.trim()} available fresh at Sadhyer Bazar.`,
+      descriptionBn: catDescriptionBn.trim() || undefined,
       imageUrl: catImageUrl.trim() || PRESET_CATEGORY_IMAGES[0].value,
       badgeText: catBadgeText.trim() || undefined,
+      badgeTextBn: catBadgeTextBn.trim() || undefined,
       sortOrder: Number(catSortOrder) || 1,
       isActive: catIsActive,
     };
@@ -712,11 +780,17 @@ export default function AdminDashboardPage() {
 
   const handleSaveProduct = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!prodTitle.trim() || !prodTitleBn.trim()) {
+      showToast("Please enter both English and Bangla product titles.");
+      return;
+    }
+
     const cat =
       categories.find((c) => c.slug === prodCategorySlug) ||
       categories[0] || {
         id: "cat-general",
         name: "General",
+        nameBn: "সাধারণ",
         slug: prodCategorySlug || "general",
       };
     const slug = prodTitle
@@ -724,76 +798,113 @@ export default function AdminDashboardPage() {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)/g, "");
 
+    const parseLines = (raw: string) =>
+      raw
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+    const cuttingEnList = parseLines(prodCuttingEn);
+    const cuttingBnList = parseLines(prodCuttingBn);
+    const highlightsEnList = parseLines(prodHighlightsEn);
+    const highlightsBnList = parseLines(prodHighlightsBn);
+
+    const remainingExistingVariants = editingProduct?.variants.slice(2) ?? [];
+
     const newProductObj: Product = {
       id: editingProduct ? editingProduct.id : `prod-${Date.now()}`,
       categoryId: cat.id,
       categoryName: cat.name,
+      categoryNameBn: cat.nameBn,
       categorySlug: cat.slug,
-      title: prodTitle,
-      titleBn: prodTitleBn,
+      title: prodTitle.trim(),
+      titleBn: prodTitleBn.trim(),
       slug: editingProduct
         ? editingProduct.slug
         : `${slug}-${Date.now().toString().slice(-3)}`,
       shortDescription:
-        prodShortDesc ||
-        `100% pure & chemical-free ${prodTitle} (${prodTitleBn}) from Sadhyer Bazar.`,
+        prodShortDesc.trim() ||
+        `100% pure & chemical-free ${prodTitle.trim()} from Sadhyer Bazar.`,
+      shortDescriptionBn: prodShortDescBn.trim() || undefined,
       description:
-        prodShortDesc ||
-        `Authentic ${prodTitle} (${prodTitleBn}) sourced directly from rural producers and dispatched fresh across Bangladesh.`,
-      originSource: prodOrigin,
+        prodDesc.trim() ||
+        prodShortDesc.trim() ||
+        `Authentic ${prodTitle.trim()} sourced directly from rural producers and dispatched fresh across Bangladesh.`,
+      descriptionBn:
+        prodDescBn.trim() || prodShortDescBn.trim() || undefined,
+      originSource: prodOrigin.trim(),
+      originSourceBn: prodOriginBn.trim() || undefined,
       primaryImage: prodImage,
-      galleryImages: [prodImage],
+      galleryImages:
+        editingProduct?.galleryImages && editingProduct.galleryImages.length > 0
+          ? [prodImage, ...editingProduct.galleryImages.filter((u) => u !== prodImage)]
+          : [prodImage],
       isPreorder: prodIsPreorder,
-      expectedDeliveryDate: prodDeliveryDate,
+      expectedDeliveryDate: prodDeliveryDate.trim(),
+      expectedDeliveryDateBn: prodDeliveryDateBn.trim() || undefined,
       batchTargetQty: Number(prodTargetQty) || 50,
       batchBookedQty: editingProduct ? editingProduct.batchBookedQty : 12,
-      unitType: "kg",
-      cuttingOptions:
-        prodCategorySlug === "jamuna-river-fish" ||
-        prodCategorySlug === "deshi-meat-poultry"
-          ? ["Standard Bengali Curry Cut", "Whole Uncut (Fresh on Ice)"]
-          : [],
-      nutritionHighlights: [
-        "100% Chemical & Formalin Free",
-        "Direct Source Harvest",
-        "Insulated Nationwide Home Delivery",
-      ],
-      seoTitle: `${prodTitle} (${prodTitleBn}) | Sadhyer Bazar`,
-      seoDescription: prodShortDesc,
+      unitType: editingProduct?.unitType || "kg",
+      cuttingOptions: cuttingEnList,
+      cuttingOptionsBn: cuttingBnList.length > 0 ? cuttingBnList : undefined,
+      nutritionHighlights:
+        highlightsEnList.length > 0
+          ? highlightsEnList
+          : [
+              "100% Chemical & Formalin Free",
+              "Direct Source Harvest",
+              "Insulated Nationwide Home Delivery",
+            ],
+      nutritionHighlightsBn:
+        highlightsBnList.length > 0 ? highlightsBnList : undefined,
+      seoTitle: prodSeoTitle.trim() || `${prodTitle.trim()} | Sadhyer Bazar`,
+      seoTitleBn:
+        prodSeoTitleBn.trim() || `${prodTitleBn.trim()} | সাধ্যের বাজার`,
+      seoDescription: prodSeoDesc.trim() || prodShortDesc.trim(),
+      seoDescriptionBn:
+        prodSeoDescBn.trim() || prodShortDescBn.trim() || undefined,
       searchKeywords: [
         prodTitle.toLowerCase(),
         prodTitleBn,
         cat.name.toLowerCase(),
-      ],
-      isFeatured: true,
-      isActive: true,
-      rating: 4.95,
+        cat.nameBn || "",
+      ].filter(Boolean),
+      isFeatured: editingProduct ? editingProduct.isFeatured : true,
+      isActive: editingProduct ? editingProduct.isActive : true,
+      rating: editingProduct ? editingProduct.rating : 4.95,
       reviewCount: editingProduct ? editingProduct.reviewCount : 18,
       variants: [
         {
           id: editingProduct?.variants[0]?.id || `var-${Date.now()}-1`,
           productId: editingProduct ? editingProduct.id : "new",
-          label: var1Label,
-          weightGrams: 500,
+          label: var1Label.trim(),
+          labelBn: var1LabelBn.trim() || undefined,
+          weightGrams: editingProduct?.variants[0]?.weightGrams || 500,
           price: Number(var1Price),
-          compareAtPrice: Math.round(Number(var1Price) * 1.12),
-          stockQty: 40,
+          compareAtPrice:
+            editingProduct?.variants[0]?.compareAtPrice ||
+            Math.round(Number(var1Price) * 1.12),
+          stockQty: editingProduct?.variants[0]?.stockQty ?? 40,
           isDefault: true,
         },
-        ...(var2Label && Number(var2Price) > 0
+        ...(var2Label.trim() && Number(var2Price) > 0
           ? [
               {
                 id: editingProduct?.variants[1]?.id || `var-${Date.now()}-2`,
                 productId: editingProduct ? editingProduct.id : "new",
-                label: var2Label,
-                weightGrams: 1000,
+                label: var2Label.trim(),
+                labelBn: var2LabelBn.trim() || undefined,
+                weightGrams: editingProduct?.variants[1]?.weightGrams || 1000,
                 price: Number(var2Price),
-                compareAtPrice: Math.round(Number(var2Price) * 1.12),
-                stockQty: 30,
+                compareAtPrice:
+                  editingProduct?.variants[1]?.compareAtPrice ||
+                  Math.round(Number(var2Price) * 1.12),
+                stockQty: editingProduct?.variants[1]?.stockQty ?? 30,
                 isDefault: false,
               },
             ]
           : []),
+        ...remainingExistingVariants,
       ],
       createdAt: editingProduct
         ? editingProduct.createdAt
@@ -815,12 +926,13 @@ export default function AdminDashboardPage() {
       id: `coup-${Date.now()}`,
       code: newCouponCode.trim().toUpperCase(),
       title:
-        newCouponTitle ||
+        newCouponTitle.trim() ||
         `${
           newCouponType === "flat"
             ? `৳${newCouponValue}`
             : `${newCouponValue}%`
         } Discount (Min ৳${newCouponMinOrder})`,
+      titleBn: newCouponTitleBn.trim() || undefined,
       discountType: newCouponType,
       discountValue: Number(newCouponValue),
       minOrderAmount: Number(newCouponMinOrder),
@@ -830,6 +942,7 @@ export default function AdminDashboardPage() {
     addCoupon(coup);
     setNewCouponCode("");
     setNewCouponTitle("");
+    setNewCouponTitleBn("");
   };
 
   const handleSaveDeliverySettings = async (e: React.FormEvent) => {
@@ -2406,13 +2519,26 @@ export default function AdminDashboardPage() {
 
                 <div>
                   <label className="block font-bold text-stone-700 mb-1">
-                    Campaign Title / Description
+                    Campaign Title / Description (English)
                   </label>
                   <input
                     type="text"
                     value={newCouponTitle}
                     onChange={(e) => setNewCouponTitle(e.target.value)}
                     placeholder="e.g., Friday Pre-Order Special Discount"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-stone-700 mb-1">
+                    Campaign Title / Description (বাংলা)
+                  </label>
+                  <input
+                    type="text"
+                    value={newCouponTitleBn}
+                    onChange={(e) => setNewCouponTitleBn(e.target.value)}
+                    placeholder="e.g., শুক্রবারের প্রি-অর্ডার বিশেষ ডিসকাউন্ট"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200"
                   />
                 </div>
@@ -2455,6 +2581,11 @@ export default function AdminDashboardPage() {
                       <p className="text-xs font-bold text-stone-900 mt-1.5">
                         {coup.title}
                       </p>
+                      {coup.titleBn && (
+                        <p className="text-[11px] text-emerald-900 font-medium">
+                          BN: {coup.titleBn}
+                        </p>
+                      )}
                       <p className="text-[11px] text-stone-500">
                         Min Order: ৳{coup.minOrderAmount} • Used{" "}
                         {coup.usageCount} times
@@ -3843,10 +3974,18 @@ export default function AdminDashboardPage() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 {/* LEFT COLUMN: Core Details & Pricing (7 Cols) */}
                 <div className="lg:col-span-7 space-y-4">
+                  <BilingualFieldTabs
+                    activeLang={prodLang}
+                    onChange={setProdLang}
+                    enComplete={Boolean(prodTitle.trim() && prodShortDesc.trim())}
+                    bnComplete={Boolean(prodTitleBn.trim() && prodShortDescBn.trim())}
+                    label="Product Copy Language"
+                  />
+
                   <div className="bg-stone-50/70 p-4 rounded-2xl border border-stone-200 space-y-3.5">
                     <h4 className="text-xs font-black uppercase text-stone-700 tracking-wider flex items-center gap-1.5">
                       <Tag className="w-3.5 h-3.5 text-[#0F3D2E]" />
-                      Product Information
+                      Product Information ({prodLang === "en" ? "English" : "Bangla"})
                     </h4>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -3907,15 +4046,26 @@ export default function AdminDashboardPage() {
                       </div>
                       <div>
                         <label className="block font-bold text-stone-700 mb-1">
-                          Harvest / Origin Source
+                          Harvest / Origin Source (
+                          {prodLang === "en" ? "English" : "বাংলা"})
                         </label>
-                        <input
-                          type="text"
-                          value={prodOrigin}
-                          onChange={(e) => setProdOrigin(e.target.value)}
-                          placeholder="e.g., Sirajganj, Jamuna River Basin"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-200 focus:border-[#0F3D2E] focus:outline-none text-xs text-stone-900"
-                        />
+                        {prodLang === "en" ? (
+                          <input
+                            type="text"
+                            value={prodOrigin}
+                            onChange={(e) => setProdOrigin(e.target.value)}
+                            placeholder="e.g., Sirajganj, Jamuna River Basin"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-200 focus:border-[#0F3D2E] focus:outline-none text-xs text-stone-900"
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={prodOriginBn}
+                            onChange={(e) => setProdOriginBn(e.target.value)}
+                            placeholder="e.g., সিরাজগঞ্জ, যমুনা নদী অববাহিকা"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-200 focus:border-[#0F3D2E] focus:outline-none text-xs text-stone-900"
+                          />
+                        )}
                       </div>
                     </div>
                   </div>
@@ -3924,7 +4074,8 @@ export default function AdminDashboardPage() {
                   <div className="bg-stone-50/70 p-4 rounded-2xl border border-stone-200 space-y-3.5">
                     <h4 className="text-xs font-black uppercase text-stone-700 tracking-wider flex items-center gap-1.5">
                       <Scale className="w-3.5 h-3.5 text-[#0F3D2E]" />
-                      Weight Packs & Pricing
+                      Weight Packs &amp; Pricing (
+                      {prodLang === "en" ? "English Labels" : "Bangla Labels"})
                     </h4>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -3932,14 +4083,24 @@ export default function AdminDashboardPage() {
                         <label className="block font-bold text-stone-700">
                           Variant 1 (Default Pack) *
                         </label>
-                        <input
-                          type="text"
-                          required
-                          value={var1Label}
-                          onChange={(e) => setVar1Label(e.target.value)}
-                          placeholder="e.g. 500g Pack / Jar"
-                          className="w-full px-3 py-2 rounded-lg bg-stone-50 border border-stone-200 text-xs"
-                        />
+                        {prodLang === "en" ? (
+                          <input
+                            type="text"
+                            required
+                            value={var1Label}
+                            onChange={(e) => setVar1Label(e.target.value)}
+                            placeholder="e.g. 500g Pack / Jar"
+                            className="w-full px-3 py-2 rounded-lg bg-stone-50 border border-stone-200 text-xs"
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={var1LabelBn}
+                            onChange={(e) => setVar1LabelBn(e.target.value)}
+                            placeholder="e.g. ৫০০ গ্রাম প্যাক / জার"
+                            className="w-full px-3 py-2 rounded-lg bg-stone-50 border border-stone-200 text-xs"
+                          />
+                        )}
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold text-stone-500">Price: ৳</span>
                           <input
@@ -3957,13 +4118,23 @@ export default function AdminDashboardPage() {
                         <label className="block font-bold text-stone-700">
                           Variant 2 (Family Pack - Optional)
                         </label>
-                        <input
-                          type="text"
-                          value={var2Label}
-                          onChange={(e) => setVar2Label(e.target.value)}
-                          placeholder="e.g. 1kg Family Pack"
-                          className="w-full px-3 py-2 rounded-lg bg-stone-50 border border-stone-200 text-xs"
-                        />
+                        {prodLang === "en" ? (
+                          <input
+                            type="text"
+                            value={var2Label}
+                            onChange={(e) => setVar2Label(e.target.value)}
+                            placeholder="e.g. 1kg Family Pack"
+                            className="w-full px-3 py-2 rounded-lg bg-stone-50 border border-stone-200 text-xs"
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={var2LabelBn}
+                            onChange={(e) => setVar2LabelBn(e.target.value)}
+                            placeholder="e.g. ১ কেজি ফ্যামিলি প্যাক"
+                            className="w-full px-3 py-2 rounded-lg bg-stone-50 border border-stone-200 text-xs"
+                          />
+                        )}
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold text-stone-500">Price: ৳</span>
                           <input
@@ -3991,29 +4162,172 @@ export default function AdminDashboardPage() {
                     </label>
                     {prodIsPreorder && (
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-bold text-amber-900 shrink-0">Batch Date:</span>
-                        <input
-                          type="text"
-                          value={prodDeliveryDate}
-                          onChange={(e) => setProdDeliveryDate(e.target.value)}
-                          placeholder="e.g. Friday Morning Batch"
-                          className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-bold text-amber-950"
-                        />
+                        <span className="text-[11px] font-bold text-amber-900 shrink-0">
+                          Batch Date ({prodLang.toUpperCase()}):
+                        </span>
+                        {prodLang === "en" ? (
+                          <input
+                            type="text"
+                            value={prodDeliveryDate}
+                            onChange={(e) => setProdDeliveryDate(e.target.value)}
+                            placeholder="e.g. Friday Morning Batch"
+                            className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-bold text-amber-950"
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={prodDeliveryDateBn}
+                            onChange={(e) => setProdDeliveryDateBn(e.target.value)}
+                            placeholder="e.g. শুক্রবার সকালের ব্যাচ"
+                            className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-bold text-amber-950"
+                          />
+                        )}
                       </div>
                     )}
                   </div>
 
-                  <div>
-                    <label className="block font-bold text-stone-700 mb-1">
-                      Short Description / Sourcing Highlights
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={prodShortDesc}
-                      onChange={(e) => setProdShortDesc(e.target.value)}
-                      placeholder="e.g., Harvested fresh early morning from Jamuna river fishermen, shipped on ice..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 focus:border-[#0F3D2E] focus:outline-none text-xs text-stone-900"
-                    />
+                  {/* Bilingual Descriptions, Cutting Options, Highlights & SEO */}
+                  <div className="bg-stone-50/70 p-4 rounded-2xl border border-stone-200 space-y-3">
+                    <div>
+                      <label className="block font-bold text-stone-700 mb-1">
+                        Short Description ({prodLang === "en" ? "English" : "বাংলা"})
+                      </label>
+                      {prodLang === "en" ? (
+                        <textarea
+                          rows={2}
+                          value={prodShortDesc}
+                          onChange={(e) => setProdShortDesc(e.target.value)}
+                          placeholder="e.g., Harvested fresh early morning from Jamuna river fishermen, shipped on ice..."
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-200 focus:border-[#0F3D2E] focus:outline-none text-xs text-stone-900"
+                        />
+                      ) : (
+                        <textarea
+                          rows={2}
+                          value={prodShortDescBn}
+                          onChange={(e) => setProdShortDescBn(e.target.value)}
+                          placeholder="e.g., যমুনার জেলেদের কাছ থেকে ভোরবেলা সংগৃহীত শতভাগ ফরমালিনমুক্ত তাজা মাছ..."
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-200 focus:border-[#0F3D2E] focus:outline-none text-xs text-stone-900"
+                        />
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-stone-700 mb-1">
+                        Full Product Description ({prodLang === "en" ? "English" : "বাংলা"})
+                      </label>
+                      {prodLang === "en" ? (
+                        <textarea
+                          rows={3}
+                          value={prodDesc}
+                          onChange={(e) => setProdDesc(e.target.value)}
+                          placeholder="Full sourcing story, preparation notes, and freshness details..."
+                          className="w-full px-3.5 py-2 rounded-xl bg-white border border-stone-200 focus:border-[#0F3D2E] focus:outline-none text-xs text-stone-900"
+                        />
+                      ) : (
+                        <textarea
+                          rows={3}
+                          value={prodDescBn}
+                          onChange={(e) => setProdDescBn(e.target.value)}
+                          placeholder="পণ্যের পূর্ণাঙ্গ বিবরণ, সংগ্রহ পদ্ধতি ও গুণগত মান..."
+                          className="w-full px-3.5 py-2 rounded-xl bg-white border border-stone-200 focus:border-[#0F3D2E] focus:outline-none text-xs text-stone-900"
+                        />
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold text-stone-700 mb-1">
+                          Cutting / Prep Options — 1 per line ({prodLang.toUpperCase()})
+                        </label>
+                        {prodLang === "en" ? (
+                          <textarea
+                            rows={2}
+                            value={prodCuttingEn}
+                            onChange={(e) => setProdCuttingEn(e.target.value)}
+                            placeholder={"Standard Bengali Curry Cut\nWhole Uncut (Fresh on Ice)"}
+                            className="w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs text-stone-900"
+                          />
+                        ) : (
+                          <textarea
+                            rows={2}
+                            value={prodCuttingBn}
+                            onChange={(e) => setProdCuttingBn(e.target.value)}
+                            placeholder={"স্ট্যান্ডার্ড বাঙালি কারি কাট\nআস্ত কাটা ছাড়া (তাজা বরফে)"}
+                            className="w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs text-stone-900"
+                          />
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-stone-700 mb-1">
+                          Nutrition / Quality Highlights — 1 per line ({prodLang.toUpperCase()})
+                        </label>
+                        {prodLang === "en" ? (
+                          <textarea
+                            rows={2}
+                            value={prodHighlightsEn}
+                            onChange={(e) => setProdHighlightsEn(e.target.value)}
+                            placeholder={"100% Chemical & Formalin Free\nDirect River Harvest"}
+                            className="w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs text-stone-900"
+                          />
+                        ) : (
+                          <textarea
+                            rows={2}
+                            value={prodHighlightsBn}
+                            onChange={(e) => setProdHighlightsBn(e.target.value)}
+                            placeholder={"১০০% কেমিক্যাল ও ফরমালিনমুক্ত\nসরাসরি নদী থেকে সংগ্রহ"}
+                            className="w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs text-stone-900"
+                          />
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold text-stone-700 mb-1">
+                          SEO Title ({prodLang.toUpperCase()})
+                        </label>
+                        {prodLang === "en" ? (
+                          <input
+                            type="text"
+                            value={prodSeoTitle}
+                            onChange={(e) => setProdSeoTitle(e.target.value)}
+                            placeholder="Optional custom SEO title"
+                            className="w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs text-stone-900"
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={prodSeoTitleBn}
+                            onChange={(e) => setProdSeoTitleBn(e.target.value)}
+                            placeholder="ঐচ্ছিক বাংলা SEO শিরোনাম"
+                            className="w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs text-stone-900"
+                          />
+                        )}
+                      </div>
+                      <div>
+                        <label className="block font-bold text-stone-700 mb-1">
+                          SEO Meta Description ({prodLang.toUpperCase()})
+                        </label>
+                        {prodLang === "en" ? (
+                          <input
+                            type="text"
+                            value={prodSeoDesc}
+                            onChange={(e) => setProdSeoDesc(e.target.value)}
+                            placeholder="Optional search engine summary"
+                            className="w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs text-stone-900"
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={prodSeoDescBn}
+                            onChange={(e) => setProdSeoDescBn(e.target.value)}
+                            placeholder="ঐচ্ছিক বাংলা SEO মেটা বিবরণ"
+                            className="w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs text-stone-900"
+                          />
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -4243,6 +4557,14 @@ export default function AdminDashboardPage() {
             </div>
 
             <form onSubmit={handleSaveCategory} className="space-y-4 text-xs">
+              <BilingualFieldTabs
+                activeLang={catLang}
+                onChange={setCatLang}
+                enComplete={Boolean(catName.trim() && catDescription.trim())}
+                bnComplete={Boolean(catNameBn.trim() && catDescriptionBn.trim())}
+                label="Category Copy Language"
+              />
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block font-bold text-stone-700 mb-1">
@@ -4304,15 +4626,25 @@ export default function AdminDashboardPage() {
                 </div>
                 <div>
                   <label className="block font-bold text-stone-700 mb-1">
-                    Badge Text (Optional)
+                    Badge Text ({catLang === "en" ? "English" : "বাংলা"} - Optional)
                   </label>
-                  <input
-                    type="text"
-                    value={catBadgeText}
-                    onChange={(e) => setCatBadgeText(e.target.value)}
-                    placeholder="e.g., Best Seller, Pre-Order Catch"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 focus:border-[#0F3D2E] focus:outline-none"
-                  />
+                  {catLang === "en" ? (
+                    <input
+                      type="text"
+                      value={catBadgeText}
+                      onChange={(e) => setCatBadgeText(e.target.value)}
+                      placeholder="e.g., Best Seller, Pre-Order Catch"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 focus:border-[#0F3D2E] focus:outline-none"
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      value={catBadgeTextBn}
+                      onChange={(e) => setCatBadgeTextBn(e.target.value)}
+                      placeholder="e.g., বেস্টসেলার, প্রি-অর্ডার ক্যাচ"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 focus:border-[#0F3D2E] focus:outline-none"
+                    />
+                  )}
                 </div>
               </div>
 
@@ -4440,15 +4772,25 @@ export default function AdminDashboardPage() {
 
               <div>
                 <label className="block font-bold text-stone-700 mb-1">
-                  Description
+                  Description ({catLang === "en" ? "English" : "বাংলা"})
                 </label>
-                <textarea
-                  rows={2}
-                  value={catDescription}
-                  onChange={(e) => setCatDescription(e.target.value)}
-                  placeholder="Short description of this product department..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 focus:border-[#0F3D2E] focus:outline-none"
-                />
+                {catLang === "en" ? (
+                  <textarea
+                    rows={2}
+                    value={catDescription}
+                    onChange={(e) => setCatDescription(e.target.value)}
+                    placeholder="Short English description of this product department..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 focus:border-[#0F3D2E] focus:outline-none"
+                  />
+                ) : (
+                  <textarea
+                    rows={2}
+                    value={catDescriptionBn}
+                    onChange={(e) => setCatDescriptionBn(e.target.value)}
+                    placeholder="এই ক্যাটাগরির সংক্ষিপ্ত বাংলা বিবরণ..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 focus:border-[#0F3D2E] focus:outline-none"
+                  />
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3.5 items-center p-3.5 rounded-2xl bg-stone-50 border border-stone-200">

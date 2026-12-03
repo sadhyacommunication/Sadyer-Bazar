@@ -1,16 +1,11 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import {
-  ArrowRight,
-  CheckCircle2,
-  MapPin,
-  Sparkles,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Product } from "@/types";
 import type { DepartmentSectionKey } from "@/lib/sections/schema";
+import { useI18n } from "@/i18n/context";
+import LocaleLink from "@/i18n/LocaleLink";
 import ProductCard from "./ProductCard";
 import DepartmentSlider from "./DepartmentSlider";
 
@@ -39,31 +34,15 @@ export interface DepartmentShowcaseProps {
 
 const THEME_STYLES = {
   emerald: {
-    wrapperBg: "bg-gradient-to-br from-[#0F3D2E] via-[#124836] to-[#0A291F]",
-    badgeBg: "bg-emerald-400/15 text-amber-300 border-emerald-400/30",
-    quoteBox: "bg-emerald-950/70 border-amber-400/40 text-amber-200",
-    ctaBtn: "bg-amber-400 hover:bg-amber-300 text-stone-950",
     sectionPill: "bg-[#0F3D2E]/10 text-[#0F3D2E] border-[#0F3D2E]/20",
   },
   amber: {
-    wrapperBg: "bg-gradient-to-br from-[#3A2610] via-[#4D3316] to-[#291A0A]",
-    badgeBg: "bg-amber-400/15 text-amber-300 border-amber-400/30",
-    quoteBox: "bg-stone-950/65 border-amber-400/40 text-amber-200",
-    ctaBtn: "bg-amber-400 hover:bg-amber-300 text-stone-950",
     sectionPill: "bg-amber-900/10 text-amber-900 border-amber-800/20",
   },
   terracotta: {
-    wrapperBg: "bg-gradient-to-br from-[#163A24] via-[#1E4B30] to-[#0E2818]",
-    badgeBg: "bg-amber-400/15 text-amber-300 border-amber-400/30",
-    quoteBox: "bg-black/40 border-amber-400/40 text-amber-200",
-    ctaBtn: "bg-[#C83E2B] hover:bg-[#b23321] text-white",
     sectionPill: "bg-emerald-950/10 text-[#0F3D2E] border-emerald-800/20",
   },
   royal: {
-    wrapperBg: "bg-gradient-to-br from-[#4A121A] via-[#5E1922] to-[#330B11]",
-    badgeBg: "bg-amber-400/15 text-amber-300 border-amber-400/30",
-    quoteBox: "bg-black/45 border-amber-400/40 text-amber-200",
-    ctaBtn: "bg-amber-400 hover:bg-amber-300 text-stone-950",
     sectionPill: "bg-[#C83E2B]/10 text-[#C83E2B] border-[#C83E2B]/20",
   },
 };
@@ -76,22 +55,18 @@ export default function DepartmentShowcase({
   badgeTextBn,
   titleEn,
   headlineBn,
-  convincingSubtextBn,
-  descriptionEn,
-  originLocation,
-  bannerImageUrl,
-  bannerAlt,
-  highlights,
-  pairingTipText,
-  pairingTargetHref,
-  pairingTargetLabel,
   categorySlug,
   accentTheme,
   reverseBannerLayout = false,
   products,
 }: DepartmentShowcaseProps) {
+  const { dict, pick, toDigits } = useI18n();
+  const d = dict.storefront.department;
   const theme = THEME_STYLES[accentTheme];
   const resolvedSectionKey = (sectionKey || id.replace(/-/g, "_")) as DepartmentSectionKey;
+
+  const activeBadge = pick(badgeTextEn, badgeTextBn);
+  const activeTitle = pick(titleEn, headlineBn);
 
   return (
     <section
@@ -105,27 +80,26 @@ export default function DepartmentShowcase({
             <span
               className={`px-3 py-1 rounded-full text-xs font-extrabold border ${theme.sectionPill}`}
             >
-              DEPT {departmentNumber} • {badgeTextEn}
-            </span>
-            <span className="text-xs sm:text-sm font-extrabold text-[#C83E2B]">
-              {badgeTextBn}
+              {d.deptPrefix} {toDigits(departmentNumber)} • {activeBadge}
             </span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-extrabold text-stone-900 tracking-tight">
-            {titleEn}
+            {activeTitle}
           </h2>
         </div>
 
-        <Link
+        <LocaleLink
           href={`/shop?category=${encodeURIComponent(categorySlug)}`}
           className="inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold text-[#0F3D2E] hover:text-[#C83E2B] transition self-start md:self-auto"
         >
-          <span>Explore Full {badgeTextEn} Department</span>
+          <span>
+            {d.exploreFullPrefix} {activeBadge} {d.exploreFullSuffix}
+          </span>
           <ArrowRight className="w-4 h-4" />
-        </Link>
+        </LocaleLink>
       </div>
 
-      {/* Thematic Bangla Banner Carousel / Slider (Zero Cropping, Full Controls) */}
+      {/* Thematic Department Banner Carousel / Slider */}
       <DepartmentSlider
         sectionId={resolvedSectionKey}
         accentTheme={accentTheme}

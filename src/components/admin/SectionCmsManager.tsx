@@ -2,7 +2,6 @@
 
 import React, { useState, useRef, useMemo } from "react";
 import {
-  Sparkles,
   Plus,
   Edit3,
   Trash2,
@@ -12,18 +11,12 @@ import {
   EyeOff,
   Calendar,
   Upload,
-  Image as ImageIcon,
   Check,
   CheckCircle2,
-  AlertCircle,
   Loader2,
   RotateCcw,
   Sliders,
   X,
-  Fish,
-  Award,
-  Flame,
-  Wheat,
   Clock,
   Layers,
   MapPin,
@@ -31,7 +24,6 @@ import {
 import { useStore } from "@/context/StoreContext";
 import {
   DEPARTMENT_SECTION_KEYS,
-  SECTION_BANNER_LAYOUTS,
   SECTION_LIMITS,
   type DepartmentSectionKey,
   type SectionBannerLayout,
@@ -42,30 +34,59 @@ import { HERO_ICON_KEYS, type HeroIconKey } from "@/lib/hero/schema";
 import {
   DEPARTMENT_METAS,
   DEFAULT_SECTION_SETTINGS,
-  DEFAULT_SECTION_SLIDES,
-  isSectionSlideLive,
   type SectionSlide,
-  type SectionSliderSettings,
 } from "@/lib/sections/content";
-import DepartmentSlider, { renderSectionIcon } from "@/components/storefront/DepartmentSlider";
+import DepartmentSlider from "@/components/storefront/DepartmentSlider";
 import { uploadSectionImage } from "@/services/sectionApi";
+import {
+  BilingualFieldTabs,
+  LocalePreviewToggle,
+} from "@/components/admin/BilingualFieldTabs";
+import type { Locale } from "@/i18n/config";
 
-const DEPARTMENT_PRESETS: Record<DepartmentSectionKey, { label: string; url: string }[]> = {
+const DEPARTMENT_PRESETS: Record<
+  DepartmentSectionKey,
+  { label: string; url: string }[]
+> = {
   dept_jamuna_fish: [
-    { label: "Jamuna Fishermen at Dawn (জাল তোলা মাছ)", url: "/images/banners/jamuna-fisherman-banner.jpg" },
-    { label: "River Sunrise Catch (ভোরের তাজা নদীর মাছ)", url: "/images/banners/hero-jamuna-river-dawn.jpg" },
+    {
+      label: "Jamuna Fishermen at Dawn",
+      url: "/images/banners/jamuna-fisherman-banner.jpg",
+    },
+    {
+      label: "River Sunrise Catch",
+      url: "/images/banners/hero-jamuna-river-dawn.jpg",
+    },
   ],
   dept_village_chicken: [
-    { label: "Village Deshi Poultry Homestead (উঠানের দেশি মুরগি)", url: "/images/banners/village-chicken-banner.jpg" },
-    { label: "Chalan Beel Wetland Duck (চলনবিলের দেশি হাঁস)", url: "/images/banners/hero-village-deshi-poultry.jpg" },
+    {
+      label: "Village Deshi Poultry Homestead",
+      url: "/images/banners/village-chicken-banner.jpg",
+    },
+    {
+      label: "Chalan Beel Wetland Duck",
+      url: "/images/banners/hero-village-deshi-poultry.jpg",
+    },
   ],
   dept_heritage_rice: [
-    { label: "Dinajpur Kataribhog & Red Rice (দিনাজপুরের ঐতিহ্যবাহী চাল)", url: "/images/banners/heritage-rice-banner.jpg" },
-    { label: "Golden Polao Rice & Forest Honey (সুগন্ধি চিনিগুঁড়া ও মধু)", url: "/images/banners/hero-heritage-golden-rice.jpg" },
+    {
+      label: "Dinajpur Kataribhog & Red Rice",
+      url: "/images/banners/heritage-rice-banner.jpg",
+    },
+    {
+      label: "Golden Polao Rice & Forest Honey",
+      url: "/images/banners/hero-heritage-golden-rice.jpg",
+    },
   ],
   dept_ghee_doi: [
-    { label: "Sirajganj Gawa Ghee & Bogura Doi (খাঁটি গাওয়া ঘি ও বগুড়ার দই)", url: "/images/banners/ghee-bogura-doi-banner.jpg" },
-    { label: "Royal Bilona Ghee & Sora Khirsha (ঐতিহ্যবাহী ক্ষীরসা ও দানাদার ঘি)", url: "/images/banners/hero-gawa-ghee-bogura-doi.jpg" },
+    {
+      label: "Sirajganj Gawa Ghee & Bogura Doi",
+      url: "/images/banners/ghee-bogura-doi-banner.jpg",
+    },
+    {
+      label: "Royal Bilona Ghee & Sora Khirsha",
+      url: "/images/banners/hero-gawa-ghee-bogura-doi.jpg",
+    },
   ],
 };
 
@@ -92,7 +113,7 @@ function getSlideStatusBadge(slide: SectionSlide) {
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
         <EyeOff className="w-3 h-3 text-amber-600" />
-        Hidden (অদৃশ্য)
+        Hidden
       </span>
     );
   }
@@ -100,7 +121,7 @@ function getSlideStatusBadge(slide: SectionSlide) {
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-blue-100 text-blue-800 border border-blue-300">
         <Calendar className="w-3 h-3 text-blue-600" />
-        Scheduled (নির্ধারিত)
+        Scheduled
       </span>
     );
   }
@@ -108,7 +129,7 @@ function getSlideStatusBadge(slide: SectionSlide) {
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-stone-100 text-stone-600 border border-stone-300">
         <Clock className="w-3 h-3 text-stone-500" />
-        Expired (মেয়াদ শেষ)
+        Expired
       </span>
     );
   }
@@ -124,7 +145,6 @@ export default function SectionCmsManager() {
   const {
     sectionSlides,
     sectionSettings,
-    sectionLoading,
     saveSectionSlide,
     deleteSectionSlide,
     reorderSectionSlides,
@@ -134,12 +154,13 @@ export default function SectionCmsManager() {
     showToast,
   } = useStore();
 
-  // Active department selector
-  const [selectedDept, setSelectedDept] = useState<DepartmentSectionKey>("dept_jamuna_fish");
-  // Active inner view: "slides" | "settings" | "preview"
-  const [activeView, setActiveView] = useState<"slides" | "settings" | "preview">("slides");
+  const [selectedDept, setSelectedDept] =
+    useState<DepartmentSectionKey>("dept_jamuna_fish");
+  const [activeView, setActiveView] = useState<
+    "slides" | "settings" | "preview"
+  >("slides");
+  const [previewLocale, setPreviewLocale] = useState<Locale>("en");
 
-  // Filter slides for current department
   const currentDeptSlides = useMemo(() => {
     return (sectionSlides || [])
       .filter((s) => s.sectionId === selectedDept)
@@ -154,25 +175,41 @@ export default function SectionCmsManager() {
   // Slide Modal state
   const [isSlideModalOpen, setIsSlideModalOpen] = useState(false);
   const [editingSlide, setEditingSlide] = useState<SectionSlide | null>(null);
+  const [modalLang, setModalLang] = useState<Locale>("en");
 
-  // Form Fields
+  // Form Fields (Shared + EN + BN)
   const [slideImageUrl, setSlideImageUrl] = useState<string>("");
+  const [slideImageUrlEn, setSlideImageUrlEn] = useState<string>("");
   const [slideImageAlt, setSlideImageAlt] = useState<string>("");
-  const [slideBannerLayout, setSlideBannerLayout] = useState<SectionBannerLayout>("default");
+  const [slideImageAltEn, setSlideImageAltEn] = useState<string>("");
+  const [slideBannerLayout, setSlideBannerLayout] =
+    useState<SectionBannerLayout>("default");
   const [slideBadgeTextBn, setSlideBadgeTextBn] = useState<string>("");
   const [slideBadgeTextEn, setSlideBadgeTextEn] = useState<string>("");
   const [slideBadgeIcon, setSlideBadgeIcon] = useState<HeroIconKey>("sparkles");
   const [slideHeadlineBn, setSlideHeadlineBn] = useState<string>("");
   const [slideTitleEn, setSlideTitleEn] = useState<string>("");
-  const [slideConvincingSubtextBn, setSlideConvincingSubtextBn] = useState<string>("");
+  const [slideConvincingSubtextBn, setSlideConvincingSubtextBn] =
+    useState<string>("");
   const [slideDescriptionEn, setSlideDescriptionEn] = useState<string>("");
   const [slideOriginLocation, setSlideOriginLocation] = useState<string>("");
+  const [slideOriginLocationBn, setSlideOriginLocationBn] =
+    useState<string>("");
   const [slideHighlights, setSlideHighlights] = useState<string[]>([]);
+  const [slideHighlightsBn, setSlideHighlightsBn] = useState<string[]>([]);
   const [newHighlightText, setNewHighlightText] = useState<string>("");
+  const [newHighlightTextBn, setNewHighlightTextBn] = useState<string>("");
   const [slidePairingTipText, setSlidePairingTipText] = useState<string>("");
-  const [slidePairingTargetHref, setSlidePairingTargetHref] = useState<string>("");
-  const [slidePairingTargetLabel, setSlidePairingTargetLabel] = useState<string>("");
+  const [slidePairingTipTextBn, setSlidePairingTipTextBn] =
+    useState<string>("");
+  const [slidePairingTargetHref, setSlidePairingTargetHref] =
+    useState<string>("");
+  const [slidePairingTargetLabel, setSlidePairingTargetLabel] =
+    useState<string>("");
+  const [slidePairingTargetLabelBn, setSlidePairingTargetLabelBn] =
+    useState<string>("");
   const [slideCtaText, setSlideCtaText] = useState<string>("");
+  const [slideCtaTextBn, setSlideCtaTextBn] = useState<string>("");
   const [slideCtaLink, setSlideCtaLink] = useState<string>("");
   const [slideIsActive, setSlideIsActive] = useState<boolean>(true);
   const [slideStartsAt, setSlideStartsAt] = useState<string>("");
@@ -182,17 +219,24 @@ export default function SectionCmsManager() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [imageTab, setImageTab] = useState<"presets" | "upload" | "custom">("presets");
+  const [imageTab, setImageTab] = useState<"presets" | "upload" | "custom">(
+    "presets"
+  );
 
   // Carousel Settings Form
   const [autoplay, setAutoplay] = useState(currentDeptSettings.autoplay);
-  const [autoplaySeconds, setAutoplaySeconds] = useState(currentDeptSettings.autoplaySeconds);
-  const [showCounter, setShowCounter] = useState(currentDeptSettings.showCounter);
-  const [showNavigation, setShowNavigation] = useState(currentDeptSettings.showNavigation);
+  const [autoplaySeconds, setAutoplaySeconds] = useState(
+    currentDeptSettings.autoplaySeconds
+  );
+  const [showCounter, setShowCounter] = useState(
+    currentDeptSettings.showCounter
+  );
+  const [showNavigation, setShowNavigation] = useState(
+    currentDeptSettings.showNavigation
+  );
   const [showDots, setShowDots] = useState(currentDeptSettings.showDots);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
 
-  // Synchronize carousel settings form when switching departments
   const handleDepartmentChange = (key: DepartmentSectionKey) => {
     setSelectedDept(key);
     const s = sectionSettings[key] || DEFAULT_SECTION_SETTINGS[key];
@@ -206,9 +250,14 @@ export default function SectionCmsManager() {
   const handleOpenAddModal = () => {
     const meta = DEPARTMENT_METAS[selectedDept];
     setEditingSlide(null);
+    setModalLang("en");
     const presets = DEPARTMENT_PRESETS[selectedDept];
-    setSlideImageUrl(presets[0]?.url || "/images/banners/jamuna-fisherman-banner.jpg");
+    setSlideImageUrl(
+      presets[0]?.url || "/images/banners/jamuna-fisherman-banner.jpg"
+    );
+    setSlideImageUrlEn("");
     setSlideImageAlt("");
+    setSlideImageAltEn("");
     setSlideBannerLayout(meta.defaultLayout);
     setSlideBadgeTextBn(meta.nameBn);
     setSlideBadgeTextEn(meta.nameEn);
@@ -218,12 +267,18 @@ export default function SectionCmsManager() {
     setSlideConvincingSubtextBn("");
     setSlideDescriptionEn("");
     setSlideOriginLocation("");
+    setSlideOriginLocationBn("");
     setSlideHighlights([]);
+    setSlideHighlightsBn([]);
     setNewHighlightText("");
+    setNewHighlightTextBn("");
     setSlidePairingTipText("");
+    setSlidePairingTipTextBn("");
     setSlidePairingTargetHref("");
     setSlidePairingTargetLabel("");
+    setSlidePairingTargetLabelBn("");
     setSlideCtaText(`Shop All ${meta.nameEn}`);
+    setSlideCtaTextBn(`${meta.nameBn} দেখুন`);
     setSlideCtaLink(`/shop?category=${meta.categorySlug}`);
     setSlideIsActive(true);
     setSlideStartsAt("");
@@ -235,8 +290,11 @@ export default function SectionCmsManager() {
 
   const handleOpenEditModal = (slide: SectionSlide) => {
     setEditingSlide(slide);
+    setModalLang("en");
     setSlideImageUrl(slide.imageUrl);
-    setSlideImageAlt(slide.imageAlt);
+    setSlideImageUrlEn(slide.imageUrlEn || "");
+    setSlideImageAlt(slide.imageAlt || "");
+    setSlideImageAltEn(slide.imageAltEn || "");
     setSlideBannerLayout(slide.bannerLayout || "default");
     setSlideBadgeTextBn(slide.badgeTextBn);
     setSlideBadgeTextEn(slide.badgeTextEn);
@@ -246,12 +304,18 @@ export default function SectionCmsManager() {
     setSlideConvincingSubtextBn(slide.convincingSubtextBn);
     setSlideDescriptionEn(slide.descriptionEn);
     setSlideOriginLocation(slide.originLocation);
+    setSlideOriginLocationBn(slide.originLocationBn || "");
     setSlideHighlights([...slide.highlights]);
+    setSlideHighlightsBn([...(slide.highlightsBn || [])]);
     setNewHighlightText("");
+    setNewHighlightTextBn("");
     setSlidePairingTipText(slide.pairingTipText);
+    setSlidePairingTipTextBn(slide.pairingTipTextBn || "");
     setSlidePairingTargetHref(slide.pairingTargetHref);
     setSlidePairingTargetLabel(slide.pairingTargetLabel);
+    setSlidePairingTargetLabelBn(slide.pairingTargetLabelBn || "");
     setSlideCtaText(slide.ctaText);
+    setSlideCtaTextBn(slide.ctaTextBn || "");
     setSlideCtaLink(slide.ctaLink);
     setSlideIsActive(slide.isActive);
     setSlideStartsAt(isoToLocalDatetimeInput(slide.startsAt));
@@ -265,15 +329,30 @@ export default function SectionCmsManager() {
     const text = newHighlightText.trim();
     if (!text) return;
     if (slideHighlights.length >= 6) {
-      showToast("সর্বোচ্চ ৬টি গ্যারান্টি বা হাইলাইট যোগ করা যাবে।");
+      showToast("Maximum 6 English highlights allowed.");
       return;
     }
     setSlideHighlights([...slideHighlights, text]);
     setNewHighlightText("");
   };
 
+  const handleAddHighlightBn = () => {
+    const text = newHighlightTextBn.trim();
+    if (!text) return;
+    if (slideHighlightsBn.length >= 6) {
+      showToast("Maximum 6 Bangla highlights allowed.");
+      return;
+    }
+    setSlideHighlightsBn([...slideHighlightsBn, text]);
+    setNewHighlightTextBn("");
+  };
+
   const handleRemoveHighlight = (idx: number) => {
     setSlideHighlights(slideHighlights.filter((_, i) => i !== idx));
+  };
+
+  const handleRemoveHighlightBn = (idx: number) => {
+    setSlideHighlightsBn(slideHighlightsBn.filter((_, i) => i !== idx));
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -286,7 +365,7 @@ export default function SectionCmsManager() {
       const res = await uploadSectionImage(file);
       if (res.ok) {
         setSlideImageUrl(res.url);
-        showToast("ব্যানার ছবি সফলভাবে আপলোড ও অপ্টিমাইজ হয়েছে!");
+        showToast("Banner image uploaded and optimized to WebP!");
       } else {
         setUploadError(res.error);
         showToast(res.error);
@@ -303,26 +382,32 @@ export default function SectionCmsManager() {
   const handleSaveSlide = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!slideHeadlineBn.trim()) {
-      showToast("বাংলা হেডলাইন লেখা আবশ্যক।");
-      return;
-    }
     if (!slideTitleEn.trim()) {
       showToast("English title is required.");
+      setModalLang("en");
+      return;
+    }
+    if (!slideHeadlineBn.trim()) {
+      showToast("Bangla headline is required.");
+      setModalLang("bn");
       return;
     }
     if (!slideImageUrl.trim()) {
-      showToast("ব্যানারের ছবি নির্বাচন করুন।");
+      showToast("Please select or upload a banner image.");
       return;
     }
 
     const payload: SectionSlideInput = {
       id: editingSlide?.id,
       sectionId: selectedDept,
-      sortOrder: editingSlide ? editingSlide.sortOrder : currentDeptSlides.length + 1,
+      sortOrder: editingSlide
+        ? editingSlide.sortOrder
+        : currentDeptSlides.length + 1,
       isActive: slideIsActive,
       imageUrl: slideImageUrl.trim(),
+      imageUrlEn: slideImageUrlEn.trim(),
       imageAlt: slideImageAlt.trim(),
+      imageAltEn: slideImageAltEn.trim(),
       bannerLayout: slideBannerLayout,
       badgeTextBn: slideBadgeTextBn.trim(),
       badgeTextEn: slideBadgeTextEn.trim(),
@@ -332,11 +417,16 @@ export default function SectionCmsManager() {
       convincingSubtextBn: slideConvincingSubtextBn.trim(),
       descriptionEn: slideDescriptionEn.trim(),
       originLocation: slideOriginLocation.trim(),
+      originLocationBn: slideOriginLocationBn.trim(),
       highlights: slideHighlights,
+      highlightsBn: slideHighlightsBn,
       pairingTipText: slidePairingTipText.trim(),
+      pairingTipTextBn: slidePairingTipTextBn.trim(),
       pairingTargetHref: slidePairingTargetHref.trim(),
       pairingTargetLabel: slidePairingTargetLabel.trim(),
+      pairingTargetLabelBn: slidePairingTargetLabelBn.trim(),
       ctaText: slideCtaText.trim(),
+      ctaTextBn: slideCtaTextBn.trim(),
       ctaLink: slideCtaLink.trim(),
       startsAt: slideStartsAt ? new Date(slideStartsAt).toISOString() : null,
       endsAt: slideEndsAt ? new Date(slideEndsAt).toISOString() : null,
@@ -346,16 +436,16 @@ export default function SectionCmsManager() {
     if (res.success) {
       setIsSlideModalOpen(false);
     } else {
-      showToast(res.error || "স্লাইড সংরক্ষণ ব্যর্থ হয়েছে।");
+      showToast(res.error || "Failed to save slide.");
     }
   };
 
   const handleDeleteSlide = async (id: string) => {
     if (currentDeptSlides.length <= 1) {
-      showToast("প্রতি সেকশনে কমপক্ষে একটি স্লাইড থাকা আবশ্যক।");
+      showToast("At least one slide is required per department section.");
       return;
     }
-    if (confirm("আপনি কি নিশ্চিত এই ব্যানার স্লাইডটি মুছে ফেলতে চান?")) {
+    if (confirm("Are you sure you want to delete this section banner slide?")) {
       await deleteSectionSlide(id);
     }
   };
@@ -368,7 +458,9 @@ export default function SectionCmsManager() {
         sortOrder: slide.sortOrder,
         isActive: true,
         imageUrl: slide.imageUrl,
+        imageUrlEn: slide.imageUrlEn || "",
         imageAlt: slide.imageAlt,
+        imageAltEn: slide.imageAltEn || "",
         badgeTextEn: slide.badgeTextEn,
         badgeTextBn: slide.badgeTextBn,
         badgeIcon: slide.badgeIcon,
@@ -377,11 +469,16 @@ export default function SectionCmsManager() {
         convincingSubtextBn: slide.convincingSubtextBn,
         descriptionEn: slide.descriptionEn,
         originLocation: slide.originLocation,
+        originLocationBn: slide.originLocationBn || "",
         highlights: slide.highlights,
+        highlightsBn: slide.highlightsBn || [],
         pairingTipText: slide.pairingTipText,
+        pairingTipTextBn: slide.pairingTipTextBn || "",
         pairingTargetHref: slide.pairingTargetHref,
         pairingTargetLabel: slide.pairingTargetLabel,
+        pairingTargetLabelBn: slide.pairingTargetLabelBn || "",
         ctaText: slide.ctaText,
+        ctaTextBn: slide.ctaTextBn || "",
         ctaLink: slide.ctaLink,
         bannerLayout: slide.bannerLayout,
         startsAt: null,
@@ -389,11 +486,11 @@ export default function SectionCmsManager() {
       };
       const res = await saveSectionSlide(payload);
       if (res.success) {
-        showToast("স্লাইডটি অবিলম্বে স্টোরফ্রন্টে লাইভ করা হয়েছে!");
+        showToast("Slide is now live on the storefront!");
       }
     } catch (err) {
       console.error("Failed to make slide live now:", err);
-      showToast("স্লাইড লাইভ করতে সমস্যা হয়েছে।");
+      showToast("Failed to publish slide immediately.");
     }
   };
 
@@ -431,7 +528,7 @@ export default function SectionCmsManager() {
     const meta = DEPARTMENT_METAS[selectedDept];
     if (
       confirm(
-        `আপনি কি '${meta.nameBn}' সেকশনের ব্যানার ও স্লাইডার ফ্যাক্টরি ডিফল্টে রিসেট করতে চান?`
+        `Reset '${meta.nameEn}' department banners and carousel settings back to factory defaults?`
       )
     ) {
       await resetSectionDefaults(selectedDept);
@@ -450,12 +547,13 @@ export default function SectionCmsManager() {
               <Layers className="w-5 h-5" />
             </span>
             <h2 className="text-xl sm:text-2xl font-black text-stone-900">
-              সেকশন ব্যানার ও স্লাইডার (Section Sliders CMS)
+              Department Section Sliders CMS
             </h2>
           </div>
           <p className="text-xs sm:text-sm text-stone-600 mt-1 max-w-2xl">
-            হোমপেজের ৪টি প্রধান সেকশনের ব্যানারকে হিরো সেকশনের মতো ইন্টারঅ্যাক্টিভ ক্যারোসেল/স্লাইডার
-            হিসেবে সম্পূর্ণ নিয়ন্ত্রণ করুন। ছবি, হেডলাইন, গ্যারান্টি, বোতাম ও অটো-প্লে নিয়ন্ত্রণ এখান থেকে লাইভ হবে।
+            Manage all 4 homepage department carousels with full English &amp;
+            Bangla storytelling, guarantees, pairing tips, CTAs, and autoplay
+            controls.
           </p>
         </div>
 
@@ -463,19 +561,19 @@ export default function SectionCmsManager() {
           <button
             type="button"
             onClick={handleResetDefaults}
-            className="px-3.5 py-2 text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-xl transition flex items-center gap-1.5"
+            className="px-3.5 py-2 text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer"
             title="Restore default slides for this section"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>ফ্যাক্টরি রিসেট</span>
+            <span>Factory Reset</span>
           </button>
           <button
             type="button"
             onClick={handleOpenAddModal}
-            className="px-4 py-2.5 text-xs font-extrabold text-white bg-[#0F3D2E] hover:bg-[#14533e] rounded-xl transition shadow-sm flex items-center gap-2"
+            className="px-4 py-2.5 text-xs font-extrabold text-white bg-[#0F3D2E] hover:bg-[#14533e] rounded-xl transition shadow-sm flex items-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>নতুন স্লাইড যোগ করুন</span>
+            <span>Add New Slide</span>
           </button>
         </div>
       </div>
@@ -485,7 +583,9 @@ export default function SectionCmsManager() {
         {DEPARTMENT_SECTION_KEYS.map((key) => {
           const meta = DEPARTMENT_METAS[key];
           const isSelected = selectedDept === key;
-          const count = (sectionSlides || []).filter((s) => s.sectionId === key).length;
+          const count = (sectionSlides || []).filter(
+            (s) => s.sectionId === key
+          ).length;
 
           return (
             <button
@@ -501,60 +601,64 @@ export default function SectionCmsManager() {
               <div className="flex items-center justify-between mb-2">
                 <span
                   className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                    isSelected ? "bg-[#0F3D2E] text-white" : "bg-stone-100 text-stone-600"
+                    isSelected
+                      ? "bg-[#0F3D2E] text-white"
+                      : "bg-stone-100 text-stone-600"
                   }`}
                 >
                   DEPT {meta.deptNumber}
                 </span>
                 <span className="text-[11px] font-bold text-stone-500">
-                  {count} {count === 1 ? "স্লাইড" : "স্লাইড"}
+                  {count} {count === 1 ? "Slide" : "Slides"}
                 </span>
               </div>
               <h3 className="text-sm font-extrabold text-stone-900 leading-snug line-clamp-1">
-                {meta.nameBn}
+                {meta.nameEn}
               </h3>
-              <p className="text-[11px] text-stone-500 line-clamp-1 mt-0.5">{meta.nameEn}</p>
+              <p className="text-[11px] text-stone-500 line-clamp-1 mt-0.5">
+                {meta.nameBn}
+              </p>
             </button>
           );
         })}
       </div>
 
       {/* View Switcher: Slides / Settings / Preview */}
-      <div className="flex items-center gap-2 border-b border-stone-200 pb-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 pb-2">
         <button
           type="button"
           onClick={() => setActiveView("slides")}
-          className={`px-4 py-2 text-xs font-extrabold rounded-xl transition ${
+          className={`px-4 py-2 text-xs font-extrabold rounded-xl transition cursor-pointer ${
             activeView === "slides"
               ? "bg-[#0F3D2E] text-white shadow-xs"
               : "text-stone-600 hover:bg-stone-100"
           }`}
         >
-          স্লাইডার ব্যানার তালিকা ({currentDeptSlides.length})
+          Banner Slides ({currentDeptSlides.length})
         </button>
         <button
           type="button"
           onClick={() => setActiveView("settings")}
-          className={`px-4 py-2 text-xs font-extrabold rounded-xl transition flex items-center gap-1.5 ${
+          className={`px-4 py-2 text-xs font-extrabold rounded-xl transition flex items-center gap-1.5 cursor-pointer ${
             activeView === "settings"
               ? "bg-[#0F3D2E] text-white shadow-xs"
               : "text-stone-600 hover:bg-stone-100"
           }`}
         >
           <Sliders className="w-3.5 h-3.5" />
-          <span>ক্যারোসেল ও অটো-প্লে সেটিংস</span>
+          <span>Carousel &amp; Autoplay Settings</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveView("preview")}
-          className={`px-4 py-2 text-xs font-extrabold rounded-xl transition flex items-center gap-1.5 ${
+          className={`px-4 py-2 text-xs font-extrabold rounded-xl transition flex items-center gap-1.5 cursor-pointer ${
             activeView === "preview"
               ? "bg-[#0F3D2E] text-white shadow-xs"
               : "text-stone-600 hover:bg-stone-100"
           }`}
         >
           <Eye className="w-3.5 h-3.5" />
-          <span>লাইভ প্রিভিউ (Storefront Preview)</span>
+          <span>Live Storefront Preview</span>
         </button>
       </div>
 
@@ -564,6 +668,9 @@ export default function SectionCmsManager() {
           {currentDeptSlides.map((slide, idx) => {
             const isFirst = idx === 0;
             const isLast = idx === currentDeptSlides.length - 1;
+            const bnComplete = Boolean(
+              slide.headlineBn?.trim() && slide.ctaTextBn?.trim()
+            );
 
             return (
               <div
@@ -575,14 +682,11 @@ export default function SectionCmsManager() {
                 }`}
               >
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  {/* Left: Thumbnail + Info */}
                   <div className="flex items-start sm:items-center gap-4 min-w-0">
-                    {/* Slide Order Badge */}
                     <div className="w-8 h-8 rounded-full bg-stone-100 text-stone-700 font-mono text-xs font-bold flex items-center justify-center shrink-0">
                       {String(idx + 1).padStart(2, "0")}
                     </div>
 
-                    {/* Thumbnail */}
                     <div className="w-28 sm:w-36 h-20 rounded-xl overflow-hidden bg-stone-900 border border-stone-200 shrink-0">
                       <img
                         src={slide.imageUrl}
@@ -591,23 +695,38 @@ export default function SectionCmsManager() {
                       />
                     </div>
 
-                    {/* Metadata */}
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         {getSlideStatusBadge(slide)}
-                        {slide.isActive && slide.startsAt && new Date(slide.startsAt).getTime() > Date.now() && (
-                          <button
-                            type="button"
-                            onClick={() => handleMakeLiveNow(slide)}
-                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition active:scale-95 cursor-pointer"
-                            title="শিডিউল বাতিল করে স্লাইডটি সাথে সাথে স্টোরফ্রন্টে লাইভ করুন"
-                          >
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>এখনই লাইভ করুন (Make Live)</span>
-                          </button>
-                        )}
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          EN ✓
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            bnComplete
+                              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                              : "bg-amber-50 text-amber-800 border border-amber-200"
+                          }`}
+                        >
+                          BN {bnComplete ? "✓" : "Partial"}
+                        </span>
+                        {slide.isActive &&
+                          slide.startsAt &&
+                          new Date(slide.startsAt).getTime() > Date.now() && (
+                            <button
+                              type="button"
+                              onClick={() => handleMakeLiveNow(slide)}
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition active:scale-95 cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>Make Live Now</span>
+                            </button>
+                          )}
                         <span className="text-[11px] font-bold text-stone-500 bg-stone-100 px-2 py-0.5 rounded-full">
-                          লেআউট: {slide.bannerLayout === "reversed" ? "ছবি ডানে" : "ছবি বামে"}
+                          Layout:{" "}
+                          {slide.bannerLayout === "reversed"
+                            ? "Image Right"
+                            : "Image Left"}
                         </span>
                         {slide.originLocation && (
                           <span className="text-[11px] text-stone-600 flex items-center gap-1">
@@ -618,20 +737,20 @@ export default function SectionCmsManager() {
                       </div>
 
                       <h4 className="text-sm sm:text-base font-extrabold text-stone-900 line-clamp-1">
-                        {slide.headlineBn}
+                        {slide.titleEn}
                       </h4>
-                      <p className="text-xs text-stone-600 line-clamp-1">{slide.titleEn}</p>
+                      <p className="text-xs text-stone-600 line-clamp-1">
+                        BN: {slide.headlineBn}
+                      </p>
                     </div>
                   </div>
 
-                  {/* Right: Actions */}
                   <div className="flex items-center gap-1.5 self-end lg:self-auto shrink-0">
-                    {/* Reorder Buttons */}
                     <button
                       type="button"
                       disabled={isFirst}
                       onClick={() => handleMoveSlide(idx, "up")}
-                      className="p-2 text-stone-600 hover:bg-stone-100 rounded-xl disabled:opacity-30 disabled:hover:bg-transparent"
+                      className="p-2 text-stone-600 hover:bg-stone-100 rounded-xl disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
                       title="Move up"
                     >
                       <ArrowUp className="w-4 h-4" />
@@ -640,41 +759,41 @@ export default function SectionCmsManager() {
                       type="button"
                       disabled={isLast}
                       onClick={() => handleMoveSlide(idx, "down")}
-                      className="p-2 text-stone-600 hover:bg-stone-100 rounded-xl disabled:opacity-30 disabled:hover:bg-transparent"
+                      className="p-2 text-stone-600 hover:bg-stone-100 rounded-xl disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer"
                       title="Move down"
                     >
                       <ArrowDown className="w-4 h-4" />
                     </button>
-
-                    {/* Visibility Toggle */}
                     <button
                       type="button"
-                      onClick={() => setSectionSlideActive(slide.id, !slide.isActive)}
-                      className={`p-2 rounded-xl transition ${
+                      onClick={() =>
+                        setSectionSlideActive(slide.id, !slide.isActive)
+                      }
+                      className={`p-2 rounded-xl transition cursor-pointer ${
                         slide.isActive
                           ? "text-emerald-700 hover:bg-emerald-50"
                           : "text-stone-400 hover:bg-stone-100"
                       }`}
                       title={slide.isActive ? "Hide slide" : "Show slide"}
                     >
-                      {slide.isActive ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                      {slide.isActive ? (
+                        <Eye className="w-4 h-4" />
+                      ) : (
+                        <EyeOff className="w-4 h-4" />
+                      )}
                     </button>
-
-                    {/* Edit Button */}
                     <button
                       type="button"
                       onClick={() => handleOpenEditModal(slide)}
-                      className="px-3 py-1.5 text-xs font-extrabold text-[#0F3D2E] bg-[#0F3D2E]/10 hover:bg-[#0F3D2E]/20 rounded-xl transition flex items-center gap-1.5"
+                      className="px-3 py-1.5 text-xs font-extrabold text-[#0F3D2E] bg-[#0F3D2E]/10 hover:bg-[#0F3D2E]/20 rounded-xl transition flex items-center gap-1.5 cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
-                      <span>সম্পাদনা</span>
+                      <span>Edit</span>
                     </button>
-
-                    {/* Delete Button */}
                     <button
                       type="button"
                       onClick={() => handleDeleteSlide(slide.id)}
-                      className="p-2 text-rose-600 hover:bg-rose-50 rounded-xl transition"
+                      className="p-2 text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
                       title="Delete slide"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -692,19 +811,23 @@ export default function SectionCmsManager() {
         <div className="bg-white rounded-2xl p-6 border border-stone-200/80 shadow-sm max-w-2xl space-y-6">
           <div>
             <h3 className="text-base font-extrabold text-stone-900">
-              {currentMeta.nameBn} — ক্যারোসেল কন্ট্রোল
+              {currentMeta.nameEn} — Carousel Controls
             </h3>
             <p className="text-xs text-stone-600 mt-0.5">
-              এই সেকশনের অটো-প্লে ট্রানজিশন স্পিড এবং নেভিগেশন কন্ট্রোল পরিচালনা করুন।
+              Configure autoplay timing and navigation controls for this
+              department banner slider.
             </p>
           </div>
 
           <div className="space-y-4">
-            {/* Autoplay Toggle */}
             <div className="flex items-center justify-between p-4 rounded-xl bg-stone-50 border border-stone-200">
               <div>
-                <p className="text-sm font-extrabold text-stone-900">অটো-প্লে (Auto-Play)</p>
-                <p className="text-xs text-stone-500">ব্যানারগুলো স্বয়ংক্রিয়ভাবে একটির পর একটি স্লাইড হবে</p>
+                <p className="text-sm font-extrabold text-stone-900">
+                  Auto-Play
+                </p>
+                <p className="text-xs text-stone-500">
+                  Automatically cycle through active banners in this section
+                </p>
               </div>
               <input
                 type="checkbox"
@@ -714,13 +837,12 @@ export default function SectionCmsManager() {
               />
             </div>
 
-            {/* Autoplay Speed Slider */}
             {autoplay && (
               <div className="p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
                 <div className="flex items-center justify-between text-xs font-bold text-stone-700">
-                  <span>স্লাইড পরিবর্তনের গতি (Interval)</span>
+                  <span>Slide Transition Interval</span>
                   <span className="font-mono text-[#0F3D2E] font-extrabold">
-                    {autoplaySeconds.toFixed(1)} সেকেন্ড
+                    {autoplaySeconds.toFixed(1)} seconds
                   </span>
                 </div>
                 <input
@@ -729,21 +851,26 @@ export default function SectionCmsManager() {
                   max="15"
                   step="0.5"
                   value={autoplaySeconds}
-                  onChange={(e) => setAutoplaySeconds(parseFloat(e.target.value))}
+                  onChange={(e) =>
+                    setAutoplaySeconds(parseFloat(e.target.value))
+                  }
                   className="w-full accent-[#0F3D2E] cursor-pointer"
                 />
                 <div className="flex justify-between text-[10px] text-stone-400">
-                  <span>দ্রুত (২ সেকেন্ড)</span>
-                  <span>ধীর (১৫ সেকেন্ড)</span>
+                  <span>Fast (2s)</span>
+                  <span>Slow (15s)</span>
                 </div>
               </div>
             )}
 
-            {/* Show Counter */}
             <div className="flex items-center justify-between p-4 rounded-xl bg-stone-50 border border-stone-200">
               <div>
-                <p className="text-sm font-extrabold text-stone-900">স্লাইড কাউন্টার (01 / 02)</p>
-                <p className="text-xs text-stone-500">ব্যানারের উপরে স্লাইড নম্বর পিল প্রদর্শন করবে</p>
+                <p className="text-sm font-extrabold text-stone-900">
+                  Slide Counter (01 / 02)
+                </p>
+                <p className="text-xs text-stone-500">
+                  Display slide number badge overlay
+                </p>
               </div>
               <input
                 type="checkbox"
@@ -753,11 +880,14 @@ export default function SectionCmsManager() {
               />
             </div>
 
-            {/* Show Navigation Chevrons */}
             <div className="flex items-center justify-between p-4 rounded-xl bg-stone-50 border border-stone-200">
               <div>
-                <p className="text-sm font-extrabold text-stone-900">তীর বাটন (Next / Prev Arrows)</p>
-                <p className="text-xs text-stone-500">বাম ও ডানের নেভিগেশন অ্যারো বাটন সক্রিয় থাকবে</p>
+                <p className="text-sm font-extrabold text-stone-900">
+                  Next / Prev Arrows
+                </p>
+                <p className="text-xs text-stone-500">
+                  Enable left and right slider navigation chevrons
+                </p>
               </div>
               <input
                 type="checkbox"
@@ -767,11 +897,14 @@ export default function SectionCmsManager() {
               />
             </div>
 
-            {/* Show Dots */}
             <div className="flex items-center justify-between p-4 rounded-xl bg-stone-50 border border-stone-200">
               <div>
-                <p className="text-sm font-extrabold text-stone-900">ইন্ডিকেটর ডটস (Pagination Dots)</p>
-                <p className="text-xs text-stone-500">নিচে স্লাইড নির্দেশক ডট বার প্রদর্শন করবে</p>
+                <p className="text-sm font-extrabold text-stone-900">
+                  Pagination Dots
+                </p>
+                <p className="text-xs text-stone-500">
+                  Display indicator dots along the bottom bar
+                </p>
               </div>
               <input
                 type="checkbox"
@@ -791,12 +924,12 @@ export default function SectionCmsManager() {
             {isSavingSettings ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>সংরক্ষণ হচ্ছে...</span>
+                <span>Saving...</span>
               </>
             ) : (
               <>
                 <Check className="w-4 h-4" />
-                <span>ক্যারোসেল সেটিংস সংরক্ষণ করুন</span>
+                <span>Save Carousel Settings</span>
               </>
             )}
           </button>
@@ -806,11 +939,15 @@ export default function SectionCmsManager() {
       {/* VIEW 3: Live Preview */}
       {activeView === "preview" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 font-medium">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 font-medium">
             <span>
-              ℹ️ এটি লাইভ স্টোরফ্রন্ট প্রিভিউ। গ্রাহকরা হোমপেজে এই সেকশনে ঠিক যেমনটি দেখবে এটি হুবহু তেমনই
-              রেন্ডার হচ্ছে।
+              Live storefront preview — toggle EN / BN to verify bilingual
+              rendering before publishing.
             </span>
+            <LocalePreviewToggle
+              value={previewLocale}
+              onChange={setPreviewLocale}
+            />
           </div>
 
           <DepartmentSlider
@@ -819,6 +956,7 @@ export default function SectionCmsManager() {
             categorySlug={currentMeta.categorySlug}
             defaultLayout={currentMeta.defaultLayout}
             previewMode={true}
+            previewLocale={previewLocale}
             previewSlides={currentDeptSlides}
             previewSettings={{
               sectionId: selectedDept,
@@ -836,21 +974,25 @@ export default function SectionCmsManager() {
       {isSlideModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
           <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-stone-200 p-6 sm:p-8 space-y-6">
-            {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-stone-200 pb-4">
               <div>
                 <h3 className="text-lg font-black text-stone-900">
-                  {editingSlide ? "স্লাইড সম্পাদনা করুন" : "নতুন ব্যানার স্লাইড যোগ করুন"}
+                  {editingSlide
+                    ? "Edit Department Banner Slide"
+                    : "Add New Department Banner Slide"}
                 </h3>
                 <p className="text-xs text-stone-600 mt-0.5">
-                  সেকশন: <strong className="text-[#0F3D2E]">{currentMeta.nameBn}</strong> (DEPT{" "}
-                  {currentMeta.deptNumber})
+                  Department:{" "}
+                  <strong className="text-[#0F3D2E]">
+                    {currentMeta.nameEn}
+                  </strong>{" "}
+                  (DEPT {currentMeta.deptNumber})
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsSlideModalOpen(false)}
-                className="p-2 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-full transition"
+                className="p-2 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-full transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -860,48 +1002,46 @@ export default function SectionCmsManager() {
               {/* Image Picker Section */}
               <div className="space-y-3">
                 <label className="block text-xs font-extrabold text-stone-800">
-                  ব্যানার ছবি (Banner Image) *
+                  Banner Image *
                 </label>
 
-                {/* Image Source Tabs */}
                 <div className="flex items-center gap-2 border-b border-stone-200 pb-2 text-xs">
                   <button
                     type="button"
                     onClick={() => setImageTab("presets")}
-                    className={`px-3 py-1.5 rounded-lg font-extrabold transition ${
+                    className={`px-3 py-1.5 rounded-lg font-extrabold transition cursor-pointer ${
                       imageTab === "presets"
                         ? "bg-[#0F3D2E] text-white"
                         : "bg-stone-100 text-stone-700 hover:bg-stone-200"
                     }`}
                   >
-                    প্রিসেট ইমেজ ({DEPARTMENT_PRESETS[selectedDept].length})
+                    Presets ({DEPARTMENT_PRESETS[selectedDept].length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setImageTab("upload")}
-                    className={`px-3 py-1.5 rounded-lg font-extrabold transition flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-lg font-extrabold transition flex items-center gap-1.5 cursor-pointer ${
                       imageTab === "upload"
                         ? "bg-[#0F3D2E] text-white"
                         : "bg-stone-100 text-stone-700 hover:bg-stone-200"
                     }`}
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    <span>নতুন ছবি আপলোড</span>
+                    <span>Upload Image</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setImageTab("custom")}
-                    className={`px-3 py-1.5 rounded-lg font-extrabold transition ${
+                    className={`px-3 py-1.5 rounded-lg font-extrabold transition cursor-pointer ${
                       imageTab === "custom"
                         ? "bg-[#0F3D2E] text-white"
                         : "bg-stone-100 text-stone-700 hover:bg-stone-200"
                     }`}
                   >
-                    কাস্টম লিঙ্ক
+                    Custom Path / URL
                   </button>
                 </div>
 
-                {/* Tab 1: Presets */}
                 {imageTab === "presets" && (
                   <div className="grid grid-cols-2 gap-3">
                     {DEPARTMENT_PRESETS[selectedDept].map((preset) => {
@@ -911,7 +1051,7 @@ export default function SectionCmsManager() {
                           key={preset.url}
                           type="button"
                           onClick={() => setSlideImageUrl(preset.url)}
-                          className={`relative rounded-xl overflow-hidden border-2 text-left transition ${
+                          className={`relative rounded-xl overflow-hidden border-2 text-left transition cursor-pointer ${
                             isSelected
                               ? "border-[#0F3D2E] ring-2 ring-[#0F3D2E]/20"
                               : "border-stone-200 hover:border-stone-300"
@@ -936,7 +1076,6 @@ export default function SectionCmsManager() {
                   </div>
                 )}
 
-                {/* Tab 2: Upload */}
                 {imageTab === "upload" && (
                   <div className="p-4 border-2 border-dashed border-stone-300 rounded-2xl text-center space-y-2">
                     <input
@@ -954,25 +1093,26 @@ export default function SectionCmsManager() {
                       {isUploading ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>আপলোড ও কম্প্রেশন চলছে...</span>
+                          <span>Uploading &amp; Compressing...</span>
                         </>
                       ) : (
                         <>
                           <Upload className="w-4 h-4" />
-                          <span>কম্পিউটার থেকে ছবি বাছুন</span>
+                          <span>Choose Image from Computer</span>
                         </>
                       )}
                     </label>
                     <p className="text-[11px] text-stone-500">
-                      JPG, PNG বা WebP ফরম্যাট। স্বয়ংক্রিয়ভাবে WebP-তে কম্প্রেস হয়ে সেভ হবে।
+                      JPG, PNG, or WebP. Automatically optimized to WebP.
                     </p>
                     {uploadError && (
-                      <p className="text-xs text-rose-600 font-bold">{uploadError}</p>
+                      <p className="text-xs text-rose-600 font-bold">
+                        {uploadError}
+                      </p>
                     )}
                   </div>
                 )}
 
-                {/* Tab 3: Custom URL */}
                 {imageTab === "custom" && (
                   <input
                     type="text"
@@ -983,7 +1123,6 @@ export default function SectionCmsManager() {
                   />
                 )}
 
-                {/* Current Selected Image Preview */}
                 {slideImageUrl && (
                   <div className="flex items-center gap-3 p-3 bg-stone-50 rounded-xl border border-stone-200">
                     <img
@@ -992,38 +1131,50 @@ export default function SectionCmsManager() {
                       className="w-20 h-14 object-cover rounded-lg border border-stone-300"
                     />
                     <div className="text-xs min-w-0">
-                      <p className="font-extrabold text-stone-800">নির্বাচিত ছবি:</p>
-                      <p className="text-[11px] text-stone-500 truncate font-mono">{slideImageUrl}</p>
+                      <p className="font-extrabold text-stone-800">
+                        Selected Image:
+                      </p>
+                      <p className="text-[11px] text-stone-500 truncate font-mono">
+                        {slideImageUrl}
+                      </p>
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* Layout & Badge Section */}
+              {/* Layout & Badge Icon (Shared) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Banner Layout Selector */}
                 <div>
                   <label className="block text-xs font-extrabold text-stone-800 mb-1">
-                    লেআউট ধরন (Banner Layout)
+                    Banner Layout
                   </label>
                   <select
                     value={slideBannerLayout}
-                    onChange={(e) => setSlideBannerLayout(e.target.value as SectionBannerLayout)}
+                    onChange={(e) =>
+                      setSlideBannerLayout(
+                        e.target.value as SectionBannerLayout
+                      )
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs font-extrabold bg-white"
                   >
-                    <option value="default">ডিফল্ট (ছবি বামে, বর্ণনা ডানে)</option>
-                    <option value="reversed">রিভার্সড (বর্ণনা বামে, ছবি ডানে)</option>
+                    <option value="default">
+                      Default (Image Left, Copy Right)
+                    </option>
+                    <option value="reversed">
+                      Reversed (Copy Left, Image Right)
+                    </option>
                   </select>
                 </div>
 
-                {/* Badge Icon Selector */}
                 <div>
                   <label className="block text-xs font-extrabold text-stone-800 mb-1">
-                    ব্যাজ আইকন (Badge Icon)
+                    Badge Icon
                   </label>
                   <select
                     value={slideBadgeIcon}
-                    onChange={(e) => setSlideBadgeIcon(e.target.value as HeroIconKey)}
+                    onChange={(e) =>
+                      setSlideBadgeIcon(e.target.value as HeroIconKey)
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs font-extrabold bg-white"
                   >
                     {HERO_ICON_KEYS.map((k) => (
@@ -1035,228 +1186,406 @@ export default function SectionCmsManager() {
                 </div>
               </div>
 
-              {/* Bangla Headline & English Title */}
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-extrabold text-stone-800 mb-1">
-                    বাংলা মূল হেডলাইন (Bangla Headline) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={SECTION_LIMITS.headlineBn}
-                    value={slideHeadlineBn}
-                    onChange={(e) => setSlideHeadlineBn(e.target.value)}
-                    placeholder="যমুনার ভোরের তাজা মাছ — জেলের জাল থেকে সরাসরি আপনার ঘরে!"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-[#0F3D2E]"
-                  />
-                </div>
+              {/* BILINGUAL CONTENT TABS */}
+              <BilingualFieldTabs
+                activeLang={modalLang}
+                onChange={setModalLang}
+                enComplete={Boolean(slideTitleEn.trim())}
+                bnComplete={Boolean(slideHeadlineBn.trim())}
+                label="Slide Copy Language"
+              />
 
-                <div>
-                  <label className="block text-xs font-extrabold text-stone-800 mb-1">
-                    ইংরেজি শিরোনাম (English Title) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={SECTION_LIMITS.titleEn}
-                    value={slideTitleEn}
-                    onChange={(e) => setSlideTitleEn(e.target.value)}
-                    placeholder="Wild-Caught Fresh Fish Directly from Jamuna River"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs font-medium focus:outline-hidden focus:ring-2 focus:ring-[#0F3D2E]"
-                  />
-                </div>
-              </div>
-
-              {/* Badges Text & Origin */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-stone-800 mb-1">
-                    বাংলা ব্যাজ (Badge BN)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={SECTION_LIMITS.badgeText}
-                    value={slideBadgeTextBn}
-                    onChange={(e) => setSlideBadgeTextBn(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-extrabold text-stone-800 mb-1">
-                    ইংরেজি ব্যাজ (Badge EN)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={SECTION_LIMITS.badgeText}
-                    value={slideBadgeTextEn}
-                    onChange={(e) => setSlideBadgeTextEn(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-extrabold text-stone-800 mb-1">
-                    উৎপত্তি স্থান (Origin Location)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={SECTION_LIMITS.originLocation}
-                    value={slideOriginLocation}
-                    onChange={(e) => setSlideOriginLocation(e.target.value)}
-                    placeholder="Sirajganj & Sariakandi Jamuna Ghat"
-                    className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs"
-                  />
-                </div>
-              </div>
-
-              {/* Storytelling Boxes: Bangla Subtext & English Description */}
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-stone-800 mb-1">
-                    বাংলা বিশ্বাসযোগ্য সাবটেক্সট (Box Quote Subtext)
-                  </label>
-                  <textarea
-                    rows={2}
-                    maxLength={SECTION_LIMITS.convincingSubtextBn}
-                    value={slideConvincingSubtextBn}
-                    onChange={(e) => setSlideConvincingSubtextBn(e.target.value)}
-                    placeholder="১০০% ফরমালিন ও হিমাগার মুক্ত। ভোরবেলা সিরাজগঞ্জ ও সারিয়াকান্দি ঘাটে..."
-                    className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-extrabold text-stone-800 mb-1">
-                    ইংরেজি বিবরণ (English Story Description)
-                  </label>
-                  <textarea
-                    rows={2}
-                    maxLength={SECTION_LIMITS.descriptionEn}
-                    value={slideDescriptionEn}
-                    onChange={(e) => setSlideDescriptionEn(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs"
-                  />
-                </div>
-              </div>
-
-              {/* Highlights Guarantees (Checklist) */}
-              <div className="space-y-2">
-                <label className="block text-xs font-extrabold text-stone-800">
-                  ৩টি প্রধান গুণগত নিশ্চয়তা / গ্যারান্টি (Highlights Checklist)
-                </label>
-                <div className="space-y-1.5">
-                  {slideHighlights.map((hl, i) => (
-                    <div
-                      key={i}
-                      className="flex items-center justify-between p-2 bg-stone-50 border border-stone-200 rounded-xl text-xs"
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>{hl}</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveHighlight(i)}
-                        className="text-stone-400 hover:text-rose-600 p-1"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                {slideHighlights.length < 6 && (
-                  <div className="flex gap-2 pt-1">
+              {modalLang === "en" ? (
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                      Title (English) *
+                    </label>
                     <input
                       type="text"
-                      value={newHighlightText}
-                      onChange={(e) => setNewHighlightText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleAddHighlight();
-                        }
-                      }}
-                      placeholder="নতুন গ্যারান্টি লিখুন এবং 'যোগ করুন' চাপুন..."
-                      className="flex-1 px-3 py-1.5 rounded-xl border border-stone-300 text-xs"
+                      maxLength={SECTION_LIMITS.titleEn}
+                      value={slideTitleEn}
+                      onChange={(e) => setSlideTitleEn(e.target.value)}
+                      placeholder="Wild-Caught Fresh Fish Directly from Jamuna River"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-[#0F3D2E]"
                     />
-                    <button
-                      type="button"
-                      onClick={handleAddHighlight}
-                      className="px-3 py-1.5 text-xs font-extrabold text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-xl"
-                    >
-                      যোগ করুন
-                    </button>
                   </div>
-                )}
-              </div>
 
-              {/* Cross-Sell Pairing Tip */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-amber-50/60 border border-amber-200/80 rounded-2xl">
-                <div>
-                  <label className="block text-xs font-extrabold text-stone-800 mb-1">
-                    পেয়ারিং টিপস টেক্সট (Pairing Tip)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={SECTION_LIMITS.pairingTipText}
-                    value={slidePairingTipText}
-                    onChange={(e) => setSlidePairingTipText(e.target.value)}
-                    placeholder="Cook fresh river fish with unpolished Red Rice"
-                    className="w-full px-3 py-1.5 rounded-xl border border-stone-300 text-xs bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-extrabold text-stone-800 mb-1">
-                    টার্গেট লিঙ্ক (Target Href)
-                  </label>
-                  <input
-                    type="text"
-                    value={slidePairingTargetHref}
-                    onChange={(e) => setSlidePairingTargetHref(e.target.value)}
-                    placeholder="#dept-heritage-rice"
-                    className="w-full px-3 py-1.5 rounded-xl border border-stone-300 text-xs bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-extrabold text-stone-800 mb-1">
-                    লেবেল (Button Label)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={SECTION_LIMITS.pairingTargetLabel}
-                    value={slidePairingTargetLabel}
-                    onChange={(e) => setSlidePairingTargetLabel(e.target.value)}
-                    placeholder="See Heritage Rice"
-                    className="w-full px-3 py-1.5 rounded-xl border border-stone-300 text-xs bg-white"
-                  />
-                </div>
-              </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                        Badge Text (English)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={SECTION_LIMITS.badgeText}
+                        value={slideBadgeTextEn}
+                        onChange={(e) => setSlideBadgeTextEn(e.target.value)}
+                        className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                        Origin Location (English)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={SECTION_LIMITS.originLocation}
+                        value={slideOriginLocation}
+                        onChange={(e) => setSlideOriginLocation(e.target.value)}
+                        placeholder="Sirajganj & Sariakandi Jamuna Ghat"
+                        className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs"
+                      />
+                    </div>
+                  </div>
 
-              {/* CTA Button */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-stone-800 mb-1">
-                    কল টু অ্যাকশন বাটন টেক্সট (CTA Button Text)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={SECTION_LIMITS.ctaText}
-                    value={slideCtaText}
-                    onChange={(e) => setSlideCtaText(e.target.value)}
-                    placeholder="Shop All Fresh Fish from Jamuna River"
-                    className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-bold"
-                  />
+                  <div>
+                    <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                      Story Description (English)
+                    </label>
+                    <textarea
+                      rows={2}
+                      maxLength={SECTION_LIMITS.descriptionEn}
+                      value={slideDescriptionEn}
+                      onChange={(e) => setSlideDescriptionEn(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs"
+                    />
+                  </div>
+
+                  {/* Highlights Checklist EN */}
+                  <div className="space-y-2">
+                    <label className="block text-xs font-extrabold text-stone-800">
+                      Quality Guarantees / Highlights (English)
+                    </label>
+                    <div className="space-y-1.5">
+                      {slideHighlights.map((hl, i) => (
+                        <div
+                          key={i}
+                          className="flex items-center justify-between p-2 bg-stone-50 border border-stone-200 rounded-xl text-xs"
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>{hl}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveHighlight(i)}
+                            className="text-stone-400 hover:text-rose-600 p-1 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {slideHighlights.length < 6 && (
+                      <div className="flex gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={newHighlightText}
+                          onChange={(e) => setNewHighlightText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddHighlight();
+                            }
+                          }}
+                          placeholder="Add an English guarantee point and press Add..."
+                          className="flex-1 px-3 py-1.5 rounded-xl border border-stone-300 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddHighlight}
+                          className="px-3 py-1.5 text-xs font-extrabold text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-xl cursor-pointer"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Pairing Tip EN */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-amber-50/60 border border-amber-200/80 rounded-2xl">
+                    <div>
+                      <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                        Pairing Tip Text (English)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={SECTION_LIMITS.pairingTipText}
+                        value={slidePairingTipText}
+                        onChange={(e) => setSlidePairingTipText(e.target.value)}
+                        placeholder="Cook fresh river fish with unpolished Red Rice"
+                        className="w-full px-3 py-1.5 rounded-xl border border-stone-300 text-xs bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                        Pairing Button Label (English)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={SECTION_LIMITS.pairingTargetLabel}
+                        value={slidePairingTargetLabel}
+                        onChange={(e) =>
+                          setSlidePairingTargetLabel(e.target.value)
+                        }
+                        placeholder="See Heritage Rice"
+                        className="w-full px-3 py-1.5 rounded-xl border border-stone-300 text-xs bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  {/* CTA EN + Alt EN + Optional EN Image */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                        CTA Button Text (English)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={SECTION_LIMITS.ctaText}
+                        value={slideCtaText}
+                        onChange={(e) => setSlideCtaText(e.target.value)}
+                        placeholder="Shop All Fresh Fish"
+                        className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                        Image Alt Text (English)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={SECTION_LIMITS.alt + 20}
+                        value={slideImageAltEn}
+                        onChange={(e) => setSlideImageAltEn(e.target.value)}
+                        placeholder="Fresh river fish banner"
+                        className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                      Optional English-Only Banner Image URL
+                    </label>
+                    <input
+                      type="text"
+                      value={slideImageUrlEn}
+                      onChange={(e) =>
+                        setSlideImageUrlEn(e.target.value.trim())
+                      }
+                      placeholder="Leave blank to reuse main image"
+                      className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-mono"
+                    />
+                  </div>
                 </div>
+              ) : (
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                      Headline (Bangla) *
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={SECTION_LIMITS.headlineBn}
+                      value={slideHeadlineBn}
+                      onChange={(e) => setSlideHeadlineBn(e.target.value)}
+                      placeholder="যমুনার ভোরের তাজা মাছ — জেলের জাল থেকে সরাসরি আপনার ঘরে!"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-[#0F3D2E]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                        Badge Text (Bangla)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={SECTION_LIMITS.badgeText}
+                        value={slideBadgeTextBn}
+                        onChange={(e) => setSlideBadgeTextBn(e.target.value)}
+                        className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                        Origin Location (Bangla)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={SECTION_LIMITS.originLocation + 20}
+                        value={slideOriginLocationBn}
+                        onChange={(e) =>
+                          setSlideOriginLocationBn(e.target.value)
+                        }
+                        placeholder="সিরাজগঞ্জ ও সারিয়াকান্দি যমুনা ঘাট"
+                        className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                      Story Subtext Quote (Bangla)
+                    </label>
+                    <textarea
+                      rows={2}
+                      maxLength={SECTION_LIMITS.convincingSubtextBn}
+                      value={slideConvincingSubtextBn}
+                      onChange={(e) =>
+                        setSlideConvincingSubtextBn(e.target.value)
+                      }
+                      placeholder="১০০% ফরমালিন ও হিমাগার মুক্ত। ভোরবেলা সিরাজগঞ্জ ও সারিয়াকান্দি ঘাটে..."
+                      className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs"
+                    />
+                  </div>
+
+                  {/* Highlights Checklist BN */}
+                  <div className="space-y-2">
+                    <label className="block text-xs font-extrabold text-stone-800">
+                      Quality Guarantees / Highlights (Bangla)
+                    </label>
+                    <div className="space-y-1.5">
+                      {slideHighlightsBn.map((hl, i) => (
+                        <div
+                          key={i}
+                          className="flex items-center justify-between p-2 bg-stone-50 border border-stone-200 rounded-xl text-xs"
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>{hl}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveHighlightBn(i)}
+                            className="text-stone-400 hover:text-rose-600 p-1 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {slideHighlightsBn.length < 6 && (
+                      <div className="flex gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={newHighlightTextBn}
+                          onChange={(e) =>
+                            setNewHighlightTextBn(e.target.value)
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddHighlightBn();
+                            }
+                          }}
+                          placeholder="Add a Bangla guarantee point (e.g., ১০০% ফরমালিনমুক্ত)..."
+                          className="flex-1 px-3 py-1.5 rounded-xl border border-stone-300 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddHighlightBn}
+                          className="px-3 py-1.5 text-xs font-extrabold text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-xl cursor-pointer"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Pairing Tip BN */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-amber-50/60 border border-amber-200/80 rounded-2xl">
+                    <div>
+                      <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                        Pairing Tip Text (Bangla)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={SECTION_LIMITS.pairingTipText + 20}
+                        value={slidePairingTipTextBn}
+                        onChange={(e) =>
+                          setSlidePairingTipTextBn(e.target.value)
+                        }
+                        placeholder="তাজা নদীর মাছের সাথে ঢেঁকিছাঁটা লাল চাল রান্না করুন"
+                        className="w-full px-3 py-1.5 rounded-xl border border-stone-300 text-xs bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                        Pairing Button Label (Bangla)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={SECTION_LIMITS.pairingTargetLabel + 20}
+                        value={slidePairingTargetLabelBn}
+                        onChange={(e) =>
+                          setSlidePairingTargetLabelBn(e.target.value)
+                        }
+                        placeholder="ঐতিহ্যবাহী চাল দেখুন"
+                        className="w-full px-3 py-1.5 rounded-xl border border-stone-300 text-xs bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  {/* CTA BN + Alt BN */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                        CTA Button Text (Bangla)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={SECTION_LIMITS.ctaText + 20}
+                        value={slideCtaTextBn}
+                        onChange={(e) => setSlideCtaTextBn(e.target.value)}
+                        placeholder="সব তাজা মাছ দেখুন"
+                        className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                        Image Alt Text (Bangla)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={SECTION_LIMITS.alt}
+                        value={slideImageAlt}
+                        onChange={(e) => setSlideImageAlt(e.target.value)}
+                        placeholder="যমুনার তাজা মাছের ব্যানার"
+                        className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Locale-Neutral Links (Shared) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-stone-100">
                 <div>
                   <label className="block text-xs font-extrabold text-stone-800 mb-1">
-                    বাটন লিঙ্ক (CTA Link)
+                    CTA Link (Locale-Neutral)
                   </label>
                   <input
                     type="text"
                     value={slideCtaLink}
                     onChange={(e) => setSlideCtaLink(e.target.value)}
                     placeholder="/shop?category=jamuna-river-fish"
+                    className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold text-stone-800 mb-1">
+                    Pairing Target Href (Locale-Neutral)
+                  </label>
+                  <input
+                    type="text"
+                    value={slidePairingTargetHref}
+                    onChange={(e) => setSlidePairingTargetHref(e.target.value)}
+                    placeholder="#dept-heritage-rice"
                     className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-mono"
                   />
                 </div>
@@ -1267,15 +1596,15 @@ export default function SectionCmsManager() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-[11px] font-bold text-stone-700">
-                      ক্যাম্পেইন শুরু (Starts At)
+                      Starts At
                     </label>
                     {slideStartsAt && (
                       <button
                         type="button"
                         onClick={() => setSlideStartsAt("")}
-                        className="text-[10px] font-bold text-rose-600 hover:text-rose-800 underline"
+                        className="text-[10px] font-bold text-rose-600 hover:text-rose-800 underline cursor-pointer"
                       >
-                        মুছুন (তাৎক্ষণিক লাইভ)
+                        Clear
                       </button>
                     )}
                   </div>
@@ -1286,21 +1615,21 @@ export default function SectionCmsManager() {
                     className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs bg-white"
                   />
                   <p className="text-[10px] text-stone-500 mt-1">
-                    💡 সাথে সাথে লাইভ করতে এটি ফাঁকা রাখুন।
+                    Leave blank to go live immediately.
                   </p>
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-[11px] font-bold text-stone-700">
-                      ক্যাম্পেইন শেষ (Ends At)
+                      Ends At
                     </label>
                     {slideEndsAt && (
                       <button
                         type="button"
                         onClick={() => setSlideEndsAt("")}
-                        className="text-[10px] font-bold text-rose-600 hover:text-rose-800 underline"
+                        className="text-[10px] font-bold text-rose-600 hover:text-rose-800 underline cursor-pointer"
                       >
-                        মুছুন (কোনো মেয়াদ নেই)
+                        Clear
                       </button>
                     )}
                   </div>
@@ -1311,7 +1640,7 @@ export default function SectionCmsManager() {
                     className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs bg-white"
                   />
                   <p className="text-[10px] text-stone-500 mt-1">
-                    💡 কোনো নির্দিষ্ট মেয়াদ না থাকলে ফাঁকা রাখুন।
+                    Leave blank for no expiry date.
                   </p>
                 </div>
                 <div className="flex items-center gap-2 pt-4 sm:pt-6">
@@ -1326,7 +1655,7 @@ export default function SectionCmsManager() {
                     htmlFor="slide-is-active-chk"
                     className="text-xs font-extrabold text-stone-800 cursor-pointer"
                   >
-                    স্লাইড সক্রিয় রাখুন (Active)
+                    Slide Active
                   </label>
                 </div>
               </div>
@@ -1336,15 +1665,15 @@ export default function SectionCmsManager() {
                 <button
                   type="button"
                   onClick={() => setIsSlideModalOpen(false)}
-                  className="px-5 py-2.5 rounded-xl border border-stone-300 text-xs font-bold text-stone-700 hover:bg-stone-100 transition"
+                  className="px-5 py-2.5 rounded-xl border border-stone-300 text-xs font-bold text-stone-700 hover:bg-stone-100 transition cursor-pointer"
                 >
-                  বাতিল করুন
+                  Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-[#0F3D2E] hover:bg-[#14533e] text-white text-xs font-black shadow-md transition"
+                  className="px-6 py-2.5 rounded-xl bg-[#0F3D2E] hover:bg-[#14533e] text-white text-xs font-black shadow-md transition cursor-pointer"
                 >
-                  {editingSlide ? "আপডেট সংরক্ষণ করুন" : "স্লাইড প্রকাশ করুন"}
+                  {editingSlide ? "Save Slide Changes" : "Publish Slide"}
                 </button>
               </div>
             </form>

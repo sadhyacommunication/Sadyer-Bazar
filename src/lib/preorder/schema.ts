@@ -41,32 +41,38 @@ export const preorderSettingsInputSchema = z.object({
     .trim()
     .min(1, "Badge text is required")
     .max(PREORDER_LIMITS.badge, `Badge text must be under ${PREORDER_LIMITS.badge} chars`),
+  badgeTextBn: z.string().trim().max(PREORDER_LIMITS.badge + 20).optional().default(""),
   headline: z
     .string()
     .trim()
     .min(1, "Headline is required")
     .max(PREORDER_LIMITS.headline, `Headline must be under ${PREORDER_LIMITS.headline} chars`),
+  headlineBn: z.string().trim().max(PREORDER_LIMITS.headline + 20).optional().default(""),
   subheadline: z
     .string()
     .trim()
     .max(PREORDER_LIMITS.subheadline, `Subheadline must be under ${PREORDER_LIMITS.subheadline} chars`)
     .default(""),
+  subheadlineBn: z.string().trim().max(PREORDER_LIMITS.subheadline + 20).optional().default(""),
   cutoffTime: z.string().min(1, "Cutoff time is required"),
   expectedDeliveryDate: z
     .string()
     .trim()
     .min(1, "Expected delivery date description is required")
     .max(PREORDER_LIMITS.deliveryDate, `Delivery text must be under ${PREORDER_LIMITS.deliveryDate} chars`),
+  expectedDeliveryDateBn: z.string().trim().max(PREORDER_LIMITS.deliveryDate + 20).optional().default(""),
   dispatchLocation: z
     .string()
     .trim()
     .max(PREORDER_LIMITS.dispatchLocation, `Dispatch location must be under ${PREORDER_LIMITS.dispatchLocation} chars`)
     .default(""),
+  dispatchLocationBn: z.string().trim().max(PREORDER_LIMITS.dispatchLocation + 20).optional().default(""),
   closedMessage: z
     .string()
     .trim()
     .max(PREORDER_LIMITS.closedMessage, `Closed message must be under ${PREORDER_LIMITS.closedMessage} chars`)
     .default(""),
+  closedMessageEn: z.string().trim().max(PREORDER_LIMITS.closedMessage + 20).optional().default(""),
   showCountdown: z.boolean().default(true),
   requireAdvancePayment: z.boolean().default(true),
   advancePercent: z
@@ -80,6 +86,7 @@ export const preorderSettingsInputSchema = z.object({
     .trim()
     .max(PREORDER_LIMITS.bannerAlert, `Alert banner text must be under ${PREORDER_LIMITS.bannerAlert} chars`)
     .default(""),
+  bannerAlertEn: z.string().trim().max(PREORDER_LIMITS.bannerAlert + 20).optional().default(""),
   showBannerAlert: z.boolean().default(false),
   maxBatchCapacity: z
     .number()
@@ -89,9 +96,14 @@ export const preorderSettingsInputSchema = z.object({
     .default(200),
 });
 
-export type PreorderSettingsInput = z.infer<typeof preorderSettingsInputSchema>;
+export type PreorderSettingsInput = z.input<typeof preorderSettingsInputSchema>;
 
 export type PreorderAdminActionPayload =
   | { action: "preorder_save_settings"; settings: PreorderSettingsInput }
-  | { action: "preorder_sync_product_dates"; cutoffTime: string; expectedDeliveryDate: string }
+  | {
+      action: "preorder_sync_product_dates";
+      cutoffTime: string;
+      expectedDeliveryDate: string;
+      expectedDeliveryDateBn?: string;
+    }
   | { action: "preorder_reset_batch_booked" };

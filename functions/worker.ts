@@ -8,7 +8,7 @@
  *  - All other paths -> Served from the static Next.js export (`./out`) via `env.ASSETS`.
  */
 import type { Env } from "./_lib/env";
-import { HttpError } from "./_lib/http";
+import { HttpError, resolveLocaleFromRequest } from "./_lib/http";
 import type { PagesContext } from "./_lib/types";
 import { onRequest as apiMiddleware } from "./api/_middleware";
 
@@ -79,6 +79,26 @@ async function dispatchApiRoute(ctx: PagesContext): Promise<Response> {
   throw new HttpError(405, "method_not_allowed", "Method not allowed");
 }
 
+const LEGACY_STOREFRONT_PREFIXES = [
+  "/shop",
+  "/pre-orders",
+  "/product",
+  "/checkout",
+  "/track-order",
+  "/about",
+  "/contact",
+  "/privacy-policy",
+  "/refund-policy",
+  "/terms-and-conditions",
+];
+
+function isLegacyUnprefixedStorefrontPath(pathname: string): boolean {
+  if (pathname === "/") return true;
+  return LEGACY_STOREFRONT_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
 const worker = {
   async fetch(
     request: Request,
@@ -98,6 +118,26 @@ const worker = {
         waitUntil: (p) => execCtx?.waitUntil?.(p),
       };
       return apiMiddleware(ctx);
+    }
+
+    // Edge i18n routing: redirect root `/` and legacy unprefixed storefront routes
+    // to `/en/...` (default) or `/bn/...` (when `sb_locale=bn` cookie is present),
+    // strictly preserving query parameters (e.g. `?code=SB-...&payment=success`).
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      isLegacyUnprefixedStorefrontPath(path)
+    ) {
+      const locale = resolveLocaleFromRequest(request);
+      const targetPath = path === "/" ? `/${locale}` : `/${locale}${path}`;
+      const destination = new URL(`${targetPath}${url.search}`, url.origin);
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: destination.toString(),
+          "Cache-Control": "no-store",
+          Vary: "Cookie",
+        },
+      });
     }
 
     if (env.ASSETS) {

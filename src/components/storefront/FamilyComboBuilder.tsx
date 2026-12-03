@@ -12,10 +12,13 @@ import {
   Tag,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
+import { useI18n } from "@/i18n/context";
 
 export default function FamilyComboBuilder() {
   const router = useRouter();
   const { products, addToCart, showToast } = useStore();
+  const { dict, pick, formatPrice, formatPercent, toDigits, href } = useI18n();
+  const cb = dict.storefront.combo;
 
   const activeProducts = products.filter((p) => p.isActive);
   const [selectedIds, setSelectedIds] = useState<string[]>([
@@ -62,10 +65,10 @@ export default function FamilyComboBuilder() {
       sessionStorage.setItem("sb_auto_coupon", "FAMILYBOX8");
     } catch {}
     showToast(
-      `Added ${selectedProducts.length}-Item Family Box! Use promo FAMILYBOX8 at checkout!`
+      cb.toastAddedCustom.replace("{count}", toDigits(selectedProducts.length))
     );
     if (directCheckout) {
-      router.push("/checkout");
+      router.push(href("/checkout"));
     }
   };
 
@@ -85,7 +88,7 @@ export default function FamilyComboBuilder() {
     try {
       sessionStorage.setItem("sb_auto_coupon", "FAMILYBOX8");
     } catch {}
-    showToast(`${comboName} added with FAMILYBOX8 discount unlocked!`);
+    showToast(cb.toastAddedCurated.replace("{name}", comboName));
   };
 
   return (
@@ -95,16 +98,11 @@ export default function FamilyComboBuilder() {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-emerald-800/80 pb-6">
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-stone-950 text-xs font-extrabold uppercase tracking-wider">
-              <Gift className="w-3.5 h-3.5" /> সাপ্তাহিক পারিবারিক বাজার বক্স •
-              Family Combo Builder
+              <Gift className="w-3.5 h-3.5" /> {cb.eyebrow}
             </span>
-            <h2 className="text-2xl sm:text-4xl font-extrabold">
-              Build Your Weekly Organic Family Box & Save Up to 8%
-            </h2>
+            <h2 className="text-2xl sm:text-4xl font-extrabold">{cb.title}</h2>
             <p className="text-xs sm:text-sm text-emerald-100/85 max-w-2xl">
-              Combine any 3 or more pure essentials (Jamuna Fish, Gawa Ghee,
-              Bogura Doi, Deshi Chicken, Red Rice) to unlock instant bundle
-              savings with promo code{" "}
+              {cb.subtitleBeforeCode}{" "}
               <code className="px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 font-mono font-bold">
                 FAMILYBOX8
               </code>
@@ -112,12 +110,11 @@ export default function FamilyComboBuilder() {
             </p>
           </div>
 
-          {/* Active Promo Pill */}
           <div className="flex items-center gap-2 bg-emerald-950/80 border border-emerald-700 px-4 py-3 rounded-2xl shrink-0">
             <Tag className="w-4 h-4 text-amber-400" />
             <div className="text-xs">
               <span className="text-emerald-300 block">
-                Active Promo Codes at Checkout:
+                {cb.activePromosLabel}
               </span>
               <span className="font-mono font-bold text-white">
                 SADHYER100 • JAMUNA10 • FAMILYBOX8
@@ -131,15 +128,12 @@ export default function FamilyComboBuilder() {
           <div className="p-5 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5" /> Most Popular Friday Box
+                <Sparkles className="w-3.5 h-3.5" /> {cb.popularBadge}
               </span>
               <h3 className="text-base sm:text-lg font-extrabold text-white">
-                Jamuna River & Ghee Royal Feast Box
+                {cb.feastTitle}
               </h3>
-              <p className="text-xs text-emerald-100/85">
-                1kg Jamuna Small Fish + 1.5kg Wild Ayer Fish + 500g Pure Gawa
-                Ghee
-              </p>
+              <p className="text-xs text-emerald-100/85">{cb.feastDesc}</p>
             </div>
             <button
               type="button"
@@ -150,27 +144,24 @@ export default function FamilyComboBuilder() {
                     "prod-jamuna-big-fish",
                     "prod-gawa-ghee",
                   ],
-                  "Jamuna River Royal Feast Box"
+                  cb.feastTitle
                 )
               }
               className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-extrabold shrink-0 transition cursor-pointer"
             >
-              + Add Feast Box
+              {cb.feastCta}
             </button>
           </div>
 
           <div className="p-5 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5" /> Healthy Family Staple Combo
+                <Sparkles className="w-3.5 h-3.5" /> {cb.stapleBadge}
               </span>
               <h3 className="text-base sm:text-lg font-extrabold text-white">
-                Bogura Doi & Village Breakfast Box
+                {cb.breakfastTitle}
               </h3>
-              <p className="text-xs text-emerald-100/85">
-                500g Bogura Shahi Doi + 2kg Red Rice + 12 Deshi Eggs + 500g Raw
-                Honey
-              </p>
+              <p className="text-xs text-emerald-100/85">{cb.breakfastDesc}</p>
             </div>
             <button
               type="button"
@@ -182,23 +173,26 @@ export default function FamilyComboBuilder() {
                     "prod-deshi-eggs",
                     "prod-sundarban-honey",
                   ],
-                  "Bogura & Village Breakfast Box"
+                  cb.breakfastTitle
                 )
               }
               className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-extrabold shrink-0 transition cursor-pointer"
             >
-              + Add Breakfast Box
+              {cb.breakfastCta}
             </button>
           </div>
         </div>
 
         {/* Interactive Custom Box Item Picker */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left 8 Cols: Selectable Product Tiles */}
           <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
             {activeProducts.slice(0, 8).map((prod) => {
               const isSelected = selectedIds.includes(prod.id);
               const firstVar = prod.variants[0];
+              const pTitle = pick(prod.title, prod.titleBn);
+              const pCat = pick(prod.categoryName, prod.categoryNameBn);
+              const vLabel = firstVar ? pick(firstVar.label, firstVar.labelBn) : "";
+
               return (
                 <button
                   key={prod.id}
@@ -214,7 +208,7 @@ export default function FamilyComboBuilder() {
                     <div className="relative aspect-square rounded-xl overflow-hidden bg-stone-950 p-1 mb-2">
                       <img
                         src={prod.primaryImage}
-                        alt={prod.title}
+                        alt={pTitle}
                         className="w-full h-full object-contain rounded-lg block"
                       />
                       <span
@@ -232,23 +226,21 @@ export default function FamilyComboBuilder() {
                       </span>
                     </div>
                     <p
-                      className={`text-[11px] font-extrabold truncate ${
+                      className={`text-[10px] font-extrabold truncate ${
                         isSelected ? "text-[#C83E2B]" : "text-amber-300"
                       }`}
                     >
-                      {prod.titleBn}
+                      {pCat}
                     </p>
-                    <p className="text-xs font-bold line-clamp-1">
-                      {prod.title}
+                    <p className="text-xs font-bold line-clamp-2 leading-snug">
+                      {pTitle}
                     </p>
                   </div>
 
-                  <div className="pt-2 mt-2 border-t border-current/10 flex items-center justify-between text-xs">
-                    <span className="opacity-75 truncate">
-                      {firstVar?.label.split(" ")[0]}
-                    </span>
-                    <strong className="font-extrabold">
-                      ৳{firstVar?.price}
+                  <div className="pt-2 mt-2 border-t border-current/10 flex items-center justify-between text-xs gap-1">
+                    <span className="opacity-75 truncate">{vLabel}</span>
+                    <strong className="font-extrabold shrink-0">
+                      {formatPrice(firstVar?.price || 0)}
                     </strong>
                   </div>
                 </button>
@@ -261,48 +253,54 @@ export default function FamilyComboBuilder() {
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <div>
                 <span className="text-[11px] font-extrabold uppercase text-[#0F3D2E]">
-                  Your Custom Family Box
+                  {cb.summaryEyebrow}
                 </span>
                 <h3 className="text-lg font-extrabold">
-                  {selectedProducts.length} Organic Items Selected
+                  {toDigits(selectedProducts.length)} {cb.selectedCountSuffix}
                 </h3>
               </div>
               {discountRate > 0 && (
                 <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">
-                  {Math.round(discountRate * 100)}% OFF
+                  {formatPercent(Math.round(discountRate * 100))} {cb.offSuffix}
                 </span>
               )}
             </div>
 
             <div className="space-y-1.5 max-h-44 overflow-y-auto text-xs">
-              {selectedProducts.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between py-1 border-b border-stone-100 last:border-b-0"
-                >
-                  <span className="font-semibold text-stone-800 truncate pr-2">
-                    {item.titleBn} ({item.variants[0]?.label})
-                  </span>
-                  <span className="font-bold text-stone-900 shrink-0">
-                    ৳{item.variants[0]?.price}
-                  </span>
-                </div>
-              ))}
+              {selectedProducts.map((item) => {
+                const iTitle = pick(item.title, item.titleBn);
+                const iVar = item.variants[0]
+                  ? pick(item.variants[0].label, item.variants[0].labelBn)
+                  : "";
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between py-1 border-b border-stone-100 last:border-b-0"
+                  >
+                    <span className="font-semibold text-stone-800 truncate pr-2">
+                      {iTitle} ({iVar})
+                    </span>
+                    <span className="font-bold text-stone-900 shrink-0">
+                      {formatPrice(item.variants[0]?.price || 0)}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 space-y-1 text-xs">
               <div className="flex justify-between text-stone-500">
-                <span>Regular Price:</span>
-                <span>৳{rawBundleTotal.toLocaleString()}</span>
+                <span>{cb.regularPrice}</span>
+                <span>{formatPrice(rawBundleTotal)}</span>
               </div>
               <div className="flex justify-between text-emerald-700 font-bold">
-                <span>Bundle Savings (FAMILYBOX8):</span>
-                <span>- ৳{bundleSavings.toLocaleString()}</span>
+                <span>{cb.bundleSavings}</span>
+                <span>- {formatPrice(bundleSavings)}</span>
               </div>
               <div className="flex justify-between text-base font-extrabold text-stone-900 pt-1 border-t border-stone-200">
-                <span>Box Total:</span>
+                <span>{cb.boxTotal}</span>
                 <span className="text-[#0F3D2E]">
-                  ৳{finalBundlePrice.toLocaleString()}
+                  {formatPrice(finalBundlePrice)}
                 </span>
               </div>
             </div>
@@ -314,7 +312,7 @@ export default function FamilyComboBuilder() {
                 className="w-full py-3 px-4 rounded-xl bg-[#0F3D2E] hover:bg-[#165b44] text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4" />
-                <span>Add Family Box to Basket</span>
+                <span>{cb.addToBasketCta}</span>
               </button>
               <button
                 type="button"
@@ -322,7 +320,7 @@ export default function FamilyComboBuilder() {
                 className="w-full py-3 px-4 rounded-xl bg-[#C83E2B] hover:bg-[#b03221] text-white font-extrabold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <Zap className="w-4 h-4 fill-current" />
-                <span>1-Click Order This Box Now</span>
+                <span>{cb.orderNowCta}</span>
               </button>
             </div>
           </div>

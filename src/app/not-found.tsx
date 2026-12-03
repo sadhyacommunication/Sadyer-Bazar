@@ -1,35 +1,20 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, Compass, ShoppingBag } from "lucide-react";
-import ProductDetailClient from "./product/[slug]/ProductDetailClient";
+import { DEFAULT_LOCALE, parseLocaleFromPath, type Locale } from "@/i18n/config";
+import { LocaleProvider, useI18n } from "@/i18n/context";
+import { readLocaleCookieClient } from "@/i18n/href";
+import LocaleLink from "@/i18n/LocaleLink";
+import Navbar from "@/components/layout/Navbar";
+import SlideCart from "@/components/storefront/SlideCart";
+import Footer from "@/components/layout/Footer";
+import ProductDetailClient from "./[locale]/product/[slug]/ProductDetailClient";
 
-export default function NotFoundPage() {
-  const pathname = usePathname();
-  const [dynamicProductSlug, setDynamicProductSlug] = useState<string | null>(
-    null
-  );
-
-  useEffect(() => {
-    const currentPath =
-      pathname ||
-      (typeof window !== "undefined" ? window.location.pathname : "");
-    if (currentPath.startsWith("/product/")) {
-      const extracted = decodeURIComponent(
-        currentPath.replace(/^\/product\//, "").replace(/\/$/, "")
-      );
-      if (extracted) {
-        setDynamicProductSlug(extracted);
-      }
-    }
-  }, [pathname]);
-
-  // If this is a dynamically added Supabase product route (/product/<new-slug>), render it seamlessly!
-  if (dynamicProductSlug) {
-    return <ProductDetailClient slug={dynamicProductSlug} />;
-  }
+function NotFoundBody() {
+  const { dict } = useI18n();
+  const nf = dict.common.notFound;
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-20 text-center space-y-6">
@@ -38,31 +23,74 @@ export default function NotFoundPage() {
       </div>
       <div className="space-y-2">
         <span className="text-xs font-extrabold uppercase tracking-widest text-[#C83E2B]">
-          সাধ্যের বাজার • Page Not Found
+          {nf.eyebrow}
         </span>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-stone-900">
-          We Couldn&apos;t Find That Page
+          {nf.title}
         </h1>
         <p className="text-sm text-stone-600 max-w-md mx-auto">
-          The page or item you are looking for may have been moved. Explore our
-          fresh Jamuna River fish, Sirajganj Gawa Ghee, and Bogura Shahi Doi
-          below.
+          {nf.description}
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-        <Link
+        <LocaleLink
           href="/"
           className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#0F3D2E] hover:bg-[#165b44] text-white text-xs sm:text-sm font-bold transition"
         >
-          <ArrowLeft className="w-4 h-4" /> Back to Home
-        </Link>
-        <Link
+          <ArrowLeft className="w-4 h-4" /> {nf.backHome}
+        </LocaleLink>
+        <LocaleLink
           href="/shop"
           className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#C83E2B] hover:bg-[#b03221] text-white text-xs sm:text-sm font-bold transition"
         >
-          <ShoppingBag className="w-4 h-4" /> Browse All Organic Products
-        </Link>
+          <ShoppingBag className="w-4 h-4" /> {nf.browseShop}
+        </LocaleLink>
       </div>
     </div>
+  );
+}
+
+export default function NotFoundPage() {
+  const pathname = usePathname();
+  const [detectedLocale, setDetectedLocale] = useState<Locale>(DEFAULT_LOCALE);
+  const [dynamicProductSlug, setDynamicProductSlug] = useState<string | null>(
+    null
+  );
+
+  useEffect(() => {
+    const currentPath =
+      pathname ||
+      (typeof window !== "undefined" ? window.location.pathname : "");
+
+    const pathLocale = parseLocaleFromPath(currentPath);
+    const resolvedLocale = pathLocale ?? readLocaleCookieClient() ?? DEFAULT_LOCALE;
+    setDetectedLocale(resolvedLocale);
+
+    // Match both localized (/en/product/<slug>, /bn/product/<slug>) and legacy (/product/<slug>)
+    const productMatch = currentPath.match(/^(?:\/(?:en|bn))?\/product\/([^/?#]+)\/?$/);
+    if (productMatch?.[1]) {
+      try {
+        setDynamicProductSlug(decodeURIComponent(productMatch[1]));
+      } catch {
+        setDynamicProductSlug(productMatch[1]);
+      }
+    } else {
+      setDynamicProductSlug(null);
+    }
+  }, [pathname]);
+
+  return (
+    <LocaleProvider locale={detectedLocale}>
+      <Navbar />
+      <SlideCart />
+      <main className="flex-1">
+        {dynamicProductSlug ? (
+          <ProductDetailClient slug={dynamicProductSlug} />
+        ) : (
+          <NotFoundBody />
+        )}
+      </main>
+      <Footer />
+    </LocaleProvider>
   );
 }

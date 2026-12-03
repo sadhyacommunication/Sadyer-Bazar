@@ -907,6 +907,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const chosenCut =
       cuttingPreference ||
       (product.cuttingOptions.length > 0 ? product.cuttingOptions[0] : undefined);
+    const chosenCutIdx = chosenCut
+      ? product.cuttingOptions.findIndex(
+          (c) => c.trim().toLowerCase() === chosenCut.trim().toLowerCase()
+        )
+      : -1;
+    const chosenCutBn =
+      chosenCutIdx >= 0 && product.cuttingOptionsBn?.[chosenCutIdx]
+        ? product.cuttingOptionsBn[chosenCutIdx]
+        : undefined;
     const cartItemId = `${product.id}__${variant.id}__${chosenCut || "std"}`;
 
     setCart((prev) => {
@@ -931,12 +940,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           titleBn: product.titleBn,
           image: product.primaryImage,
           variantLabel: variant.label,
+          variantLabelBn: variant.labelBn,
           cuttingPreference: chosenCut,
+          cuttingPreferenceBn: chosenCutBn,
           unitPrice: variant.price,
           compareAtPrice: variant.compareAtPrice,
           quantity,
           isPreorder: product.isPreorder,
           expectedDeliveryDate: product.expectedDeliveryDate,
+          expectedDeliveryDateBn: product.expectedDeliveryDateBn,
         },
       ];
     });
@@ -944,7 +956,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (openDrawer) {
       setIsCartOpen(true);
     } else {
-      showToast(`Added "${product.titleBn}" (${variant.label}) to basket!`);
+      const isBn = typeof document !== "undefined" && document.documentElement.lang === "bn";
+      const displayTitle = isBn ? product.titleBn || product.title : product.title;
+      const displayVariant = isBn ? variant.labelBn || variant.label : variant.label;
+      showToast(
+        isBn
+          ? `"${displayTitle}" (${displayVariant}) আপনার ঝুড়িতে যোগ হয়েছে!`
+          : `Added "${displayTitle}" (${displayVariant}) to basket!`
+      );
     }
   };
 
@@ -1743,7 +1762,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         p.id === review.productId ? { ...p, reviewCount: p.reviewCount + 1 } : p
       )
     );
-    showToast("JazakAllah! Your verified review has been published!");
+    const isBn = typeof document !== "undefined" && document.documentElement.lang === "bn";
+    showToast(
+      isBn
+        ? "ধন্যবাদ! আপনার যাচাইকৃত রিভিউ প্রকাশিত হয়েছে!"
+        : "Thank you! Your verified review has been published!"
+    );
   };
 
   const updateSiteSettings = async (nextSettings: SiteSettings) => {
@@ -1772,8 +1796,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString(),
     };
     setMessages((prev) => [newMsg, ...prev]);
+    const isBn = typeof document !== "undefined" && document.documentElement.lang === "bn";
     showToast(
-      "আপনার বার্তা সফলভাবে গৃহীত হয়েছে! শীঘ্রই আমাদের প্রতিনিধি যোগাযোগ করবেন।"
+      isBn
+        ? "আপনার বার্তা সফলভাবে গৃহীত হয়েছে! শীঘ্রই আমাদের প্রতিনিধি যোগাযোগ করবেন।"
+        : "Your message has been received! Our support team will contact you shortly."
     );
     await insertPublicContactMessageToSupabase(newMsg);
     return newMsg;
@@ -2190,6 +2217,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               ...p,
               preorderCutoffAt: preorderSettings.cutoffTime,
               expectedDeliveryDate: preorderSettings.expectedDeliveryDate,
+              expectedDeliveryDateBn:
+                preorderSettings.expectedDeliveryDateBn ||
+                p.expectedDeliveryDateBn,
             }
           : p
       )
@@ -2201,6 +2231,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               ...p,
               preorderCutoffAt: preorderSettings.cutoffTime,
               expectedDeliveryDate: preorderSettings.expectedDeliveryDate,
+              expectedDeliveryDateBn:
+                preorderSettings.expectedDeliveryDateBn ||
+                p.expectedDeliveryDateBn,
             }
           : p
       );
@@ -2209,7 +2242,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     const res = await apiSyncPreorderProductDates(
       preorderSettings.cutoffTime,
-      preorderSettings.expectedDeliveryDate
+      preorderSettings.expectedDeliveryDate,
+      preorderSettings.expectedDeliveryDateBn
     );
     if (res.success) {
       showToast(

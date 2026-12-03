@@ -28,8 +28,11 @@ import {
 } from "@/lib/sections/content";
 import { executeAdminActionViaEdgeApi } from "./supabaseSync";
 
-const SLIDE_COLUMNS =
+const SLIDE_COLUMNS_BASE: string =
   "id, section_id, sort_order, is_active, image_url, image_alt, badge_text_en, badge_text_bn, badge_icon, title_en, headline_bn, convincing_subtext_bn, description_en, origin_location, highlights, pairing_tip_text, pairing_target_href, pairing_target_label, cta_text, cta_link, banner_layout, starts_at, ends_at, updated_at";
+
+const SLIDE_COLUMNS: string =
+  `${SLIDE_COLUMNS_BASE}, image_url_en, image_alt_en, origin_location_bn, highlights_bn, pairing_tip_text_bn, pairing_target_label_bn, cta_text_bn`;
 
 const SETTINGS_COLUMNS =
   "section_id, autoplay, autoplay_seconds, show_counter, show_navigation, show_dots, updated_at";
@@ -51,7 +54,7 @@ export async function fetchSectionData(): Promise<SectionFetchResult> {
   if (!supabase) return { status: "unavailable", reason: "not_configured" };
 
   try {
-    const [slidesRes, settingsRes] = await Promise.all([
+    let [slidesRes, settingsRes] = await Promise.all([
       supabase
         .from("section_slides")
         .select(SLIDE_COLUMNS)
@@ -59,6 +62,14 @@ export async function fetchSectionData(): Promise<SectionFetchResult> {
         .order("created_at", { ascending: true }),
       supabase.from("section_slider_settings").select(SETTINGS_COLUMNS),
     ]);
+
+    if (slidesRes.error && /column.*does not exist/i.test(slidesRes.error.message ?? "")) {
+      slidesRes = await supabase
+        .from("section_slides")
+        .select(SLIDE_COLUMNS_BASE)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true });
+    }
 
     if (slidesRes.error) {
       const missing =

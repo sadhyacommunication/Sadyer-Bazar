@@ -10,6 +10,8 @@
  * - Redirect customer to `/track-order?code=<TRAN_ID>&payment=success&gateway=sslcommerz`.
  */
 
+import { resolveLocaleFromRequest } from "../../../_lib/http";
+
 interface Env {
   NEXT_PUBLIC_SITE_URL?: string;
   NEXT_PUBLIC_SUPABASE_URL: string;
@@ -25,6 +27,7 @@ async function handleSuccess(request: Request, env: Env): Promise<Response> {
     new URL(request.url).origin ||
     "https://sadhyerbazar.com"
   ).replace(/\/$/, "");
+  const trackOrderBase = `${siteUrl}/${resolveLocaleFromRequest(request)}/track-order`;
 
   let payload: Record<string, any> = {};
 
@@ -55,12 +58,12 @@ async function handleSuccess(request: Request, env: Env): Promise<Response> {
   const valId = String(payload.val_id || payload.validation_id || "").trim();
 
   if (!tranId) {
-    return Response.redirect(`${siteUrl}/track-order?payment=failed&reason=missing_tran_id`, 303);
+    return Response.redirect(`${trackOrderBase}?payment=failed&reason=missing_tran_id`, 303);
   }
 
   if (!valId) {
     return Response.redirect(
-      `${siteUrl}/track-order?code=${encodeURIComponent(tranId)}&payment=failed&reason=missing_val_id`,
+      `${trackOrderBase}?code=${encodeURIComponent(tranId)}&payment=failed&reason=missing_val_id`,
       303
     );
   }
@@ -76,7 +79,7 @@ async function handleSuccess(request: Request, env: Env): Promise<Response> {
       storePasswd = "qwerty";
     } else {
       return Response.redirect(
-        `${siteUrl}/track-order?code=${encodeURIComponent(tranId)}&payment=failed&reason=gateway_credentials_missing`,
+        `${trackOrderBase}?code=${encodeURIComponent(tranId)}&payment=failed&reason=gateway_credentials_missing`,
         303
       );
     }
@@ -96,7 +99,7 @@ async function handleSuccess(request: Request, env: Env): Promise<Response> {
     const valRes = await fetch(validationUrl);
     if (!valRes.ok) {
       return Response.redirect(
-        `${siteUrl}/track-order?code=${encodeURIComponent(tranId)}&payment=failed&reason=validation_network_error`,
+        `${trackOrderBase}?code=${encodeURIComponent(tranId)}&payment=failed&reason=validation_network_error`,
         303
       );
     }
@@ -116,7 +119,7 @@ async function handleSuccess(request: Request, env: Env): Promise<Response> {
 
     if (valData.status !== "VALID" && valData.status !== "VALIDATED") {
       return Response.redirect(
-        `${siteUrl}/track-order?code=${encodeURIComponent(tranId)}&payment=failed&reason=${encodeURIComponent(
+        `${trackOrderBase}?code=${encodeURIComponent(tranId)}&payment=failed&reason=${encodeURIComponent(
           valData.status || "invalid_status"
         )}`,
         303
@@ -127,7 +130,7 @@ async function handleSuccess(request: Request, env: Env): Promise<Response> {
     const reportedCurrency = String(valData.currency || "BDT").trim().toUpperCase();
     if (reportedCurrency !== "BDT") {
       return Response.redirect(
-        `${siteUrl}/track-order?code=${encodeURIComponent(tranId)}&payment=failed&reason=currency_mismatch`,
+        `${trackOrderBase}?code=${encodeURIComponent(tranId)}&payment=failed&reason=currency_mismatch`,
         303
       );
     }
@@ -135,7 +138,7 @@ async function handleSuccess(request: Request, env: Env): Promise<Response> {
     // Order reference verification
     if (valData.tran_id.trim().toUpperCase() !== tranId) {
       return Response.redirect(
-        `${siteUrl}/track-order?code=${encodeURIComponent(tranId)}&payment=failed&reason=order_mismatch`,
+        `${trackOrderBase}?code=${encodeURIComponent(tranId)}&payment=failed&reason=order_mismatch`,
         303
       );
     }
@@ -175,13 +178,13 @@ async function handleSuccess(request: Request, env: Env): Promise<Response> {
 
     // 3. Clean Redirect to Track Order Confirmation
     return Response.redirect(
-      `${siteUrl}/track-order?code=${encodeURIComponent(tranId)}&payment=success&gateway=sslcommerz`,
+      `${trackOrderBase}?code=${encodeURIComponent(tranId)}&payment=success&gateway=sslcommerz`,
       303
     );
   } catch (err) {
     console.error("SSLCommerz verification exception:", err);
     return Response.redirect(
-      `${siteUrl}/track-order?code=${encodeURIComponent(tranId)}&payment=failed&reason=internal_error`,
+      `${trackOrderBase}?code=${encodeURIComponent(tranId)}&payment=failed&reason=internal_error`,
       303
     );
   }

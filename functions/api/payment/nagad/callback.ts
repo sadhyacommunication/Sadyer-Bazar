@@ -11,7 +11,7 @@
  *    `statusCode === '000'`, exact `amount`, and `orderId === gatewayOrderRef`.
  */
 import { loadConfig } from "../../../_lib/env";
-import { getClientIp, redirectTo } from "../../../_lib/http";
+import { getClientIp, redirectTo, resolveLocaleFromRequest } from "../../../_lib/http";
 import { rpc } from "../../../_lib/supabase";
 import type { PagesContext } from "../../../_lib/types";
 import { getNagadBaseUrl, requireNagadCredentials } from "../_lib/nagadCrypto";
@@ -61,6 +61,7 @@ interface NagadVerifyResponse {
 export const onRequestGet = async (ctx: PagesContext): Promise<Response> => {
   const cfg = loadConfig(ctx.env, ctx.request.url);
   const creds = requireNagadCredentials(cfg, ctx.env);
+  const trackOrderPath = `/${resolveLocaleFromRequest(ctx.request)}/track-order`;
 
   const url = new URL(ctx.request.url);
   const paymentRefId = (
@@ -71,7 +72,7 @@ export const onRequestGet = async (ctx: PagesContext): Promise<Response> => {
   const statusParam = (url.searchParams.get("status") ?? "").trim().toLowerCase();
 
   if (!paymentRefId || paymentRefId.length > 128 || !/^[A-Za-z0-9._-]+$/.test(paymentRefId)) {
-    return redirectTo(cfg.siteUrl, "/track-order", { payment: "failed", gateway: "nagad" });
+    return redirectTo(cfg.siteUrl, trackOrderPath, { payment: "failed", gateway: "nagad" });
   }
 
   const claim = await rpc<ClaimResult>(cfg, "claim_payment_attempt", {
@@ -80,17 +81,17 @@ export const onRequestGet = async (ctx: PagesContext): Promise<Response> => {
   });
 
   if (claim.state === "not_found") {
-    return redirectTo(cfg.siteUrl, "/track-order", { payment: "failed", gateway: "nagad" });
+    return redirectTo(cfg.siteUrl, trackOrderPath, { payment: "failed", gateway: "nagad" });
   }
   if (claim.state === "already_succeeded") {
-    return redirectTo(cfg.siteUrl, "/track-order", {
+    return redirectTo(cfg.siteUrl, trackOrderPath, {
       code: claim.orderCode,
       payment: "success",
       gateway: "nagad",
     });
   }
   if (claim.state === "in_progress") {
-    return redirectTo(cfg.siteUrl, "/track-order", {
+    return redirectTo(cfg.siteUrl, trackOrderPath, {
       code: claim.orderCode,
       payment: "processing",
       gateway: "nagad",
@@ -98,7 +99,7 @@ export const onRequestGet = async (ctx: PagesContext): Promise<Response> => {
   }
   if (claim.state === "terminal") {
     const pStatus = claim.status === "cancelled" ? "cancelled" : claim.status === "needs_review" ? "review" : "failed";
-    return redirectTo(cfg.siteUrl, "/track-order", {
+    return redirectTo(cfg.siteUrl, trackOrderPath, {
       code: claim.orderCode,
       payment: pStatus,
       gateway: "nagad",
@@ -114,7 +115,7 @@ export const onRequestGet = async (ctx: PagesContext): Promise<Response> => {
       p_reason: `Nagad callback status=${statusParam}`,
       p_payload: { callbackStatus: statusParam },
     });
-    return redirectTo(cfg.siteUrl, "/track-order", {
+    return redirectTo(cfg.siteUrl, trackOrderPath, {
       code: attempt.orderCode,
       payment: "cancelled",
       gateway: "nagad",
@@ -143,7 +144,7 @@ export const onRequestGet = async (ctx: PagesContext): Promise<Response> => {
   } catch (err) {
     console.error("[nagad] verify network error:", err instanceof Error ? err.message : err);
     await rpc(cfg, "release_payment_attempt", { p_attempt_id: attempt.id });
-    return redirectTo(cfg.siteUrl, "/track-order", {
+    return redirectTo(cfg.siteUrl, trackOrderPath, {
       code: attempt.orderCode,
       payment: "processing",
       gateway: "nagad",
@@ -162,7 +163,7 @@ export const onRequestGet = async (ctx: PagesContext): Promise<Response> => {
       p_reason: `[${verifyCode || "ERR"}] ${verifyData.message || verifyStatus || "Nagad verification failed"}`,
       p_payload: verifyData,
     });
-    return redirectTo(cfg.siteUrl, "/track-order", {
+    return redirectTo(cfg.siteUrl, trackOrderPath, {
       code: attempt.orderCode,
       payment: failStatus,
       gateway: "nagad",
@@ -185,14 +186,14 @@ export const onRequestGet = async (ctx: PagesContext): Promise<Response> => {
   });
 
   if (!finalized.ok) {
-    return redirectTo(cfg.siteUrl, "/track-order", {
+    return redirectTo(cfg.siteUrl, trackOrderPath, {
       code: attempt.orderCode,
       payment: "review",
       gateway: "nagad",
     });
   }
 
-  return redirectTo(cfg.siteUrl, "/track-order", {
+  return redirectTo(cfg.siteUrl, trackOrderPath, {
     code: attempt.orderCode,
     payment: "success",
     gateway: "nagad",

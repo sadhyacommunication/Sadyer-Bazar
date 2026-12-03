@@ -107,6 +107,13 @@ const text = (max: number, label: string) =>
     .transform(cleanHeroText)
     .pipe(z.string().max(max, `${label} is too long (max ${max} characters)`));
 
+const optImage = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || isValidHeroImageUrl(v), "Choose or upload a valid image")
+  .optional()
+  .default("");
+
 export const heroSlideInputSchema = z
   .object({
     id: z.string().uuid().optional(),
@@ -114,13 +121,19 @@ export const heroSlideInputSchema = z
       .string()
       .trim()
       .refine(isValidHeroImageUrl, "Choose or upload a slide image"),
+    imageUrlEn: optImage,
     imageAlt: text(HERO_LIMITS.alt, "Image description").default(""),
+    imageAltEn: text(HERO_LIMITS.alt + 20, "English image description").optional().default(""),
     imagePosition: z.enum(HERO_IMAGE_POSITIONS).default("center"),
     badgeText: text(HERO_LIMITS.badge, "Badge text").default(""),
+    badgeTextEn: text(HERO_LIMITS.badge + 20, "English badge text").optional().default(""),
     badgeIcon: z.enum(HERO_ICON_KEYS).default("sparkles"),
     title: text(HERO_LIMITS.title, "Title").pipe(z.string().min(1, "Title is required")),
+    titleEn: text(HERO_LIMITS.title + 20, "English title").optional().default(""),
     subtitle: text(HERO_LIMITS.subtitle, "Subtitle").default(""),
+    subtitleEn: text(HERO_LIMITS.subtitle + 20, "English subtitle").optional().default(""),
     ctaText: text(HERO_LIMITS.cta, "Button text").default(""),
+    ctaTextEn: text(HERO_LIMITS.cta + 20, "English button text").optional().default(""),
     ctaLink: z
       .string()
       .trim()
@@ -134,7 +147,7 @@ export const heroSlideInputSchema = z
     endsAt: z.string().datetime({ offset: true }).nullable().optional(),
   })
   .superRefine((slide, ctx) => {
-    if (slide.ctaText !== "" && slide.ctaLink === "") {
+    if ((slide.ctaText !== "" || slide.ctaTextEn !== "") && slide.ctaLink === "") {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["ctaLink"],
@@ -162,9 +175,12 @@ export const heroTrustItemSchema = z.object({
 export const heroSettingsInputSchema = z.object({
   showHeadline: z.boolean(),
   headline: text(HERO_LIMITS.headline, "Headline"),
+  headlineEn: text(HERO_LIMITS.headline + 20, "English headline").optional().default(""),
   subheadline: text(HERO_LIMITS.subheadline, "Sub-headline"),
+  subheadlineEn: text(HERO_LIMITS.subheadline + 20, "English sub-headline").optional().default(""),
   showGuarantee: z.boolean(),
   guaranteeText: text(HERO_LIMITS.guarantee, "Guarantee badge text"),
+  guaranteeTextEn: text(HERO_LIMITS.guarantee + 20, "English guarantee badge text").optional().default(""),
   showCounter: z.boolean(),
   autoplay: z.boolean(),
   autoplaySeconds: z
@@ -175,6 +191,11 @@ export const heroSettingsInputSchema = z.object({
   trustItems: z
     .array(heroTrustItemSchema)
     .max(HERO_MAX_TRUST_ITEMS, `You can add at most ${HERO_MAX_TRUST_ITEMS} highlights`),
+  trustItemsEn: z
+    .array(heroTrustItemSchema)
+    .max(HERO_MAX_TRUST_ITEMS, `You can add at most ${HERO_MAX_TRUST_ITEMS} highlights`)
+    .optional()
+    .default([]),
 });
 export type HeroSettingsInput = z.input<typeof heroSettingsInputSchema>;
 

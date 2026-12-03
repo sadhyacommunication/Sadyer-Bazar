@@ -20,6 +20,36 @@ const nextConfig: NextConfig = {
   },
   ...(!isProd
     ? {
+        async redirects() {
+          const legacyRoutes = [
+            "/shop",
+            "/pre-orders",
+            "/checkout",
+            "/track-order",
+            "/about",
+            "/contact",
+            "/privacy-policy",
+            "/refund-policy",
+            "/terms-and-conditions",
+          ];
+          return [
+            {
+              source: "/",
+              destination: "/en",
+              permanent: false,
+            },
+            {
+              source: "/product/:slug*",
+              destination: "/en/product/:slug*",
+              permanent: false,
+            },
+            ...legacyRoutes.map((route) => ({
+              source: route,
+              destination: `/en${route}`,
+              permanent: false,
+            })),
+          ];
+        },
         async rewrites() {
           return [
             {

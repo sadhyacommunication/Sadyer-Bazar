@@ -139,32 +139,79 @@ function mapSettingsFromRow(row: Record<string, unknown>): SiteSettings {
   };
 }
 
+function stripInlineBanglaParens(str: string): string {
+  return str.replace(/\s*\([^)]*[\u0980-\u09FF][^)]*\)/g, "").trim();
+}
+
 function mapCategoryFromRow(row: Record<string, unknown>): Category {
+  const id = String(row.id);
+  const slug = String(row.slug || "");
+  const seed = INITIAL_CATEGORIES.find((c) => c.id === id || c.slug === slug);
+
   return {
-    id: String(row.id),
-    name: String(row.name || ""),
-    nameBn: String(row.name_bn || row.name || ""),
-    slug: String(row.slug || ""),
-    description: String(row.description || ""),
+    id,
+    name: stripInlineBanglaParens(String(row.name || "")),
+    nameBn: String(row.name_bn || seed?.nameBn || row.name || ""),
+    slug,
+    description: stripInlineBanglaParens(String(row.description || "")),
+    descriptionBn: String(row.description_bn || seed?.descriptionBn || ""),
     imageUrl: String(row.image_url || "/images/products/jamuna-fish.jpg"),
-    badgeText: row.badge_text ? String(row.badge_text) : undefined,
+    badgeText: row.badge_text ? stripInlineBanglaParens(String(row.badge_text)) : seed?.badgeText,
+    badgeTextBn: row.badge_text_bn
+      ? String(row.badge_text_bn)
+      : seed?.badgeTextBn,
     sortOrder: Number(row.sort_order ?? 0),
     isActive: row.is_active !== false,
   };
 }
 
 function mapProductFromRow(row: Record<string, unknown>): Product {
+  const id = String(row.id);
+  const slug = String(row.slug || "");
+  const seed = INITIAL_PRODUCTS.find((p) => p.id === id || p.slug === slug);
+  const seedCat = INITIAL_CATEGORIES.find(
+    (c) => c.id === String(row.category_id || "") || c.slug === String(row.category_slug || "")
+  );
+
+  const rawVariants = Array.isArray(row.variants)
+    ? (row.variants as Product["variants"])
+    : [];
+  const mappedVariants = rawVariants.map((v) => {
+    const seedVar = seed?.variants.find((sv) => sv.id === v.id || sv.label === v.label);
+    const vRec = v as unknown as Record<string, unknown>;
+    return {
+      ...v,
+      label: stripInlineBanglaParens(String(v.label || "")),
+      labelBn:
+        String(vRec.labelBn || vRec.label_bn || seedVar?.labelBn || "").trim() || undefined,
+    };
+  });
+
+  const rawCuttingBn = Array.isArray(row.cutting_options_bn)
+    ? (row.cutting_options_bn as string[]).filter(Boolean)
+    : [];
+  const rawHighlightsBn = Array.isArray(row.nutrition_highlights_bn)
+    ? (row.nutrition_highlights_bn as string[]).filter(Boolean)
+    : [];
+
   return {
-    id: String(row.id),
+    id,
     categoryId: String(row.category_id || "cat-river-fish"),
-    categoryName: String(row.category_name || "Jamuna River Fish"),
+    categoryName: stripInlineBanglaParens(String(row.category_name || "Jamuna River Fish")),
+    categoryNameBn: seedCat?.nameBn,
     categorySlug: String(row.category_slug || "jamuna-river-fish"),
-    title: String(row.title),
-    titleBn: String(row.title_bn),
-    slug: String(row.slug),
-    shortDescription: String(row.short_description || ""),
-    description: String(row.description || ""),
-    originSource: String(row.origin_source || ""),
+    title: stripInlineBanglaParens(String(row.title || "")),
+    titleBn: String(row.title_bn || seed?.titleBn || row.title || ""),
+    slug,
+    shortDescription: stripInlineBanglaParens(String(row.short_description || "")),
+    shortDescriptionBn:
+      String(row.short_description_bn || seed?.shortDescriptionBn || "").trim() || undefined,
+    description: stripInlineBanglaParens(String(row.description || "")),
+    descriptionBn:
+      String(row.description_bn || seed?.descriptionBn || "").trim() || undefined,
+    originSource: stripInlineBanglaParens(String(row.origin_source || "")),
+    originSourceBn:
+      String(row.origin_source_bn || seed?.originSourceBn || "").trim() || undefined,
     primaryImage: String(row.primary_image || ""),
     galleryImages: Array.isArray(row.gallery_images)
       ? (row.gallery_images as string[])
@@ -174,19 +221,31 @@ function mapProductFromRow(row: Record<string, unknown>): Product {
       ? String(row.preorder_cutoff_at)
       : undefined,
     expectedDeliveryDate: row.expected_delivery_date
-      ? String(row.expected_delivery_date)
+      ? stripInlineBanglaParens(String(row.expected_delivery_date))
       : undefined,
+    expectedDeliveryDateBn:
+      String(row.expected_delivery_date_bn || seed?.expectedDeliveryDateBn || "").trim() ||
+      undefined,
     batchTargetQty: Number(row.batch_target_qty ?? 50),
     batchBookedQty: Number(row.batch_booked_qty ?? 0),
     unitType: (row.unit_type as Product["unitType"]) || "kg",
     cuttingOptions: Array.isArray(row.cutting_options)
-      ? (row.cutting_options as string[])
+      ? (row.cutting_options as string[]).map(stripInlineBanglaParens)
       : [],
+    cuttingOptionsBn:
+      rawCuttingBn.length > 0 ? rawCuttingBn : seed?.cuttingOptionsBn,
     nutritionHighlights: Array.isArray(row.nutrition_highlights)
-      ? (row.nutrition_highlights as string[])
+      ? (row.nutrition_highlights as string[]).map(stripInlineBanglaParens)
       : [],
-    seoTitle: String(row.seo_title || row.title || ""),
-    seoDescription: String(row.seo_description || row.short_description || ""),
+    nutritionHighlightsBn:
+      rawHighlightsBn.length > 0 ? rawHighlightsBn : seed?.nutritionHighlightsBn,
+    seoTitle: stripInlineBanglaParens(String(row.seo_title || row.title || "")),
+    seoTitleBn: String(row.seo_title_bn || seed?.seoTitleBn || "").trim() || undefined,
+    seoDescription: stripInlineBanglaParens(
+      String(row.seo_description || row.short_description || "")
+    ),
+    seoDescriptionBn:
+      String(row.seo_description_bn || seed?.seoDescriptionBn || "").trim() || undefined,
     searchKeywords: Array.isArray(row.search_keywords)
       ? (row.search_keywords as string[])
       : [],
@@ -194,9 +253,7 @@ function mapProductFromRow(row: Record<string, unknown>): Product {
     isActive: Boolean(row.is_active ?? true),
     rating: Number(row.rating ?? 4.95),
     reviewCount: Number(row.review_count ?? 25),
-    variants: Array.isArray(row.variants)
-      ? (row.variants as Product["variants"])
-      : [],
+    variants: mappedVariants,
     createdAt: String(row.created_at || new Date().toISOString()),
   };
 }
@@ -357,10 +414,13 @@ export function mapOrderFromRow(row: Record<string, unknown>): Order {
 }
 
 function mapCouponFromRow(row: Record<string, unknown>): Coupon {
+  const code = String(row.code);
+  const seed = INITIAL_COUPONS.find((c) => c.code.toUpperCase() === code.toUpperCase());
   return {
     id: String(row.id),
-    code: String(row.code),
+    code,
     title: String(row.title),
+    titleBn: String(row.title_bn || seed?.titleBn || "").trim() || undefined,
     discountType: (row.discount_type as Coupon["discountType"]) || "flat",
     discountValue: Number(row.discount_value ?? 0),
     minOrderAmount: Number(row.min_order_amount ?? 0),
@@ -515,7 +575,7 @@ export async function upsertProductToSupabase(
   const supabase = getSupabaseClient();
   if (!supabase) return false;
 
-  const { error } = await supabase.from("products").upsert({
+  const basePayload = {
     id: product.id,
     category_id: product.categoryId,
     category_name: product.categoryName,
@@ -546,14 +606,31 @@ export async function upsertProductToSupabase(
     variants: product.variants,
     created_at: product.createdAt,
     updated_at: new Date().toISOString(),
+  };
+
+  let { error } = await supabase.from("products").upsert({
+    ...basePayload,
+    short_description_bn: product.shortDescriptionBn || "",
+    description_bn: product.descriptionBn || "",
+    origin_source_bn: product.originSourceBn || "",
+    expected_delivery_date_bn: product.expectedDeliveryDateBn || "",
+    cutting_options_bn: product.cuttingOptionsBn || [],
+    nutrition_highlights_bn: product.nutritionHighlightsBn || [],
+    seo_title_bn: product.seoTitleBn || "",
+    seo_description_bn: product.seoDescriptionBn || "",
   });
 
+  if (error && /column.*does not exist/i.test(error.message ?? "")) {
+    ({ error } = await supabase.from("products").upsert(basePayload));
+  }
+
   if (product.variants.length > 0) {
-    await supabase.from("product_variants").upsert(
+    const varRes = await supabase.from("product_variants").upsert(
       product.variants.map((v) => ({
         id: v.id,
         product_id: product.id,
         label: v.label,
+        label_bn: v.labelBn || "",
         weight_grams: v.weightGrams,
         price: v.price,
         compare_at_price: v.compareAtPrice || null,
@@ -561,6 +638,20 @@ export async function upsertProductToSupabase(
         is_default: v.isDefault,
       }))
     );
+    if (varRes.error && /column.*does not exist/i.test(varRes.error.message ?? "")) {
+      await supabase.from("product_variants").upsert(
+        product.variants.map((v) => ({
+          id: v.id,
+          product_id: product.id,
+          label: v.label,
+          weight_grams: v.weightGrams,
+          price: v.price,
+          compare_at_price: v.compareAtPrice || null,
+          stock_qty: v.stockQty,
+          is_default: v.isDefault,
+        }))
+      );
+    }
   }
 
   return !error;
@@ -584,7 +675,7 @@ export async function upsertCategoryToSupabase(
   const supabase = getSupabaseClient();
   if (!supabase) return false;
 
-  const { error } = await supabase.from("categories").upsert({
+  const basePayload = {
     id: category.id,
     name: category.name,
     name_bn: category.nameBn,
@@ -594,7 +685,17 @@ export async function upsertCategoryToSupabase(
     badge_text: category.badgeText || null,
     sort_order: category.sortOrder ?? 0,
     is_active: category.isActive !== false,
+  };
+
+  let { error } = await supabase.from("categories").upsert({
+    ...basePayload,
+    description_bn: category.descriptionBn || "",
+    badge_text_bn: category.badgeTextBn || "",
   });
+
+  if (error && /column.*does not exist/i.test(error.message ?? "")) {
+    ({ error } = await supabase.from("categories").upsert(basePayload));
+  }
 
   return !error;
 }
@@ -620,7 +721,7 @@ export async function upsertCouponToSupabase(coupon: Coupon): Promise<boolean> {
     id: coupon.id,
     code: coupon.code,
     title: coupon.title,
-    title_bn: coupon.title,
+    title_bn: coupon.titleBn || coupon.title,
     description: coupon.title,
     discount_type: coupon.discountType,
     discount_value: coupon.discountValue,

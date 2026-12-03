@@ -3,7 +3,7 @@
  *
  * Professional, Anti-Hacker, Client-Side Digital Receipt & Invoice Engine.
  * Supports:
- *   1. Vector SVG & High-Res 2x Retina Canvas Rendering
+ *   1. Vector SVG & High-Res 2x Retina Canvas Rendering (EN & BN with font loading)
  *   2. Company Logo Watermark embedded seamlessly in background
  *   3. Digital QR Code Verification & SHA-256 Anti-Tamper Fingerprint
  *   4. Instant PNG Download, Standalone Portable HTML Download, and Clean A4/POS Print
@@ -12,10 +12,50 @@
 import { Order, SiteSettings } from "@/types";
 import { maskAddress, maskPhoneNumber } from "@/lib/security";
 import { generateQrMatrix } from "./qrGenerator";
+import type { Locale } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
+import {
+  formatDateTime,
+  formatPhoneDisplay,
+  formatPrice,
+  toLocaleDigits,
+} from "@/i18n/format";
+import { pickText } from "@/i18n/pick";
 
 const BRAND_DARK_GREEN = "#0F3D2E";
 const BRAND_CRIMSON_RED = "#C83E2B";
 const BRAND_BG_LIGHT = "#FAF8F5";
+
+function escapeHtml(input: string): string {
+  return String(input)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getOrderStatusLabel(status: Order["orderStatus"], locale: Locale): string {
+  const dict = getDictionary(locale).tracking.orderStatuses;
+  return dict[status] ?? status.toUpperCase();
+}
+
+function getPaymentStatusLabel(
+  status: Order["paymentStatus"],
+  locale: Locale
+): string {
+  const dict = getDictionary(locale).tracking.paymentStatuses;
+  return dict[status] ?? status.replace("_", " ").toUpperCase();
+}
+
+function getPaymentMethodLabel(order: Order, locale: Locale): string {
+  const methods = getDictionary(locale).tracking.paymentMethods;
+  if (order.paymentMethod === "qr_pay") {
+    const channel = (order.manualPayChannel || "MFS").toUpperCase();
+    return `${methods.qr_pay} (${channel})`;
+  }
+  return methods[order.paymentMethod] ?? order.paymentMethod.toUpperCase();
+}
 
 /**
  * Generates a deterministic, tamper-evident 12-character verification fingerprint for an order receipt.
@@ -52,11 +92,50 @@ export async function generateReceiptVerificationHash(
  */
 export async function renderReceiptToCanvas(
   order: Order,
-  settings: SiteSettings
+  settings: SiteSettings,
+  locale: Locale = "en"
 ): Promise<HTMLCanvasElement> {
+  // Ensure web fonts (including Hind Siliguri for Bangla) are ready before drawing
+  if (typeof document !== "undefined" && document.fonts?.ready) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // Proceed with fallback fonts
+    }
+  }
+
+  const t = getDictionary(locale).tracking.receipt;
+  const sansFont =
+    locale === "bn"
+      ? '"Hind Siliguri", "Noto Sans Bengali", sans-serif'
+      : '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+  const monoFont =
+    locale === "bn"
+      ? '"Hind Siliguri", monospace'
+      : '"JetBrains Mono", ui-monospace, monospace';
+
+  const brandName =
+    locale === "bn"
+      ? settings.brandNameBn || "সাধ্যের বাজার"
+      : settings.brandNameEn || "Sadhyer Bazar";
+  const brandParts = brandName.trim().split(/\s+/);
+  const brandSlogan =
+    locale === "bn"
+      ? settings.sloganBn || "গ্রামের পণ্য শহরে, আপনার ঘরে"
+      : settings.sloganEn || "Village Freshness in the City, at Your Home";
+  const supportPhoneDisplay = formatPhoneDisplay(
+    settings.supportPhone || "01713477780",
+    locale
+  );
+  const whatsappDisplay = formatPhoneDisplay(
+    settings.whatsappNumber || "01713477780",
+    locale
+  );
+
   const canvas = document.createElement("canvas");
   const width = 1200;
-  const height = 1750;
+  const extraRowsHeight = Math.max(0, order.items.length - 6) * 44;
+  const height = 1750 + extraRowsHeight;
   canvas.width = width;
   canvas.height = height;
 
@@ -100,17 +179,17 @@ export async function renderReceiptToCanvas(
 
   // Watermark emblem text
   ctx.fillStyle = "rgba(15, 61, 46, 0.055)";
-  ctx.font = "bold 78px sans-serif";
+  ctx.font = `bold 64px ${sansFont}`;
   ctx.textAlign = "center";
-  ctx.fillText("সাধ্যের বাজার", 0, -25);
+  ctx.fillText(brandName, 0, -18);
 
   ctx.fillStyle = "rgba(200, 62, 43, 0.045)";
-  ctx.font = "bold 38px sans-serif";
-  ctx.fillText("Sadhyer Bazar", 0, 30);
+  ctx.font = `bold 24px ${sansFont}`;
+  ctx.fillText(t.watermarkSub, 0, 28);
 
   ctx.fillStyle = "rgba(15, 61, 46, 0.045)";
-  ctx.font = "bold 20px sans-serif";
-  ctx.fillText("ORIGINAL OFFICIAL INVOICE • গ্রামের পণ্য শহরে, আপনার ঘরে", 0, 75);
+  ctx.font = `bold 18px ${sansFont}`;
+  ctx.fillText(brandSlogan, 0, 66);
   ctx.restore();
 
   // ---------------------------------------------------------------------------
@@ -137,41 +216,33 @@ export async function renderReceiptToCanvas(
   ctx.fill();
 
   ctx.fillStyle = BRAND_DARK_GREEN;
-  ctx.font = "bold 15px sans-serif";
+  ctx.font = `bold 13px ${sansFont}`;
   ctx.textAlign = "center";
-  ctx.fillText("সাধ্যের", logoX, logoY + 7);
+  ctx.fillText(brandParts[0] || brandName, logoX, logoY + 7);
 
   ctx.fillStyle = BRAND_CRIMSON_RED;
-  ctx.font = "bold 13px sans-serif";
-  ctx.fillText("বাজার", logoX, logoY + 23);
+  ctx.font = `bold 12px ${sansFont}`;
+  ctx.fillText(brandParts.slice(1).join(" ") || "", logoX, logoY + 23);
 
   // Title & Tagline
   ctx.textAlign = "left";
   ctx.fillStyle = BRAND_DARK_GREEN;
-  ctx.font = "900 36px sans-serif";
-  ctx.fillText("সাধ্যের বাজার", startX + 90, cursorY + 28);
-
-  ctx.fillStyle = BRAND_CRIMSON_RED;
-  ctx.font = "800 32px sans-serif";
-  ctx.fillText(" (Sadhyer Bazar)", startX + 300, cursorY + 28);
+  ctx.font = `900 34px ${sansFont}`;
+  ctx.fillText(brandName, startX + 90, cursorY + 28);
 
   ctx.fillStyle = "#57534E";
-  ctx.font = "bold 15px sans-serif";
-  ctx.fillText(
-    "গ্রামের পণ্য শহরে, আপনার ঘরে — Village Freshness in the City, at Your Home",
-    startX + 92,
-    cursorY + 54
-  );
+  ctx.font = `bold 15px ${sansFont}`;
+  ctx.fillText(brandSlogan, startX + 92, cursorY + 54);
 
   ctx.fillStyle = "#78716C";
-  ctx.font = "normal 13px sans-serif";
+  ctx.font = `normal 13px ${sansFont}`;
   ctx.fillText(
-    "ঢাকা প্রধান কার্যালয়: বাড়ি ৯০, রোড ২, ব্লক এ, নিকেতন, গুলশান, ঢাকা-১২১২ • ঘাট হাব: ধুনট, বগুড়া",
+    `${t.dhakaOfficeLabel} ${t.dhakaOfficeAddress} • ${t.ruralHubShort}`,
     startX + 92,
     cursorY + 76
   );
   ctx.fillText(
-    `হটলাইন: ${settings.supportPhone || "01713477780"} • WhatsApp: ${settings.whatsappNumber || "01713477780"} • ওয়েবসাইট: sadhyerbazar.com`,
+    `${t.hotlineLabel} ${supportPhoneDisplay} • WhatsApp: ${whatsappDisplay} • ${t.websiteLabel} sadhyerbazar.com`,
     startX + 92,
     cursorY + 96
   );
@@ -186,22 +257,19 @@ export async function renderReceiptToCanvas(
   ctx.fillStyle = BRAND_DARK_GREEN;
   ctx.fillRect(width - 340, cursorY - 5, 270, 28);
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "900 13px sans-serif";
+  ctx.font = `900 13px ${sansFont}`;
   ctx.textAlign = "center";
-  ctx.fillText("OFFICIAL TAX INVOICE / চালান", width - 205, cursorY + 14);
+  ctx.fillText(t.invoiceBadge, width - 205, cursorY + 14);
 
   ctx.textAlign = "center";
   ctx.fillStyle = BRAND_CRIMSON_RED;
-  ctx.font = "900 18px monospace";
+  ctx.font = '900 18px "JetBrains Mono", monospace';
   ctx.fillText(order.orderCode, width - 205, cursorY + 54);
 
   ctx.fillStyle = "#44403C";
-  ctx.font = "bold 12px sans-serif";
-  const formattedDate = new Date(order.createdAt).toLocaleString("en-BD", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-  ctx.fillText(`তারিখ: ${formattedDate}`, width - 205, cursorY + 78);
+  ctx.font = `bold 12px ${sansFont}`;
+  const formattedDate = formatDateTime(order.createdAt, locale);
+  ctx.fillText(`${t.dateLabel} ${formattedDate}`, width - 205, cursorY + 78);
 
   // Horizontal divider
   cursorY += 135;
@@ -225,68 +293,69 @@ export async function renderReceiptToCanvas(
   // Left col: Customer info
   ctx.textAlign = "left";
   ctx.fillStyle = BRAND_DARK_GREEN;
-  ctx.font = "900 12px sans-serif";
-  ctx.fillText("গ্রাহকের তথ্য (BILLED & SHIPPED TO)", 90, cursorY + 25);
+  ctx.font = `900 12px ${sansFont}`;
+  ctx.fillText(t.billedToHeading.toUpperCase(), 90, cursorY + 25);
 
   ctx.fillStyle = "#1C1917";
-  ctx.font = "bold 17px sans-serif";
+  ctx.font = `bold 17px ${sansFont}`;
   ctx.fillText(order.customerName, 90, cursorY + 50);
 
   ctx.fillStyle = "#44403C";
-  ctx.font = "normal 14px sans-serif";
+  ctx.font = `normal 14px ${sansFont}`;
   const maskedPhone = order.customerPhone.includes("*")
     ? order.customerPhone
     : maskPhoneNumber(order.customerPhone);
-  ctx.fillText(`মোবাইল: ${maskedPhone}`, 90, cursorY + 73);
+  ctx.fillText(
+    `${t.mobileLabel} ${formatPhoneDisplay(maskedPhone, locale)}`,
+    90,
+    cursorY + 73
+  );
 
   const cleanAddr = order.customerAddress.includes("*")
     ? order.customerAddress
     : maskAddress(order.customerAddress, order.customerDistrict);
-  ctx.fillText(`ঠিকানা: ${cleanAddr}`, 90, cursorY + 95);
+  ctx.fillText(`${t.addressLabel} ${cleanAddr}`, 90, cursorY + 95);
 
-  ctx.font = "bold 12px sans-serif";
+  ctx.font = `bold 12px ${sansFont}`;
   ctx.fillStyle = "#059669";
-  ctx.fillText(
-    `ডেলিভারি এলাকা: ${order.deliveryZone === "inside_dhaka" ? "ঢাকা শহর (Inside Dhaka - ৳100)" : "ঢাকার বাইরে (Outside Dhaka - ৳130)"}`,
-    90,
-    cursorY + 116
-  );
+  const zoneText =
+    order.deliveryZone === "inside_dhaka"
+      ? `${t.insideDhakaZone} (${formatPrice(settings.insideDhakaFee, locale)})`
+      : `${t.outsideDhakaZone} (${formatPrice(settings.outsideDhakaFee, locale)})`;
+  ctx.fillText(`${t.zoneLabel} ${zoneText}`, 90, cursorY + 116);
 
   // Right col: Order Status & Rider info
   const rightColX = width / 2 + 40;
   ctx.fillStyle = BRAND_DARK_GREEN;
-  ctx.font = "900 12px sans-serif";
-  ctx.fillText("ডেলিভারি ও পেমেন্ট বিবরণী", rightColX, cursorY + 25);
+  ctx.font = `900 12px ${sansFont}`;
+  ctx.fillText(t.orderDetailsHeading.toUpperCase(), rightColX, cursorY + 25);
 
   ctx.fillStyle = "#1C1917";
-  ctx.font = "bold 14px sans-serif";
-  ctx.fillText(`অর্ডার স্ট্যাটাস: ${order.orderStatus.toUpperCase()}`, rightColX, cursorY + 50);
-
-  const methodLabel =
-    order.paymentMethod === "qr_pay"
-      ? `BANGLA QR (${order.manualPayChannel || "MFS"}`.toUpperCase() + ")"
-      : order.paymentMethod.toUpperCase();
-  const statusLabel =
-    order.paymentStatus === "review_pending"
-      ? "REVIEW PENDING"
-      : order.paymentStatus.replace("_", " ").toUpperCase();
-
+  ctx.font = `bold 14px ${sansFont}`;
   ctx.fillText(
-    `পেমেন্ট মাধ্যম: ${methodLabel} (${statusLabel})`,
+    `${t.orderStatusLabel} ${getOrderStatusLabel(order.orderStatus, locale)}`,
+    rightColX,
+    cursorY + 50
+  );
+
+  const methodLabel = getPaymentMethodLabel(order, locale);
+  const statusLabel = getPaymentStatusLabel(order.paymentStatus, locale);
+  ctx.fillText(
+    `${t.paymentMethodLabel} ${methodLabel} (${statusLabel})`,
     rightColX,
     cursorY + 73
   );
 
-  if (order.courierName) {
-    ctx.fillText(`কুরিয়ার/রাইডার: ${order.courierName}`, rightColX, cursorY + 95);
-  } else {
-    ctx.fillText("কুরিয়ার: নিজস্ব কোল্ড-চেইন এক্সপ্রেস ভ্যান", rightColX, cursorY + 95);
-  }
+  ctx.fillText(
+    `${t.courierLabel} ${order.courierName || t.defaultCourier}`,
+    rightColX,
+    cursorY + 95
+  );
 
   if (order.hasPreorderItems) {
     ctx.fillStyle = "#9A3412";
-    ctx.font = "bold 13px sans-serif";
-    ctx.fillText("★ প্রি-অর্ডার ক্যাচ: যমুনা নদী থেকে তাজা সংগ্রহ", rightColX, cursorY + 116);
+    ctx.font = `bold 13px ${sansFont}`;
+    ctx.fillText(`★ ${t.preorderNote}`, rightColX, cursorY + 116);
   }
 
   // ---------------------------------------------------------------------------
@@ -309,17 +378,17 @@ export async function renderReceiptToCanvas(
   ctx.fillRect(70, tableTop, tableWidth, 36);
 
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "bold 12px sans-serif";
+  ctx.font = `bold 12px ${sansFont}`;
   ctx.textAlign = "center";
-  ctx.fillText("#", 97, tableTop + 23);
+  ctx.fillText(t.tableColNum, 97, tableTop + 23);
   ctx.textAlign = "left";
-  ctx.fillText("পণ্যের বিবরণ (ITEM & PREPARATION)", colX.desc, tableTop + 23);
+  ctx.fillText(t.tableColItem, colX.desc, tableTop + 23);
   ctx.textAlign = "center";
-  ctx.fillText("প্যাক সাইজ", colX.variant + 60, tableTop + 23);
-  ctx.fillText("পরিমাণ", colX.qty + 35, tableTop + 23);
+  ctx.fillText(t.tableColPack, colX.variant + 60, tableTop + 23);
+  ctx.fillText(t.tableColQty, colX.qty + 35, tableTop + 23);
   ctx.textAlign = "right";
-  ctx.fillText("একক মূল্য", colX.unit + 80, tableTop + 23);
-  ctx.fillText("মোট টাকা", width - 85, tableTop + 23);
+  ctx.fillText(t.tableColUnit, colX.unit + 80, tableTop + 23);
+  ctx.fillText(t.tableColTotal, width - 85, tableTop + 23);
 
   cursorY += 36;
 
@@ -329,7 +398,7 @@ export async function renderReceiptToCanvas(
     ctx.fillStyle = idx % 2 === 0 ? "#FFFFFF" : "#F9F9F8";
     ctx.fillRect(70, cursorY, tableWidth, rowHeight);
 
-    // Row border bottom
+    // Row border
     ctx.strokeStyle = "#E7E5E4";
     ctx.lineWidth = 1;
     ctx.strokeRect(70, cursorY, tableWidth, rowHeight);
@@ -347,44 +416,55 @@ export async function renderReceiptToCanvas(
     ctx.stroke();
 
     ctx.fillStyle = "#44403C";
-    ctx.font = "bold 13px monospace";
+    ctx.font = `bold 13px ${monoFont}`;
     ctx.textAlign = "center";
-    ctx.fillText(String(idx + 1), 97, cursorY + 27);
+    ctx.fillText(toLocaleDigits(idx + 1, locale), 97, cursorY + 27);
 
-    // Product Title
+    // Product Title (strictly active locale)
     ctx.textAlign = "left";
     ctx.fillStyle = "#1C1917";
-    ctx.font = "bold 14px sans-serif";
-    const titleText = item.productTitleBn || item.productTitle;
+    ctx.font = `bold 14px ${sansFont}`;
+    const titleText = pickText(locale, item.productTitle, item.productTitleBn);
     ctx.fillText(titleText, colX.desc, cursorY + 20);
 
-    // Cut preference / subline
-    ctx.fillStyle = item.cuttingPreference ? "#059669" : "#78716C";
-    ctx.font = "bold 11px sans-serif";
-    const subText = item.cuttingPreference
-      ? `কাটিং: ${item.cuttingPreference}`
-      : item.productTitle;
-    ctx.fillText(subText, colX.desc, cursorY + 36);
+    // Cut preference subline
+    if (item.cuttingPreference) {
+      ctx.fillStyle = "#059669";
+      ctx.font = `bold 11px ${sansFont}`;
+      ctx.fillText(
+        `${t.cuttingPrefix} ${item.cuttingPreference}`,
+        colX.desc,
+        cursorY + 36
+      );
+    }
 
     // Variant
     ctx.textAlign = "center";
     ctx.fillStyle = "#292524";
-    ctx.font = "normal 12px sans-serif";
+    ctx.font = `normal 12px ${sansFont}`;
     ctx.fillText(item.variantLabel, colX.variant + 60, cursorY + 27);
 
     // Quantity
-    ctx.font = "bold 14px monospace";
-    ctx.fillText(String(item.quantity), colX.qty + 35, cursorY + 27);
+    ctx.font = `bold 14px ${monoFont}`;
+    ctx.fillText(
+      toLocaleDigits(item.quantity, locale),
+      colX.qty + 35,
+      cursorY + 27
+    );
 
     // Unit Price
     ctx.textAlign = "right";
-    ctx.font = "normal 14px monospace";
-    ctx.fillText(`৳${item.unitPrice.toLocaleString()}`, colX.unit + 80, cursorY + 27);
+    ctx.font = `normal 14px ${monoFont}`;
+    ctx.fillText(
+      formatPrice(item.unitPrice, locale),
+      colX.unit + 80,
+      cursorY + 27
+    );
 
     // Line Total
-    ctx.font = "900 15px monospace";
+    ctx.font = `900 15px ${monoFont}`;
     ctx.fillStyle = "#1C1917";
-    ctx.fillText(`৳${item.lineTotal.toLocaleString()}`, width - 85, cursorY + 27);
+    ctx.fillText(formatPrice(item.lineTotal, locale), width - 85, cursorY + 27);
 
     cursorY += rowHeight;
   });
@@ -403,17 +483,17 @@ export async function renderReceiptToCanvas(
   ctx.strokeRect(70, summaryTop, 500, 240);
 
   ctx.fillStyle = BRAND_DARK_GREEN;
-  ctx.font = "900 13px sans-serif";
+  ctx.font = `900 13px ${sansFont}`;
   ctx.textAlign = "left";
-  ctx.fillText("গুণগত মান ও ডিজিটাল সিকিউরিটি ভেরিফিকেশন", 90, summaryTop + 28);
+  ctx.fillText(t.qualityHeading, 90, summaryTop + 28);
 
   ctx.fillStyle = "#4B5563";
-  ctx.font = "normal 12px sans-serif";
-  ctx.fillText("সাধ্যের বাজারের দেশি মাছ ও দুগ্ধজাত পণ্য শতভাগ কেমিক্যালমুক্ত।", 90, summaryTop + 50);
-  ctx.fillText("তাপমাত্রা ০°–৪°C নিয়ন্ত্রণে নিজস্ব কোল্ড-চেইন বক্সে ডেলিভারিকৃত।", 90, summaryTop + 70);
+  ctx.font = `normal 11.5px ${sansFont}`;
+  ctx.fillText(t.qualityDescLine1, 90, summaryTop + 50, 460);
+  ctx.fillText(t.qualityDescLine2, 90, summaryTop + 70, 460);
 
-  // Draw QR Code
-  const qrVerificationUrl = `https://sadhyerbazar.com/track-order?code=${encodeURIComponent(order.orderCode)}`;
+  // Draw QR Code pointing to localized track-order URL
+  const qrVerificationUrl = `https://sadhyerbazar.com/${locale}/track-order?code=${encodeURIComponent(order.orderCode)}`;
   const qrMatrix = generateQrMatrix(qrVerificationUrl);
   const qrSize = 100;
   const qrX = 90;
@@ -426,7 +506,12 @@ export async function renderReceiptToCanvas(
   for (let r = 0; r < qrMatrix.length; r++) {
     for (let c = 0; c < qrMatrix[r].length; c++) {
       if (qrMatrix[r][c]) {
-        ctx.fillRect(qrX + c * cellSize, qrY + r * cellSize, cellSize + 0.3, cellSize + 0.3);
+        ctx.fillRect(
+          qrX + c * cellSize,
+          qrY + r * cellSize,
+          cellSize + 0.3,
+          cellSize + 0.3
+        );
       }
     }
   }
@@ -439,17 +524,25 @@ export async function renderReceiptToCanvas(
   );
 
   ctx.fillStyle = BRAND_DARK_GREEN;
-  ctx.font = "bold 12px sans-serif";
-  ctx.fillText("স্ক্যান করে রসিদ যাচাই করুন", qrX + qrSize + 16, qrY + 22);
+  ctx.font = `bold 12px ${sansFont}`;
+  ctx.fillText(t.digitalVerifyTitle, qrX + qrSize + 16, qrY + 22);
 
   ctx.fillStyle = "#6B7280";
-  ctx.font = "normal 11px sans-serif";
-  ctx.fillText("স্মার্টফোন দিয়ে QR স্ক্যান করলেই লাইভ", qrX + qrSize + 16, qrY + 42);
-  ctx.fillText("ট্র্যাকিং ও চালান সত্যতা নিশ্চিত হবে।", qrX + qrSize + 16, qrY + 60);
+  ctx.font = `normal 11px ${sansFont}`;
+  ctx.fillText(t.scanToVerify, qrX + qrSize + 16, qrY + 42);
+  ctx.fillText(
+    `sadhyerbazar.com/${locale}/track-order`,
+    qrX + qrSize + 16,
+    qrY + 60
+  );
 
   ctx.fillStyle = "#15803D";
-  ctx.font = "bold 11px monospace";
-  ctx.fillText(`SECURITY HASH: ${verificationHash}`, qrX + qrSize + 16, qrY + 84);
+  ctx.font = 'bold 11px "JetBrains Mono", monospace';
+  ctx.fillText(
+    `${t.securityHashLabel} ${verificationHash}`,
+    qrX + qrSize + 16,
+    qrY + 84
+  );
 
   // Authenticity Circular Stamp
   const stampX = 505;
@@ -461,11 +554,11 @@ export async function renderReceiptToCanvas(
   ctx.stroke();
 
   ctx.fillStyle = "#059669";
-  ctx.font = "900 9px sans-serif";
+  ctx.font = `900 9px ${sansFont}`;
   ctx.textAlign = "center";
-  ctx.fillText("100% PURE", stampX, stampY - 14);
-  ctx.fillText("COLD-CHAIN", stampX, stampY);
-  ctx.fillText("CERTIFIED", stampX, stampY + 14);
+  ctx.fillText(t.stampLine1, stampX, stampY - 14);
+  ctx.fillText(t.stampLine2, stampX, stampY);
+  ctx.fillText(t.stampLine3, stampX, stampY + 14);
 
   // Right Card: Financial Ledger
   const rightCardX = 590;
@@ -485,31 +578,31 @@ export async function renderReceiptToCanvas(
   ) => {
     ctx.textAlign = "left";
     ctx.fillStyle = color;
-    ctx.font = isBold ? "bold 14px sans-serif" : "normal 14px sans-serif";
+    ctx.font = isBold ? `bold 14px ${sansFont}` : `normal 14px ${sansFont}`;
     ctx.fillText(label, rightCardX + 20, ledgerY);
 
     ctx.textAlign = "right";
-    ctx.font = isBold ? "900 15px monospace" : "bold 14px monospace";
+    ctx.font = isBold ? `900 15px ${monoFont}` : `bold 14px ${monoFont}`;
     ctx.fillText(val, width - 90, ledgerY);
     ledgerY += 26;
   };
 
-  drawLedgerLine("পণ্য উপমোট (Subtotal):", `৳${order.subtotal.toLocaleString()}`);
+  drawLedgerLine(t.subtotalLabel, formatPrice(order.subtotal, locale));
 
   if (order.discountAmount > 0) {
     drawLedgerLine(
-      `ডিসকাউন্ট ${order.couponCode ? `(${order.couponCode})` : ""}:`,
-      `- ৳${order.discountAmount.toLocaleString()}`,
+      `${t.discountLabel}${order.couponCode ? ` (${order.couponCode})` : ""}:`,
+      `- ${formatPrice(order.discountAmount, locale)}`,
       "#047857"
     );
   }
 
-  drawLedgerLine("কোল্ড-চেইন ডেলিভারি চার্জ:", `৳${order.deliveryCharge.toLocaleString()}`);
+  drawLedgerLine(t.deliveryLabel, formatPrice(order.deliveryCharge, locale));
 
   if (order.weightAdjustmentAmount && order.weightAdjustmentAmount !== 0) {
     drawLedgerLine(
-      "ডিজিটাল স্কেল সমন্বয়:",
-      `${order.weightAdjustmentAmount > 0 ? "+" : ""}৳${order.weightAdjustmentAmount.toLocaleString()}`,
+      t.scaleLabel,
+      formatPrice(order.weightAdjustmentAmount, locale, { signed: true }),
       "#B45309"
     );
   }
@@ -521,9 +614,19 @@ export async function renderReceiptToCanvas(
   ctx.lineTo(width - 90, ledgerY - 14);
   ctx.stroke();
 
-  drawLedgerLine("সর্বমোট ইনভয়েস মূল্য:", `৳${order.totalAmount.toLocaleString()}`, "#1C1917", true);
+  drawLedgerLine(
+    t.invoiceTotalLabel,
+    formatPrice(order.totalAmount, locale),
+    "#1C1917",
+    true
+  );
 
-  drawLedgerLine("অগ্রিম পরিশোধিত (Paid):", `- ৳${order.advancePaid.toLocaleString()}`, "#059669", true);
+  drawLedgerLine(
+    t.advancePaidLabel,
+    `- ${formatPrice(order.advancePaid, locale)}`,
+    "#059669",
+    true
+  );
 
   // Final Due Total
   ctx.fillStyle = "#FEE2E2";
@@ -533,12 +636,12 @@ export async function renderReceiptToCanvas(
 
   ctx.textAlign = "left";
   ctx.fillStyle = BRAND_CRIMSON_RED;
-  ctx.font = "900 15px sans-serif";
-  ctx.fillText("বকেয়া দেয় টাকা (Due):", rightCardX + 25, ledgerY + 12);
+  ctx.font = `900 15px ${sansFont}`;
+  ctx.fillText(t.dueOnDeliveryLabel, rightCardX + 25, ledgerY + 12);
 
   ctx.textAlign = "right";
-  ctx.font = "900 18px monospace";
-  ctx.fillText(`৳${order.dueAmount.toLocaleString()}`, width - 95, ledgerY + 12);
+  ctx.font = `900 18px ${monoFont}`;
+  ctx.fillText(formatPrice(order.dueAmount, locale), width - 95, ledgerY + 12);
 
   // ---------------------------------------------------------------------------
   // 6. Bottom Signatures & Legal Disclaimer
@@ -557,15 +660,15 @@ export async function renderReceiptToCanvas(
   ctx.stroke();
   ctx.textAlign = "center";
   ctx.fillStyle = "#57534E";
-  ctx.font = "normal 12px sans-serif";
-  ctx.fillText("গ্রাহকের স্বাক্ষর (Customer Signature)", 210, cursorY + 58);
+  ctx.font = `normal 12px ${sansFont}`;
+  ctx.fillText(t.customerSignature, 210, cursorY + 58);
 
   // Authorized signature
   ctx.beginPath();
   ctx.moveTo(width - 310, cursorY + 40);
   ctx.lineTo(width - 110, cursorY + 40);
   ctx.stroke();
-  ctx.fillText("অনুমোদিত কর্তৃপক্ষ (Sadhyer Bazar Authority)", width - 210, cursorY + 58);
+  ctx.fillText(t.authoritySignature, width - 210, cursorY + 58);
   ctx.setLineDash([]);
 
   // Final footer bar
@@ -577,14 +680,10 @@ export async function renderReceiptToCanvas(
 
   ctx.textAlign = "center";
   ctx.fillStyle = "#57534E";
-  ctx.font = "normal 11.5px sans-serif";
+  ctx.font = `normal 11.5px ${sansFont}`;
+  ctx.fillText(t.footerLine1, width / 2, cursorY + 22);
   ctx.fillText(
-    "ডেলিভারি পাওয়ার পর পণ্য ও ওজন যাচাই করে নিন। এটি একটি সিস্টেম জেনারেটেড ডিজিটাল ইনভয়েস ও ক্যাশ মেমো।",
-    width / 2,
-    cursorY + 22
-  );
-  ctx.fillText(
-    `ধন্যবাদ! সাধ্যের বাজার — গ্রামের পণ্য শহরে, আপনার ঘরে। কাস্টমার কেয়ার: ${settings.supportPhone || "01713477780-81"}`,
+    `${t.footerThankYouPrefix} ${brandName} — ${brandSlogan}. ${t.helplinePrefix} ${supportPhoneDisplay}`,
     width / 2,
     cursorY + 38
   );
@@ -597,9 +696,10 @@ export async function renderReceiptToCanvas(
  */
 export async function downloadReceiptAsImage(
   order: Order,
-  settings: SiteSettings
+  settings: SiteSettings,
+  locale: Locale = "en"
 ): Promise<void> {
-  const canvas = await renderReceiptToCanvas(order, settings);
+  const canvas = await renderReceiptToCanvas(order, settings, locale);
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob((b) => resolve(b), "image/png", 1.0)
   );
@@ -608,7 +708,7 @@ export async function downloadReceiptAsImage(
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `Sadhyer-Bazar-Receipt-${order.orderCode}.png`;
+  link.download = `Sadhyer-Bazar-Receipt-${order.orderCode}-${locale}.png`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -620,30 +720,48 @@ export async function downloadReceiptAsImage(
  */
 export async function downloadReceiptAsHtml(
   order: Order,
-  settings: SiteSettings
+  settings: SiteSettings,
+  locale: Locale = "en"
 ): Promise<void> {
-  const formattedDate = new Date(order.createdAt).toLocaleString("en-BD", {
-    dateStyle: "full",
-    timeStyle: "short",
-  });
+  const t = getDictionary(locale).tracking.receipt;
+  const formattedDate = formatDateTime(order.createdAt, locale);
   const verificationHash = await generateReceiptVerificationHash(
     order.orderCode,
     order.totalAmount,
     order.customerPhone
   );
 
+  const brandName =
+    locale === "bn"
+      ? settings.brandNameBn || "সাধ্যের বাজার"
+      : settings.brandNameEn || "Sadhyer Bazar";
+  const brandSlogan =
+    locale === "bn"
+      ? settings.sloganBn || "গ্রামের পণ্য শহরে, আপনার ঘরে"
+      : settings.sloganEn || "Village Freshness in the City, at Your Home";
+  const supportPhoneDisplay = formatPhoneDisplay(
+    settings.supportPhone || "01713477780",
+    locale
+  );
+  const maskedPhone = order.customerPhone.includes("*")
+    ? order.customerPhone
+    : maskPhoneNumber(order.customerPhone);
+  const maskedAddr = order.customerAddress.includes("*")
+    ? order.customerAddress
+    : maskAddress(order.customerAddress, order.customerDistrict);
+
   const htmlContent = `<!DOCTYPE html>
-<html lang="bn">
+<html lang="${locale}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Official Receipt #${order.orderCode} — Sadhyer Bazar</title>
+  <title>${escapeHtml(t.modalTitle)} #${escapeHtml(order.orderCode)} — ${escapeHtml(brandName)}</title>
   <style>
     @page { size: A4; margin: 12mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hind Siliguri", sans-serif; background: #FAF8F5; color: #1C1917; padding: 20px; }
+    body { font-family: ${locale === "bn" ? '"Hind Siliguri", "Noto Sans Bengali", sans-serif' : '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'}; background: #FAF8F5; color: #1C1917; padding: 20px; }
     .receipt-container { max-width: 820px; margin: 0 auto; background: #FFF; padding: 36px; border: 1px solid #E7E5E4; border-radius: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); position: relative; overflow: hidden; }
-    .watermark { position: absolute; top: 52%; left: 50%; transform: translate(-50%, -50%) rotate(-12deg); opacity: 0.055; pointer-events: none; text-align: center; font-size: 80px; font-weight: 900; color: #0F3D2E; z-index: 1; user-select: none; }
+    .watermark { position: absolute; top: 52%; left: 50%; transform: translate(-50%, -50%) rotate(-12deg); opacity: 0.055; pointer-events: none; text-align: center; font-size: 68px; font-weight: 900; color: #0F3D2E; z-index: 1; user-select: none; }
     .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0F3D2E; padding-bottom: 20px; position: relative; z-index: 2; }
     .brand-title { font-size: 26px; font-weight: 900; color: #0F3D2E; }
     .brand-sub { font-size: 13px; font-weight: bold; color: #57534E; margin-top: 2px; }
@@ -664,48 +782,48 @@ export async function downloadReceiptAsHtml(
 </head>
 <body>
   <div class="receipt-container">
-    <div class="watermark">সাধ্যের বাজার<br><span style="font-size:36px">Sadhyer Bazar</span></div>
-    
+    <div class="watermark">${escapeHtml(brandName)}<br><span style="font-size:26px">${escapeHtml(t.watermarkSub)}</span></div>
+
     <div class="header">
       <div>
-        <h1 class="brand-title">সাধ্যের বাজার (Sadhyer Bazar)</h1>
-        <p class="brand-sub">গ্রামের পণ্য শহরে, আপনার ঘরে — Village Freshness in the City, at Your Home</p>
+        <h1 class="brand-title">${escapeHtml(brandName)}</h1>
+        <p class="brand-sub">${escapeHtml(brandSlogan)}</p>
         <p class="brand-meta">
-          ঢাকা অফিস: বাড়ি ৯০, রোড ২, ব্লক এ, নিকেতন, গুলশান, ঢাকা-১২১২ • ঘাট হাব: ধুনট, বগুড়া<br>
-          হটলাইন: ${settings.supportPhone || "01713477780"} • ওয়েবসাইট: sadhyerbazar.com
+          ${escapeHtml(t.dhakaOfficeLabel)} ${escapeHtml(t.dhakaOfficeAddress)} • ${escapeHtml(t.ruralHubShort)}<br>
+          ${escapeHtml(t.hotlineLabel)} ${escapeHtml(supportPhoneDisplay)} • ${escapeHtml(t.websiteLabel)} sadhyerbazar.com
         </p>
       </div>
       <div style="text-align: right;">
-        <span class="invoice-badge">OFFICIAL RECEIPT / চালান</span>
-        <p class="order-code">${order.orderCode}</p>
-        <p style="font-size: 11px; color: #78716C; margin-top: 4px;">তারিখ: ${formattedDate}</p>
+        <span class="invoice-badge">${escapeHtml(t.invoiceBadge)}</span>
+        <p class="order-code">${escapeHtml(order.orderCode)}</p>
+        <p style="font-size: 11px; color: #78716C; margin-top: 4px;">${escapeHtml(t.dateLabel)} ${escapeHtml(formattedDate)}</p>
       </div>
     </div>
 
     <div class="client-block">
       <div>
-        <strong style="color:#0F3D2E; text-transform:uppercase;">গ্রাহকের তথ্য (Billed To)</strong>
-        <p style="font-size: 14px; font-weight: bold; margin-top: 4px;">${order.customerName}</p>
-        <p>মোবাইল: ${order.customerPhone.includes("*") ? order.customerPhone : maskPhoneNumber(order.customerPhone)}</p>
-        <p>ঠিকানা: ${order.customerAddress.includes("*") ? order.customerAddress : maskAddress(order.customerAddress, order.customerDistrict)}</p>
+        <strong style="color:#0F3D2E; text-transform:uppercase;">${escapeHtml(t.billedToHeading)}</strong>
+        <p style="font-size: 14px; font-weight: bold; margin-top: 4px;">${escapeHtml(order.customerName)}</p>
+        <p>${escapeHtml(t.mobileLabel)} ${escapeHtml(formatPhoneDisplay(maskedPhone, locale))}</p>
+        <p>${escapeHtml(t.addressLabel)} ${escapeHtml(maskedAddr)}</p>
       </div>
       <div style="text-align: right;">
-        <strong style="color:#0F3D2E; text-transform:uppercase;">অর্ডার ও পেমেন্ট বিবরণ</strong>
-        <p style="margin-top: 4px;">স্ট্যাটাস: <strong>${order.orderStatus.toUpperCase()}</strong></p>
-        <p>পদ্ধতি: <strong>${order.paymentMethod === "qr_pay" ? `BANGLA QR (${(order.manualPayChannel || "MFS").toUpperCase()})` : order.paymentMethod.toUpperCase()}</strong> (${order.paymentStatus === "review_pending" ? "REVIEW PENDING" : order.paymentStatus.toUpperCase()})</p>
-        <p>এলাকা: <strong>${order.deliveryZone === "inside_dhaka" ? "ঢাকা শহর (Inside Dhaka)" : "ঢাকার বাইরে (Outside Dhaka)"}</strong></p>
+        <strong style="color:#0F3D2E; text-transform:uppercase;">${escapeHtml(t.orderDetailsHeading)}</strong>
+        <p style="margin-top: 4px;">${escapeHtml(t.orderStatusLabel)} <strong>${escapeHtml(getOrderStatusLabel(order.orderStatus, locale))}</strong></p>
+        <p>${escapeHtml(t.paymentMethodLabel)} <strong>${escapeHtml(getPaymentMethodLabel(order, locale))}</strong> (${escapeHtml(getPaymentStatusLabel(order.paymentStatus, locale))})</p>
+        <p>${escapeHtml(t.zoneLabel)} <strong>${escapeHtml(order.deliveryZone === "inside_dhaka" ? t.insideDhakaZone : t.outsideDhakaZone)}</strong></p>
       </div>
     </div>
 
     <table>
       <thead>
         <tr>
-          <th>#</th>
-          <th>পণ্যের বিবরণ (Item & Cut)</th>
-          <th>প্যাক সাইজ</th>
-          <th style="text-align:center">পরিমাণ</th>
-          <th style="text-align:right">একক মূল্য</th>
-          <th style="text-align:right">মোট টাকা</th>
+          <th>${escapeHtml(t.tableColNum)}</th>
+          <th>${escapeHtml(t.tableColItem)}</th>
+          <th>${escapeHtml(t.tableColPack)}</th>
+          <th style="text-align:center">${escapeHtml(t.tableColQty)}</th>
+          <th style="text-align:right">${escapeHtml(t.tableColUnit)}</th>
+          <th style="text-align:right">${escapeHtml(t.tableColTotal)}</th>
         </tr>
       </thead>
       <tbody>
@@ -713,15 +831,15 @@ export async function downloadReceiptAsHtml(
           .map(
             (item, idx) => `
           <tr>
-            <td>${idx + 1}</td>
+            <td>${escapeHtml(toLocaleDigits(idx + 1, locale))}</td>
             <td>
-              <strong>${item.productTitleBn || item.productTitle}</strong><br>
-              <small style="color:#059669">${item.cuttingPreference ? `কাটিং: ${item.cuttingPreference}` : item.productTitle}</small>
+              <strong>${escapeHtml(pickText(locale, item.productTitle, item.productTitleBn))}</strong>
+              ${item.cuttingPreference ? `<br><small style="color:#059669">${escapeHtml(t.cuttingPrefix)} ${escapeHtml(item.cuttingPreference)}</small>` : ""}
             </td>
-            <td>${item.variantLabel}</td>
-            <td style="text-align:center; font-family:monospace; font-weight:bold">${item.quantity}</td>
-            <td style="text-align:right; font-family:monospace">৳${item.unitPrice.toLocaleString()}</td>
-            <td style="text-align:right; font-family:monospace; font-weight:bold">৳${item.lineTotal.toLocaleString()}</td>
+            <td>${escapeHtml(item.variantLabel)}</td>
+            <td style="text-align:center; font-family:monospace; font-weight:bold">${escapeHtml(toLocaleDigits(item.quantity, locale))}</td>
+            <td style="text-align:right; font-family:monospace">${escapeHtml(formatPrice(item.unitPrice, locale))}</td>
+            <td style="text-align:right; font-family:monospace; font-weight:bold">${escapeHtml(formatPrice(item.lineTotal, locale))}</td>
           </tr>
         `
           )
@@ -731,26 +849,26 @@ export async function downloadReceiptAsHtml(
 
     <div class="ledger-grid">
       <div class="ledger-card" style="background:#F5FDF9; border-color:#A7F3D0">
-        <strong style="color:#0F3D2E;">ডিজিটাল ভেরিফিকেশন ও নিরাপত্তা প্রত্যয়ন</strong>
-        <p style="margin-top: 6px; color:#4B5563;">১০০% কেমিক্যাল ও ফরমালিনমুক্ত তাজা যমুনার মাছ। ০°–৪°C কোল্ড-চেইন সংরক্ষিত।</p>
-        <p style="font-family:monospace; color:#059669; font-weight:bold; margin-top: 10px;">VERIFICATION HASH: ${verificationHash}</p>
-        <p style="font-size: 10px; color:#6B7280; margin-top: 4px;">অনলাইন ভেরিফিকেশন লিংক: sadhyerbazar.com/track-order?code=${order.orderCode}</p>
+        <strong style="color:#0F3D2E;">${escapeHtml(t.qualityHeading)}</strong>
+        <p style="margin-top: 6px; color:#4B5563;">${escapeHtml(t.qualityDescLine1)} ${escapeHtml(t.qualityDescLine2)}</p>
+        <p style="font-family:monospace; color:#059669; font-weight:bold; margin-top: 10px;">${escapeHtml(t.securityHashLabel)} ${escapeHtml(verificationHash)}</p>
+        <p style="font-size: 10px; color:#6B7280; margin-top: 4px;">${escapeHtml(t.verificationUrlLabel)} sadhyerbazar.com/${locale}/track-order?code=${escapeHtml(order.orderCode)}</p>
       </div>
 
       <div class="ledger-card">
-        <div class="ledger-row"><span>পণ্য উপমোট:</span><span>৳${order.subtotal.toLocaleString()}</span></div>
-        ${order.discountAmount > 0 ? `<div class="ledger-row" style="color:#059669"><span>ডিসকাউন্ট:</span><span>- ৳${order.discountAmount.toLocaleString()}</span></div>` : ""}
-        <div class="ledger-row"><span>ডেলিভারি চার্জ:</span><span>৳${order.deliveryCharge.toLocaleString()}</span></div>
-        ${order.weightAdjustmentAmount ? `<div class="ledger-row" style="color:#B45309"><span>ওজন সমন্বয়:</span><span>+ ৳${order.weightAdjustmentAmount.toLocaleString()}</span></div>` : ""}
-        <div class="ledger-row" style="border-top:1px solid #D6D3D1; padding-top:4px; font-weight:bold"><span>সর্বমোট মূল্য:</span><span>৳${order.totalAmount.toLocaleString()}</span></div>
-        <div class="ledger-row" style="color:#059669; font-weight:bold"><span>অগ্রিম পরিশোধিত:</span><span>- ৳${order.advancePaid.toLocaleString()}</span></div>
-        <div class="due-row ledger-row"><span>বকেয়া প্রদেয়:</span><span>৳${order.dueAmount.toLocaleString()}</span></div>
+        <div class="ledger-row"><span>${escapeHtml(t.subtotalLabel)}</span><span>${escapeHtml(formatPrice(order.subtotal, locale))}</span></div>
+        ${order.discountAmount > 0 ? `<div class="ledger-row" style="color:#059669"><span>${escapeHtml(t.discountLabel)}${order.couponCode ? ` (${escapeHtml(order.couponCode)})` : ""}:</span><span>- ${escapeHtml(formatPrice(order.discountAmount, locale))}</span></div>` : ""}
+        <div class="ledger-row"><span>${escapeHtml(t.deliveryLabel)}</span><span>${escapeHtml(formatPrice(order.deliveryCharge, locale))}</span></div>
+        ${order.weightAdjustmentAmount ? `<div class="ledger-row" style="color:#B45309"><span>${escapeHtml(t.scaleLabel)}</span><span>${escapeHtml(formatPrice(order.weightAdjustmentAmount, locale, { signed: true }))}</span></div>` : ""}
+        <div class="ledger-row" style="border-top:1px solid #D6D3D1; padding-top:4px; font-weight:bold"><span>${escapeHtml(t.invoiceTotalLabel)}</span><span>${escapeHtml(formatPrice(order.totalAmount, locale))}</span></div>
+        <div class="ledger-row" style="color:#059669; font-weight:bold"><span>${escapeHtml(t.advancePaidLabel)}</span><span>- ${escapeHtml(formatPrice(order.advancePaid, locale))}</span></div>
+        <div class="due-row ledger-row"><span>${escapeHtml(t.dueOnDeliveryLabel)}</span><span>${escapeHtml(formatPrice(order.dueAmount, locale))}</span></div>
       </div>
     </div>
 
     <div class="footer">
-      <p>ডেলিভারি পাওয়ার পর পণ্য ও ওজন যাচাই করে নিন। এটি একটি সিস্টেম জেনারেটেড ডিজিটাল ইনভয়েস ও ক্যাশ মেমো।</p>
-      <p style="margin-top: 4px;">ধন্যবাদ! সাধ্যের বাজার — গ্রামের পণ্য শহরে, আপনার ঘরে। হেল্পলাইন: ${settings.supportPhone || "01713477780-81"}</p>
+      <p>${escapeHtml(t.footerLine1)}</p>
+      <p style="margin-top: 4px;">${escapeHtml(t.footerThankYouPrefix)} ${escapeHtml(brandName)} — ${escapeHtml(brandSlogan)}. ${escapeHtml(t.helplinePrefix)} ${escapeHtml(supportPhoneDisplay)}</p>
     </div>
   </div>
 </body>
@@ -760,7 +878,7 @@ export async function downloadReceiptAsHtml(
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `Sadhyer-Bazar-Receipt-${order.orderCode}.html`;
+  link.download = `Sadhyer-Bazar-Receipt-${order.orderCode}-${locale}.html`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import Link from "next/link";
 import {
   Sparkles,
   Plus,
@@ -13,35 +12,21 @@ import {
   EyeOff,
   Calendar,
   Upload,
-  Image as ImageIcon,
   Check,
-  CheckCircle2,
   AlertCircle,
   Loader2,
   RotateCcw,
-  ExternalLink,
   Layers,
   Sliders,
   X,
   ChevronRight,
-  Fish,
-  Award,
-  Flame,
-  Wheat,
-  Leaf,
-  Truck,
-  ShieldCheck,
   Clock,
-  Star,
-  Heart,
-  Gift,
-  Phone,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import {
   HERO_ICON_KEYS,
   HERO_IMAGE_POSITIONS,
-  HERO_LIMITS,
+  HERO_MAX_SLIDES,
   type HeroIconKey,
   type HeroImagePosition,
   type HeroSettingsInput,
@@ -55,20 +40,25 @@ import {
 } from "@/services/heroApi";
 import {
   heroSlideState,
-  DEFAULT_HERO_SLIDES,
-  DEFAULT_HERO_SETTINGS,
   applyHeroPlaceholders,
   type HeroSlideState,
 } from "@/lib/hero/content";
 import HeroSlider, { renderHeroIcon } from "@/components/storefront/HeroSlider";
+import {
+  BilingualFieldTabs,
+  LocalePreviewToggle,
+} from "@/components/admin/BilingualFieldTabs";
+import type { Locale } from "@/i18n/config";
+import { pickText } from "@/i18n/pick";
+import { formatNumber } from "@/i18n/format";
 import type { HeroSlide, HeroSettings, HeroTrustItem } from "@/types";
 
 const QUICK_CTA_LINKS = [
-  { label: "Pre-Orders (তাজা মাছ)", value: "/pre-orders" },
-  { label: "All Products (সব পণ্য)", value: "/shop" },
-  { label: "Ghee & Dairy (ঘি ও দই)", value: "/shop?category=ghee-and-dairy" },
-  { label: "Deshi Poultry (দেশি মুরগি ও ডিম)", value: "/shop?category=deshi-meat-poultry" },
-  { label: "Rice & Honey (চাল ও মধু)", value: "/shop?category=organic-rice-honey" },
+  { label: "Pre-Orders (Fresh Fish)", value: "/pre-orders" },
+  { label: "All Products", value: "/shop" },
+  { label: "Ghee & Dairy", value: "/shop?category=ghee-and-dairy" },
+  { label: "Deshi Poultry & Eggs", value: "/shop?category=deshi-meat-poultry" },
+  { label: "Rice & Honey", value: "/shop?category=organic-rice-honey" },
 ];
 
 function getStatusBadge(state: HeroSlideState) {
@@ -105,11 +95,21 @@ function getStatusBadge(state: HeroSlideState) {
   }
 }
 
+function ensureAlignedTrustItems(
+  base: HeroTrustItem[],
+  en: HeroTrustItem[] | undefined
+): HeroTrustItem[] {
+  return base.map((item, idx) => ({
+    icon: en?.[idx]?.icon || item.icon,
+    title: en?.[idx]?.title || "",
+    subtitle: en?.[idx]?.subtitle || "",
+  }));
+}
+
 export default function HeroCmsManager() {
   const {
     heroSlides,
     heroSettings,
-    heroLoading,
     settings,
     saveHeroSlide,
     deleteHeroSlide,
@@ -121,22 +121,46 @@ export default function HeroCmsManager() {
   } = useStore();
 
   // Active section view inside Hero tab
-  const [activeSection, setActiveSection] = useState<"slides" | "settings" | "preview">("slides");
+  const [activeSection, setActiveSection] = useState<
+    "slides" | "settings" | "preview"
+  >("slides");
+  const [previewLocale, setPreviewLocale] = useState<Locale>("en");
+  const [settingsLang, setSettingsLang] = useState<Locale>("en");
 
   // Slide Add / Edit Modal state
   const [isSlideModalOpen, setIsSlideModalOpen] = useState(false);
   const [editingSlide, setEditingSlide] = useState<HeroSlide | null>(null);
+  const [slideLang, setSlideLang] = useState<Locale>("en");
 
-  // Form Fields
-  const [slideImageUrl, setSlideImageUrl] = useState<string>("/images/banners/hero-jamuna-river-dawn.jpg");
-  const [imageSourceTab, setImageSourceTab] = useState<"presets" | "upload" | "gallery" | "custom">("presets");
-  const [slideImagePosition, setSlideImagePosition] = useState<HeroImagePosition>("center");
+  // Slide Form Fields (Shared + EN + BN)
+  const [slideImageUrl, setSlideImageUrl] = useState<string>(
+    "/images/banners/hero-jamuna-river-dawn.jpg"
+  );
+  const [slideImageUrlEn, setSlideImageUrlEn] = useState<string>("");
+  const [imageSourceTab, setImageSourceTab] = useState<
+    "presets" | "upload" | "gallery" | "custom"
+  >("presets");
+  const [slideImagePosition, setSlideImagePosition] =
+    useState<HeroImagePosition>("center");
   const [slideImageAlt, setSlideImageAlt] = useState<string>("");
-  const [slideBadgeText, setSlideBadgeText] = useState<string>("যমুনার মোহনা থেকে সরাসরি");
+  const [slideImageAltEn, setSlideImageAltEn] = useState<string>("");
+  const [slideBadgeText, setSlideBadgeText] = useState<string>(
+    "যমুনার মোহনা থেকে সরাসরি"
+  );
+  const [slideBadgeTextEn, setSlideBadgeTextEn] = useState<string>(
+    "Direct from Jamuna River Basin"
+  );
   const [slideBadgeIcon, setSlideBadgeIcon] = useState<HeroIconKey>("fish");
   const [slideTitle, setSlideTitle] = useState<string>("");
+  const [slideTitleEn, setSlideTitleEn] = useState<string>("");
   const [slideSubtitle, setSlideSubtitle] = useState<string>("");
-  const [slideCtaText, setSlideCtaText] = useState<string>("তাজা মাছ প্রি-অর্ডার করুন");
+  const [slideSubtitleEn, setSlideSubtitleEn] = useState<string>("");
+  const [slideCtaText, setSlideCtaText] = useState<string>(
+    "তাজা মাছ প্রি-অর্ডার করুন"
+  );
+  const [slideCtaTextEn, setSlideCtaTextEn] = useState<string>(
+    "Pre-Order Fresh Fish"
+  );
   const [slideCtaLink, setSlideCtaLink] = useState<string>("/pre-orders");
   const [slideIsActive, setSlideIsActive] = useState<boolean>(true);
   const [slideStartsAt, setSlideStartsAt] = useState<string>("");
@@ -161,11 +185,23 @@ export default function HeroCmsManager() {
   const [isResetting, setIsResetting] = useState<boolean>(false);
 
   // Hero Global Settings state
-  const [settingsForm, setSettingsForm] = useState<HeroSettings>(heroSettings);
+  const [settingsForm, setSettingsForm] = useState<HeroSettings>(() => ({
+    ...heroSettings,
+    trustItemsEn: ensureAlignedTrustItems(
+      heroSettings.trustItems,
+      heroSettings.trustItemsEn
+    ),
+  }));
   const [isSavingSettings, setIsSavingSettings] = useState<boolean>(false);
 
   useEffect(() => {
-    setSettingsForm(heroSettings);
+    setSettingsForm({
+      ...heroSettings,
+      trustItemsEn: ensureAlignedTrustItems(
+        heroSettings.trustItems,
+        heroSettings.trustItemsEn
+      ),
+    });
   }, [heroSettings]);
 
   // Load storage gallery when switching to gallery tab
@@ -182,15 +218,22 @@ export default function HeroCmsManager() {
   // Open modal for Create
   const handleOpenCreateSlide = () => {
     setEditingSlide(null);
+    setSlideLang("en");
     setSlideImageUrl("/images/banners/hero-jamuna-river-dawn.jpg");
+    setSlideImageUrlEn("");
     setImageSourceTab("presets");
     setSlideImagePosition("center");
     setSlideImageAlt("");
+    setSlideImageAltEn("");
     setSlideBadgeText("যমুনার মোহনা থেকে সরাসরি");
+    setSlideBadgeTextEn("Direct from Jamuna River Basin");
     setSlideBadgeIcon("fish");
     setSlideTitle("");
+    setSlideTitleEn("");
     setSlideSubtitle("");
+    setSlideSubtitleEn("");
     setSlideCtaText("তাজা মাছ প্রি-অর্ডার করুন");
+    setSlideCtaTextEn("Pre-Order Fresh Fish");
     setSlideCtaLink("/pre-orders");
     setSlideIsActive(true);
     setSlideStartsAt("");
@@ -202,16 +245,29 @@ export default function HeroCmsManager() {
   // Open modal for Edit
   const handleOpenEditSlide = (slide: HeroSlide) => {
     setEditingSlide(slide);
+    setSlideLang("en");
     setSlideImageUrl(slide.imageUrl);
+    setSlideImageUrlEn(slide.imageUrlEn || "");
     const isPreset = BUILT_IN_HERO_IMAGES.some((p) => p.url === slide.imageUrl);
-    setImageSourceTab(isPreset ? "presets" : slide.imageUrl.startsWith("http") ? "gallery" : "custom");
+    setImageSourceTab(
+      isPreset
+        ? "presets"
+        : slide.imageUrl.startsWith("http")
+        ? "gallery"
+        : "custom"
+    );
     setSlideImagePosition(slide.imagePosition || "center");
     setSlideImageAlt(slide.imageAlt || "");
+    setSlideImageAltEn(slide.imageAltEn || "");
     setSlideBadgeText(slide.badgeText || "");
+    setSlideBadgeTextEn(slide.badgeTextEn || "");
     setSlideBadgeIcon(slide.badgeIcon || "sparkles");
     setSlideTitle(slide.title || "");
+    setSlideTitleEn(slide.titleEn || "");
     setSlideSubtitle(slide.subtitle || "");
+    setSlideSubtitleEn(slide.subtitleEn || "");
     setSlideCtaText(slide.ctaText || "");
+    setSlideCtaTextEn(slide.ctaTextEn || "");
     setSlideCtaLink(slide.ctaLink || "");
     setSlideIsActive(slide.isActive);
     setSlideStartsAt(slide.startsAt ? slide.startsAt.slice(0, 16) : "");
@@ -245,15 +301,19 @@ export default function HeroCmsManager() {
   // Submit slide form
   const handleSaveSlideSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!slideTitle.trim()) {
-      showToast("Please enter a slide title.");
+    const resolvedBnTitle = slideTitle.trim() || slideTitleEn.trim();
+    if (!resolvedBnTitle) {
+      showToast("Please enter at least one slide title (English or Bangla).");
       return;
     }
     if (!slideImageUrl.trim()) {
       showToast("Please select or upload a banner image.");
       return;
     }
-    if (slideCtaText.trim() && !slideCtaLink.trim()) {
+    if (
+      (slideCtaText.trim() || slideCtaTextEn.trim()) &&
+      !slideCtaLink.trim()
+    ) {
       showToast("Please provide a button link for the CTA button.");
       return;
     }
@@ -263,13 +323,19 @@ export default function HeroCmsManager() {
       const payload: HeroSlideInput = {
         id: editingSlide ? editingSlide.id : undefined,
         imageUrl: slideImageUrl.trim(),
+        imageUrlEn: slideImageUrlEn.trim(),
         imageAlt: slideImageAlt.trim(),
+        imageAltEn: slideImageAltEn.trim(),
         imagePosition: slideImagePosition,
         badgeText: slideBadgeText.trim(),
+        badgeTextEn: slideBadgeTextEn.trim(),
         badgeIcon: slideBadgeIcon,
-        title: slideTitle.trim(),
+        title: resolvedBnTitle,
+        titleEn: slideTitleEn.trim(),
         subtitle: slideSubtitle.trim(),
+        subtitleEn: slideSubtitleEn.trim(),
         ctaText: slideCtaText.trim(),
+        ctaTextEn: slideCtaTextEn.trim(),
         ctaLink: slideCtaLink.trim(),
         isActive: slideIsActive,
         startsAt: slideStartsAt ? new Date(slideStartsAt).toISOString() : null,
@@ -326,17 +392,29 @@ export default function HeroCmsManager() {
     e.preventDefault();
     setIsSavingSettings(true);
     try {
+      const cleanedTrustItemsEn = (settingsForm.trustItemsEn || [])
+        .map((item, idx) => ({
+          icon: item.icon || settingsForm.trustItems[idx]?.icon || "sparkles",
+          title: item.title.trim(),
+          subtitle: item.subtitle.trim(),
+        }))
+        .filter((item) => item.title.length > 0);
+
       const payload: HeroSettingsInput = {
         showHeadline: settingsForm.showHeadline,
         headline: settingsForm.headline.trim(),
+        headlineEn: (settingsForm.headlineEn || "").trim(),
         subheadline: settingsForm.subheadline.trim(),
+        subheadlineEn: (settingsForm.subheadlineEn || "").trim(),
         showGuarantee: settingsForm.showGuarantee,
         guaranteeText: settingsForm.guaranteeText.trim(),
+        guaranteeTextEn: (settingsForm.guaranteeTextEn || "").trim(),
         showCounter: settingsForm.showCounter,
         autoplay: settingsForm.autoplay,
         autoplaySeconds: Number(settingsForm.autoplaySeconds) || 4.5,
         showTrustItems: settingsForm.showTrustItems,
         trustItems: settingsForm.trustItems,
+        trustItemsEn: cleanedTrustItemsEn,
       };
       await saveHeroSettings(payload);
     } finally {
@@ -345,34 +423,57 @@ export default function HeroCmsManager() {
   };
 
   // Live preview slide for modal preview card
-  const modalPreviewSlide: HeroSlide = useMemo(() => {
+  const modalPreviewSlide = useMemo(() => {
+    const useEn = slideLang === "en";
     return {
-      id: "preview-temp",
-      sortOrder: 1,
-      isActive: true,
-      imageUrl: slideImageUrl,
-      imageAlt: slideImageAlt || slideTitle,
-      imagePosition: slideImagePosition,
-      badgeText: slideBadgeText,
+      imageUrl: (useEn && slideImageUrlEn.trim()) || slideImageUrl,
+      badgeText: useEn
+        ? slideBadgeTextEn || slideBadgeText
+        : slideBadgeText || slideBadgeTextEn,
       badgeIcon: slideBadgeIcon,
-      title: slideTitle || "ভোরবেলা ধরা যমুনার তাজা নদীর মাছ",
-      subtitle: slideSubtitle || "ফরমালিন ও রাসায়নিকমুক্ত • বরফ ছাড়া নদী থেকে সরাসরি আপনার ঘরে",
-      ctaText: slideCtaText || "তাজা মাছ প্রি-অর্ডার করুন",
-      ctaLink: slideCtaLink || "/pre-orders",
-      startsAt: null,
-      endsAt: null,
+      title: useEn
+        ? slideTitleEn || "Dawn-Caught Fresh Jamuna River Fish"
+        : slideTitle || "ভোরবেলা ধরা যমুনার তাজা নদীর মাছ",
+      subtitle: useEn
+        ? slideSubtitleEn ||
+          "100% Formalin & Chemical Free • Delivered Chilled Straight to Your Door"
+        : slideSubtitle ||
+          "ফরমালিন ও রাসায়নিকমুক্ত • নদী থেকে সরাসরি আপনার ঘরে",
+      ctaText: useEn
+        ? slideCtaTextEn || "Pre-Order Fresh Fish"
+        : slideCtaText || "তাজা মাছ প্রি-অর্ডার করুন",
     };
   }, [
+    slideLang,
     slideImageUrl,
-    slideImageAlt,
-    slideImagePosition,
+    slideImageUrlEn,
     slideBadgeText,
+    slideBadgeTextEn,
     slideBadgeIcon,
     slideTitle,
+    slideTitleEn,
     slideSubtitle,
+    slideSubtitleEn,
     slideCtaText,
-    slideCtaLink,
+    slideCtaTextEn,
   ]);
+
+  const previewHeadline = pickText(
+    previewLocale,
+    heroSettings.headlineEn,
+    heroSettings.headline
+  );
+  const previewSubheadline = pickText(
+    previewLocale,
+    heroSettings.subheadlineEn,
+    heroSettings.subheadline
+  );
+  const previewTrustItems =
+    previewLocale === "en" &&
+    heroSettings.trustItemsEn &&
+    heroSettings.trustItemsEn.length > 0
+      ? heroSettings.trustItemsEn
+      : heroSettings.trustItems;
 
   return (
     <div className="space-y-6">
@@ -386,11 +487,12 @@ export default function HeroCmsManager() {
                 <span>Storefront Hero Carousel CMS</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
-                হিরো স্লাইডার ও ব্যানার কন্ট্রোল
+                Hero Slider &amp; Banner Control
               </h2>
               <p className="text-xs sm:text-sm text-emerald-200/90 max-w-2xl mt-1">
-                হোমপেজের মূল ব্যানার, স্লাইড ইমেজ, টাইটেল, অফার ব্যাজ এবং বাটন সম্পূর্ণ ডায়নামিকভাবে পরিচালনা করুন।
-                যেকোনো পরিবর্তন তাৎক্ষণিকভাবে স্টোরফ্রন্টে লাইভ কার্যকর হবে।
+                Manage homepage banners, photography, bilingual English &amp;
+                Bangla headlines, promo badges, and CTAs dynamically. Changes
+                sync live to both /en and /bn storefronts.
               </p>
             </div>
 
@@ -401,17 +503,17 @@ export default function HeroCmsManager() {
                 className="px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-lg transition active:scale-95 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>নতুন স্লাইড যোগ করুন</span>
+                <span>Add New Slide</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsResetConfirmOpen(true)}
                 className="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-                title="Restore default 4 photography slides & copy"
+                title="Restore default 4 photography slides & bilingual copy"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>ফ্যাক্টরি রিসেট</span>
+                <span>Factory Reset</span>
               </button>
             </div>
           </div>
@@ -419,27 +521,37 @@ export default function HeroCmsManager() {
           {/* Quick Stat Tiles */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs">
             <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs">
-              <span className="text-emerald-300 font-semibold block text-[11px]">মোট স্লাইড</span>
+              <span className="text-emerald-300 font-semibold block text-[11px]">
+                Total Slides
+              </span>
               <strong className="text-xl font-extrabold text-white mt-0.5 block">
-                {heroSlides.length} / {HERO_LIMITS.title ? 12 : 12}
+                {heroSlides.length} / {HERO_MAX_SLIDES}
               </strong>
             </div>
             <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs">
-              <span className="text-emerald-300 font-semibold block text-[11px]">সক্রিয় (Active)</span>
+              <span className="text-emerald-300 font-semibold block text-[11px]">
+                Active Slides
+              </span>
               <strong className="text-xl font-extrabold text-white mt-0.5 block">
                 {heroSlides.filter((s) => s.isActive).length}
               </strong>
             </div>
             <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs">
-              <span className="text-emerald-300 font-semibold block text-[11px]">অটোপ্লে স্পিড</span>
+              <span className="text-emerald-300 font-semibold block text-[11px]">
+                Autoplay Speed
+              </span>
               <strong className="text-xl font-extrabold text-white mt-0.5 block">
-                {heroSettings.autoplay ? `${heroSettings.autoplaySeconds}s` : "বন্ধ (Manual)"}
+                {heroSettings.autoplay
+                  ? `${heroSettings.autoplaySeconds}s`
+                  : "Manual"}
               </strong>
             </div>
             <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs">
-              <span className="text-emerald-300 font-semibold block text-[11px]">ট্রাস্ট হাইলাইটস</span>
+              <span className="text-emerald-300 font-semibold block text-[11px]">
+                Trust Highlights
+              </span>
               <strong className="text-xl font-extrabold text-white mt-0.5 block">
-                {heroSettings.trustItems?.length || 4} টি আইটেম
+                {heroSettings.trustItems?.length || 4} Items
               </strong>
             </div>
           </div>
@@ -458,7 +570,7 @@ export default function HeroCmsManager() {
           }`}
         >
           <Layers className="w-4 h-4" />
-          <span>ব্যানার স্লাইড তালিকা ({heroSlides.length})</span>
+          <span>Banner Slides ({heroSlides.length})</span>
         </button>
 
         <button
@@ -471,7 +583,7 @@ export default function HeroCmsManager() {
           }`}
         >
           <Sliders className="w-4 h-4" />
-          <span>হেডলাইন ও ট্রাস্ট সেটিংস</span>
+          <span>Headline &amp; Trust Settings</span>
         </button>
 
         <button
@@ -484,7 +596,7 @@ export default function HeroCmsManager() {
           }`}
         >
           <Eye className="w-4 h-4" />
-          <span>লাইভ স্টোরফ্রন্ট প্রিভিউ</span>
+          <span>Live Storefront Preview</span>
         </button>
       </div>
 
@@ -492,29 +604,35 @@ export default function HeroCmsManager() {
       {activeSection === "slides" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between text-xs text-stone-500">
-            <span>স্লাইডগুলো ড্র্যাগ বা অ্যারো বাটন দিয়ে সাজাতে পারবেন। উপরে থাকা স্লাইড আগে প্রদর্শিত হবে।</span>
+            <span>
+              Reorder slides using the arrow controls. Top slides appear first
+              on the storefront.
+            </span>
             <span className="font-semibold text-stone-700">
-              সর্বোচ্চ ১২টি স্লাইড সাপোর্ট করে
+              Supports up to {HERO_MAX_SLIDES} slides
             </span>
           </div>
 
           <div className="grid grid-cols-1 gap-4">
             {heroSlides.map((slide, idx) => {
               const state = heroSlideState(slide);
+              const hasEn = Boolean(slide.titleEn?.trim());
+              const hasBn = Boolean(slide.title?.trim());
               return (
                 <div
                   key={slide.id}
                   className={`bg-white rounded-2xl border p-4 sm:p-5 shadow-xs transition hover:shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${
-                    slide.isActive ? "border-stone-200" : "border-amber-200 bg-amber-50/20 opacity-80"
+                    slide.isActive
+                      ? "border-stone-200"
+                      : "border-amber-200 bg-amber-50/20 opacity-80"
                   }`}
                 >
                   {/* Left: Thumbnail & Content Info */}
                   <div className="flex items-start gap-4 flex-1 min-w-0">
-                    {/* Thumbnail */}
                     <div className="relative w-28 h-20 sm:w-36 sm:h-24 rounded-xl overflow-hidden bg-stone-900 shrink-0 border border-stone-200 shadow-xs">
                       <img
                         src={slide.imageUrl}
-                        alt={slide.imageAlt || slide.title}
+                        alt={slide.imageAltEn || slide.imageAlt || slide.title}
                         className="w-full h-full object-cover"
                       />
                       <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-stone-950/70 text-white font-mono text-[10px] font-bold">
@@ -522,32 +640,54 @@ export default function HeroCmsManager() {
                       </span>
                     </div>
 
-                    {/* Details */}
                     <div className="space-y-1.5 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         {getStatusBadge(state)}
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            hasEn
+                              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                              : "bg-amber-50 text-amber-800 border border-amber-200"
+                          }`}
+                        >
+                          EN {hasEn ? "✓" : "Missing"}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            hasBn
+                              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                              : "bg-amber-50 text-amber-800 border border-amber-200"
+                          }`}
+                        >
+                          BN {hasBn ? "✓" : "Missing"}
+                        </span>
 
-                        {slide.badgeText && (
+                        {(slide.badgeTextEn || slide.badgeText) && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-200">
-                            {renderHeroIcon(slide.badgeIcon, "w-3 h-3 text-amber-700")}
-                            <span>{slide.badgeText}</span>
+                            {renderHeroIcon(
+                              slide.badgeIcon,
+                              "w-3 h-3 text-amber-700"
+                            )}
+                            <span>{slide.badgeTextEn || slide.badgeText}</span>
                           </span>
                         )}
                       </div>
 
                       <h3 className="font-extrabold text-stone-900 text-sm sm:text-base truncate">
-                        {slide.title}
+                        {slide.titleEn || slide.title}
                       </h3>
 
-                      {slide.subtitle && (
-                        <p className="text-xs text-stone-500 line-clamp-1">
-                          {slide.subtitle}
+                      {slide.title && slide.titleEn && (
+                        <p className="text-xs text-stone-500 truncate">
+                          BN: {slide.title}
                         </p>
                       )}
 
-                      {slide.ctaText && (
+                      {(slide.ctaTextEn || slide.ctaText) && (
                         <div className="text-[11px] text-stone-400 flex items-center gap-2 pt-0.5">
-                          <span className="text-[#C83E2B] font-bold">CTA: {slide.ctaText}</span>
+                          <span className="text-[#C83E2B] font-bold">
+                            CTA: {slide.ctaTextEn || slide.ctaText}
+                          </span>
                           <span>→</span>
                           <span className="font-mono">{slide.ctaLink}</span>
                         </div>
@@ -557,7 +697,6 @@ export default function HeroCmsManager() {
 
                   {/* Right: Actions */}
                   <div className="flex items-center gap-1.5 self-end md:self-center shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-stone-100 w-full md:w-auto justify-end">
-                    {/* Reorder Buttons */}
                     <div className="flex items-center bg-stone-100 rounded-xl p-0.5">
                       <button
                         type="button"
@@ -579,16 +718,19 @@ export default function HeroCmsManager() {
                       </button>
                     </div>
 
-                    {/* Active Toggle Switch */}
                     <button
                       type="button"
-                      onClick={() => setHeroSlideActive(slide.id, !slide.isActive)}
+                      onClick={() =>
+                        setHeroSlideActive(slide.id, !slide.isActive)
+                      }
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                         slide.isActive
                           ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
                           : "bg-amber-50 text-amber-800 hover:bg-amber-100"
                       }`}
-                      title={slide.isActive ? "Hide this slide" : "Publish this slide"}
+                      title={
+                        slide.isActive ? "Hide this slide" : "Publish this slide"
+                      }
                     >
                       {slide.isActive ? (
                         <>
@@ -603,7 +745,6 @@ export default function HeroCmsManager() {
                       )}
                     </button>
 
-                    {/* Edit Button */}
                     <button
                       type="button"
                       onClick={() => handleOpenEditSlide(slide)}
@@ -613,7 +754,6 @@ export default function HeroCmsManager() {
                       <Edit3 className="w-4 h-4" />
                     </button>
 
-                    {/* Delete Button */}
                     <button
                       type="button"
                       onClick={() => setDeletingSlide(slide)}
@@ -632,29 +772,48 @@ export default function HeroCmsManager() {
 
       {/* SECTION 2: HERO HEADLINE & TRUST SETTINGS */}
       {activeSection === "settings" && (
-        <form onSubmit={handleSaveSettingsSubmit} className="space-y-6 bg-white rounded-3xl border border-stone-200 p-6 sm:p-8 shadow-xs">
+        <form
+          onSubmit={handleSaveSettingsSubmit}
+          className="space-y-6 bg-white rounded-3xl border border-stone-200 p-6 sm:p-8 shadow-xs"
+        >
           <div>
             <h3 className="text-lg font-extrabold text-stone-900">
-              হিরো সেকশন হেডলাইন ও গ্লোবাল কনফিগারেশন
+              Hero Headline &amp; Global Configuration
             </h3>
             <p className="text-xs text-stone-500 mt-0.5">
-              স্লাইডারের উপরের প্রধান SEO H1 শিরোনাম, গ্যারান্টি ব্যাজ এবং নিচে থাকা ৪টি সুবিধা বক্স কাস্টমাইজ করুন।
+              Customize the main SEO H1 headline, guarantee badge, slider
+              behavior, and the 4 trust highlight cards in both English and
+              Bangla.
             </p>
           </div>
+
+          <BilingualFieldTabs
+            activeLang={settingsLang}
+            onChange={setSettingsLang}
+            enComplete={Boolean(settingsForm.headlineEn?.trim())}
+            bnComplete={Boolean(settingsForm.headline?.trim())}
+            label="Settings Copy Language"
+          />
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Top H1 Headline Control */}
             <div className="space-y-4 p-5 rounded-2xl bg-stone-50 border border-stone-200">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-stone-800 flex items-center gap-2">
-                  <span>প্রধান H1 হেডলাইন সেকশন</span>
+                  <span>
+                    Main H1 Headline Section (
+                    {settingsLang === "en" ? "English" : "Bangla"})
+                  </span>
                 </label>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input
                     type="checkbox"
                     checked={settingsForm.showHeadline}
                     onChange={(e) =>
-                      setSettingsForm((prev) => ({ ...prev, showHeadline: e.target.checked }))
+                      setSettingsForm((prev) => ({
+                        ...prev,
+                        showHeadline: e.target.checked,
+                      }))
                     }
                     className="sr-only peer"
                   />
@@ -664,37 +823,85 @@ export default function HeroCmsManager() {
 
               {settingsForm.showHeadline && (
                 <div className="space-y-3 pt-2">
-                  <div>
-                    <label className="block text-[11px] font-bold text-stone-600 mb-1">
-                      মূল শিরোনাম (H1 Title, max 160 chars)
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={160}
-                      value={settingsForm.headline}
-                      onChange={(e) =>
-                        setSettingsForm((prev) => ({ ...prev, headline: e.target.value }))
-                      }
-                      className="w-full px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
-                      placeholder="সাধ্যের বাজার — যমুনা নদীর তাজা দেশি মাছ..."
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-stone-600 mb-1">
-                      সাব-শিরোনাম (Sub-headline, max 240 chars)
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={240}
-                      value={settingsForm.subheadline}
-                      onChange={(e) =>
-                        setSettingsForm((prev) => ({ ...prev, subheadline: e.target.value }))
-                      }
-                      className="w-full px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
-                      placeholder="১০০% কেমিক্যাল ও ফরমালিনমুক্ত • নদী ও প্রান্তিক খামার থেকে সরাসরি..."
-                    />
-                  </div>
+                  {settingsLang === "en" ? (
+                    <>
+                      <div>
+                        <label className="block text-[11px] font-bold text-stone-600 mb-1">
+                          H1 Title (English, max 180 chars)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={180}
+                          value={settingsForm.headlineEn || ""}
+                          onChange={(e) =>
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              headlineEn: e.target.value,
+                            }))
+                          }
+                          className="w-full px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
+                          placeholder="Sadhyer Bazar — Fresh Jamuna River Fish, Pure Gawa Ghee & Bogura Doi"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-stone-600 mb-1">
+                          Sub-headline (English, max 260 chars)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={260}
+                          value={settingsForm.subheadlineEn || ""}
+                          onChange={(e) =>
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              subheadlineEn: e.target.value,
+                            }))
+                          }
+                          className="w-full px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
+                          placeholder="100% Chemical & Formalin Free • Direct from River & Rural Farms"
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div>
+                        <label className="block text-[11px] font-bold text-stone-600 mb-1">
+                          H1 Title (Bangla, max 160 chars)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={160}
+                          value={settingsForm.headline}
+                          onChange={(e) =>
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              headline: e.target.value,
+                            }))
+                          }
+                          className="w-full px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
+                          placeholder="সাধ্যের বাজার — যমুনা নদীর তাজা দেশি মাছ..."
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-stone-600 mb-1">
+                          Sub-headline (Bangla, max 240 chars)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={240}
+                          value={settingsForm.subheadline}
+                          onChange={(e) =>
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              subheadline: e.target.value,
+                            }))
+                          }
+                          className="w-full px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
+                          placeholder="১০০% কেমিক্যাল ও ফরমালিনমুক্ত • নদী ও প্রান্তিক খামার থেকে সরাসরি..."
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -702,29 +909,35 @@ export default function HeroCmsManager() {
             {/* Slider Behavior & Guarantee Badge */}
             <div className="space-y-4 p-5 rounded-2xl bg-stone-50 border border-stone-200">
               <label className="text-xs font-bold text-stone-800 block">
-                স্লাইডার কন্ট্রোল ও ব্যাজ
+                Slider Controls &amp; Guarantee Badge
               </label>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <label className="flex items-center justify-between p-3 rounded-xl bg-white border border-stone-200 text-xs font-semibold cursor-pointer">
-                  <span>অটোপ্লে চালু রাখুন</span>
+                  <span>Enable Autoplay</span>
                   <input
                     type="checkbox"
                     checked={settingsForm.autoplay}
                     onChange={(e) =>
-                      setSettingsForm((prev) => ({ ...prev, autoplay: e.target.checked }))
+                      setSettingsForm((prev) => ({
+                        ...prev,
+                        autoplay: e.target.checked,
+                      }))
                     }
                     className="accent-[#0F3D2E]"
                   />
                 </label>
 
                 <label className="flex items-center justify-between p-3 rounded-xl bg-white border border-stone-200 text-xs font-semibold cursor-pointer">
-                  <span>স্লাইড কাউন্টার দেখান (01/04)</span>
+                  <span>Show Slide Counter (01/04)</span>
                   <input
                     type="checkbox"
                     checked={settingsForm.showCounter}
                     onChange={(e) =>
-                      setSettingsForm((prev) => ({ ...prev, showCounter: e.target.checked }))
+                      setSettingsForm((prev) => ({
+                        ...prev,
+                        showCounter: e.target.checked,
+                      }))
                     }
                     className="accent-[#0F3D2E]"
                   />
@@ -733,8 +946,12 @@ export default function HeroCmsManager() {
 
               <div>
                 <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="font-bold text-stone-600">স্লাইড পরিবর্তনের বিরতি (Speed)</span>
-                  <span className="font-bold text-[#0F3D2E] font-mono">{settingsForm.autoplaySeconds}s</span>
+                  <span className="font-bold text-stone-600">
+                    Slide Interval Speed
+                  </span>
+                  <span className="font-bold text-[#0F3D2E] font-mono">
+                    {settingsForm.autoplaySeconds}s
+                  </span>
                 </div>
                 <input
                   type="range"
@@ -754,54 +971,87 @@ export default function HeroCmsManager() {
 
               <div className="pt-2 border-t border-stone-200">
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-stone-700">টপ গ্যারান্টি ব্যাজ</label>
+                  <label className="text-xs font-bold text-stone-700">
+                    Top Guarantee Badge (
+                    {settingsLang === "en" ? "English" : "Bangla"})
+                  </label>
                   <input
                     type="checkbox"
                     checked={settingsForm.showGuarantee}
                     onChange={(e) =>
-                      setSettingsForm((prev) => ({ ...prev, showGuarantee: e.target.checked }))
+                      setSettingsForm((prev) => ({
+                        ...prev,
+                        showGuarantee: e.target.checked,
+                      }))
                     }
                     className="accent-[#0F3D2E]"
                   />
                 </div>
-                {settingsForm.showGuarantee && (
-                  <input
-                    type="text"
-                    maxLength={60}
-                    value={settingsForm.guaranteeText}
-                    onChange={(e) =>
-                      setSettingsForm((prev) => ({ ...prev, guaranteeText: e.target.value }))
-                    }
-                    className="w-full px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
-                    placeholder="১০০% প্রাকৃতিক ও ফরমালিনমুক্ত"
-                  />
-                )}
+                {settingsForm.showGuarantee &&
+                  (settingsLang === "en" ? (
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={settingsForm.guaranteeTextEn || ""}
+                      onChange={(e) =>
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          guaranteeTextEn: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
+                      placeholder="100% Natural & Formalin Free"
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={settingsForm.guaranteeText}
+                      onChange={(e) =>
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          guaranteeText: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
+                      placeholder="১০০% প্রাকৃতিক ও ফরমালিনমুক্ত"
+                    />
+                  ))}
               </div>
             </div>
           </div>
 
           {/* Trust Items Editor */}
           <div className="space-y-4 pt-4 border-t border-stone-200">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div>
                 <h4 className="text-sm font-extrabold text-stone-900">
-                  নিচের ৪টি ট্রাস্ট হাইলাইটস কার্ড (Trust Highlights)
+                  Trust Highlights Strip (
+                  {settingsLang === "en" ? "English" : "Bangla"})
                 </h4>
                 <p className="text-xs text-stone-500">
-                  স্লাইডারের ঠিক নিচের কার্ডগুলো। আপনি এখানে ডেসক্রিপশনে{" "}
-                  <code className="text-[#0F3D2E] font-bold">{"{insideDhakaFee}"}</code> এবং{" "}
-                  <code className="text-[#0F3D2E] font-bold">{"{outsideDhakaFee}"}</code> ব্যবহার করতে পারেন,
-                  যা সরাসরি ডেলিভারি ফি সেটিংস থেকে মান বসাবে।
+                  Supports{" "}
+                  <code className="text-[#0F3D2E] font-bold">
+                    {"{insideDhakaFee}"}
+                  </code>{" "}
+                  and{" "}
+                  <code className="text-[#0F3D2E] font-bold">
+                    {"{outsideDhakaFee}"}
+                  </code>{" "}
+                  placeholders automatically formatted per language.
                 </p>
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-bold text-stone-700 cursor-pointer">
-                <span>ট্রাস্ট সেকশন দেখান</span>
+              <label className="flex items-center gap-2 text-xs font-bold text-stone-700 cursor-pointer shrink-0">
+                <span>Show Trust Strip</span>
                 <input
                   type="checkbox"
                   checked={settingsForm.showTrustItems}
                   onChange={(e) =>
-                    setSettingsForm((prev) => ({ ...prev, showTrustItems: e.target.checked }))
+                    setSettingsForm((prev) => ({
+                      ...prev,
+                      showTrustItems: e.target.checked,
+                    }))
                   }
                   className="accent-[#0F3D2E]"
                 />
@@ -810,71 +1060,110 @@ export default function HeroCmsManager() {
 
             {settingsForm.showTrustItems && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {settingsForm.trustItems.map((item, idx) => (
-                  <div key={idx} className="p-4 rounded-2xl bg-stone-50 border border-stone-200 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-[11px] text-stone-400">কার্ড #{idx + 1}</span>
-                      <select
-                        value={item.icon}
-                        onChange={(e) => {
-                          const icon = e.target.value as HeroIconKey;
-                          setSettingsForm((prev) => {
-                            const next = [...prev.trustItems];
-                            next[idx] = { ...next[idx], icon };
-                            return { ...prev, trustItems: next };
-                          });
-                        }}
-                        className="text-xs px-2 py-1 rounded-lg bg-white border border-stone-200 focus:outline-none"
-                      >
-                        {HERO_ICON_KEYS.map((key) => (
-                          <option key={key} value={key}>
-                            {key}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                {settingsForm.trustItems.map((bnItem, idx) => {
+                  const enItem = settingsForm.trustItemsEn?.[idx] || {
+                    icon: bnItem.icon,
+                    title: "",
+                    subtitle: "",
+                  };
+                  const activeItem = settingsLang === "en" ? enItem : bnItem;
 
-                    <div>
-                      <label className="block text-[10px] font-bold text-stone-500 uppercase">
-                        টাইটেল
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={60}
-                        value={item.title}
-                        onChange={(e) => {
-                          const title = e.target.value;
-                          setSettingsForm((prev) => {
-                            const next = [...prev.trustItems];
-                            next[idx] = { ...next[idx], title };
-                            return { ...prev, trustItems: next };
-                          });
-                        }}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 text-xs font-bold focus:outline-none"
-                      />
-                    </div>
+                  return (
+                    <div
+                      key={idx}
+                      className="p-4 rounded-2xl bg-stone-50 border border-stone-200 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[11px] text-stone-400">
+                          Card #{idx + 1}
+                        </span>
+                        <select
+                          value={bnItem.icon}
+                          onChange={(e) => {
+                            const icon = e.target.value as HeroIconKey;
+                            setSettingsForm((prev) => {
+                              const nextBn = [...prev.trustItems];
+                              nextBn[idx] = { ...nextBn[idx], icon };
+                              const nextEn = ensureAlignedTrustItems(
+                                nextBn,
+                                prev.trustItemsEn
+                              );
+                              nextEn[idx] = { ...nextEn[idx], icon };
+                              return {
+                                ...prev,
+                                trustItems: nextBn,
+                                trustItemsEn: nextEn,
+                              };
+                            });
+                          }}
+                          className="text-xs px-2 py-1 rounded-lg bg-white border border-stone-200 focus:outline-none"
+                        >
+                          {HERO_ICON_KEYS.map((key) => (
+                            <option key={key} value={key}>
+                              {key}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
 
-                    <div>
-                      <label className="block text-[10px] font-bold text-stone-500 uppercase">
-                        সাবটাইটেল
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={100}
-                        value={item.subtitle}
-                        onChange={(e) => {
-                          const subtitle = e.target.value;
-                          setSettingsForm((prev) => {
-                            const next = [...prev.trustItems];
-                            next[idx] = { ...next[idx], subtitle };
-                            return { ...prev, trustItems: next };
-                          });
-                        }}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 text-xs text-stone-600 focus:outline-none"
-                      />
+                      <div>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase">
+                          Title ({settingsLang.toUpperCase()})
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={activeItem.title}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSettingsForm((prev) => {
+                              if (settingsLang === "en") {
+                                const nextEn = ensureAlignedTrustItems(
+                                  prev.trustItems,
+                                  prev.trustItemsEn
+                                );
+                                nextEn[idx] = { ...nextEn[idx], title: val };
+                                return { ...prev, trustItemsEn: nextEn };
+                              }
+                              const nextBn = [...prev.trustItems];
+                              nextBn[idx] = { ...nextBn[idx], title: val };
+                              return { ...prev, trustItems: nextBn };
+                            });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 text-xs font-bold focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-stone-500 uppercase">
+                          Subtitle ({settingsLang.toUpperCase()})
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={100}
+                          value={activeItem.subtitle}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSettingsForm((prev) => {
+                              if (settingsLang === "en") {
+                                const nextEn = ensureAlignedTrustItems(
+                                  prev.trustItems,
+                                  prev.trustItemsEn
+                                );
+                                nextEn[idx] = { ...nextEn[idx], subtitle: val };
+                                return { ...prev, trustItemsEn: nextEn };
+                              }
+                              const nextBn = [...prev.trustItems];
+                              nextBn[idx] = { ...nextBn[idx], subtitle: val };
+                              return { ...prev, trustItems: nextBn };
+                            });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 text-xs text-stone-600 focus:outline-none"
+                        />
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -888,12 +1177,12 @@ export default function HeroCmsManager() {
               {isSavingSettings ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>সংরক্ষণ করা হচ্ছে...</span>
+                  <span>Saving...</span>
                 </>
               ) : (
                 <>
                   <Check className="w-4 h-4" />
-                  <span>হেডলাইন ও ট্রাস্ট সেটিংস সেভ করুন</span>
+                  <span>Save Headline &amp; Trust Settings</span>
                 </>
               )}
             </button>
@@ -904,23 +1193,35 @@ export default function HeroCmsManager() {
       {/* SECTION 3: LIVE PREVIEW */}
       {activeSection === "preview" && (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-stone-200">
+            <span className="text-xs font-bold text-stone-600">
+              Switch storefront preview language to inspect EN and BN rendering:
+            </span>
+            <LocalePreviewToggle
+              value={previewLocale}
+              onChange={setPreviewLocale}
+            />
+          </div>
+
           <div className="bg-[#0F3D2E] text-white p-6 sm:p-8 rounded-3xl space-y-4 shadow-xl">
             {heroSettings.showHeadline && (
               <div className="text-center space-y-1">
                 <h1 className="text-xl sm:text-2xl font-extrabold text-white">
-                  {heroSettings.headline}
+                  {previewHeadline}
                 </h1>
-                {heroSettings.subheadline && (
-                  <p className="text-xs text-emerald-200/90">{heroSettings.subheadline}</p>
+                {previewSubheadline && (
+                  <p className="text-xs text-emerald-200/90">
+                    {previewSubheadline}
+                  </p>
                 )}
               </div>
             )}
 
-            <HeroSlider previewMode={true} />
+            <HeroSlider previewMode={true} previewLocale={previewLocale} />
 
-            {heroSettings.showTrustItems && heroSettings.trustItems.length > 0 && (
+            {heroSettings.showTrustItems && previewTrustItems.length > 0 && (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 pt-2 text-xs">
-                {heroSettings.trustItems.map((item, idx) => (
+                {previewTrustItems.map((item, idx) => (
                   <div
                     key={idx}
                     className="bg-emerald-950/60 border border-emerald-800/50 rounded-2xl p-3 flex items-center gap-3 shadow-xs"
@@ -934,7 +1235,11 @@ export default function HeroCmsManager() {
                       </strong>
                       {item.subtitle && (
                         <span className="text-emerald-200/80 text-[11px] block">
-                          {applyHeroPlaceholders(item.subtitle, settings)}
+                          {applyHeroPlaceholders(
+                            item.subtitle,
+                            settings,
+                            (n) => formatNumber(n, previewLocale)
+                          )}
                         </span>
                       )}
                     </div>
@@ -953,10 +1258,11 @@ export default function HeroCmsManager() {
             <div className="flex items-center justify-between pb-3 border-b border-stone-200">
               <div>
                 <h3 className="text-lg sm:text-xl font-extrabold text-stone-900">
-                  {editingSlide ? "স্লাইড সম্পাদনা (Edit Slide)" : "নতুন ব্যানার স্লাইড যোগ করুন (Add Slide)"}
+                  {editingSlide ? "Edit Hero Slide" : "Add New Hero Banner Slide"}
                 </h3>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  ছবি, টাইটেল, অফার ব্যাজ এবং কল-টু-অ্যাকশন বাটন কনফিগার করুন।
+                  Configure banner image, English &amp; Bangla copy, offer
+                  badge, and call-to-action button.
                 </p>
               </div>
               <button
@@ -972,10 +1278,9 @@ export default function HeroCmsManager() {
               {/* IMAGE SELECTION BLOCK */}
               <div className="space-y-3">
                 <label className="text-xs font-bold text-stone-800 block">
-                  ১. ব্যানার ছবি নির্বাচন (Banner Photography)
+                  1. Banner Photography
                 </label>
 
-                {/* Sub-tabs for Image Source */}
                 <div className="flex flex-wrap gap-1.5 p-1 bg-stone-100 rounded-xl text-xs font-bold">
                   <button
                     type="button"
@@ -986,7 +1291,7 @@ export default function HeroCmsManager() {
                         : "text-stone-600 hover:text-stone-900"
                     }`}
                   >
-                    প্রিসেট ব্যানার কালেকশন
+                    Preset Collection
                   </button>
                   <button
                     type="button"
@@ -998,7 +1303,7 @@ export default function HeroCmsManager() {
                     }`}
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    <span>নতুন ছবি আপলোড</span>
+                    <span>Upload Image</span>
                   </button>
                   <button
                     type="button"
@@ -1009,7 +1314,7 @@ export default function HeroCmsManager() {
                         : "text-stone-600 hover:text-stone-900"
                     }`}
                   >
-                    আপলোড করা ইমেজ গ্যালারি
+                    Uploaded Gallery
                   </button>
                   <button
                     type="button"
@@ -1020,11 +1325,10 @@ export default function HeroCmsManager() {
                         : "text-stone-600 hover:text-stone-900"
                     }`}
                   >
-                    কাস্টম লিঙ্ক
+                    Custom Path / URL
                   </button>
                 </div>
 
-                {/* TAB 1: PRESETS */}
                 {imageSourceTab === "presets" && (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
                     {BUILT_IN_HERO_IMAGES.map((item) => {
@@ -1059,7 +1363,6 @@ export default function HeroCmsManager() {
                   </div>
                 )}
 
-                {/* TAB 2: UPLOAD */}
                 {imageSourceTab === "upload" && (
                   <div className="p-6 rounded-2xl border-2 border-dashed border-stone-300 hover:border-[#0F3D2E] bg-stone-50 transition text-center space-y-3">
                     <input
@@ -1083,10 +1386,13 @@ export default function HeroCmsManager() {
                         htmlFor="hero-image-file-input"
                         className="px-4 py-2 rounded-xl bg-[#0F3D2E] hover:bg-emerald-950 text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition"
                       >
-                        {isUploading ? "অপ্টিমাইজ ও আপলোড হচ্ছে..." : "ডিভাইস থেকে ছবি বেছে নিন"}
+                        {isUploading
+                          ? "Optimizing & Uploading..."
+                          : "Choose Image from Device"}
                       </label>
                       <p className="text-[11px] text-stone-500 mt-2">
-                        JPG, PNG, WebP বা AVIF (ম্যাক্সিমাম ১৫ MB)। সিস্টেম স্বয়ংক্রিয়ভাবে WebP ফরম্যাটে কম্প্রেস করে সুনির্দিষ্ট স্কেলে সেভ করবে।
+                        JPG, PNG, WebP, or AVIF (max 15 MB). Automatically
+                        compressed to WebP.
                       </p>
                     </div>
 
@@ -1099,17 +1405,17 @@ export default function HeroCmsManager() {
                   </div>
                 )}
 
-                {/* TAB 3: GALLERY */}
                 {imageSourceTab === "gallery" && (
                   <div className="space-y-2">
                     {loadingGallery ? (
                       <div className="p-8 text-center text-xs text-stone-500 flex items-center justify-center gap-2">
                         <Loader2 className="w-4 h-4 animate-spin text-[#0F3D2E]" />
-                        <span>গ্যালারি লোড হচ্ছে...</span>
+                        <span>Loading gallery...</span>
                       </div>
                     ) : storageGallery.length === 0 ? (
                       <div className="p-8 rounded-2xl bg-stone-50 text-center text-xs text-stone-400">
-                        এখনো ক্লাউড স্টোরেজে কোনো ছবি আপলোড করা হয়নি। &ldquo;নতুন ছবি আপলোড&rdquo; ট্যাব থেকে যেকোনো ছবি যোগ করতে পারেন।
+                        No images uploaded to cloud storage yet. Use the Upload
+                        Image tab to add one.
                       </div>
                     ) : (
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-48 overflow-y-auto p-1">
@@ -1126,7 +1432,11 @@ export default function HeroCmsManager() {
                                   : "border-stone-200 hover:border-stone-400"
                               }`}
                             >
-                              <img src={file.url} alt={file.name} className="w-full h-full object-cover" />
+                              <img
+                                src={file.url}
+                                alt={file.name}
+                                className="w-full h-full object-cover"
+                              />
                               {isSelected && (
                                 <span className="absolute top-1 right-1 w-5 h-5 rounded-full bg-[#0F3D2E] text-white flex items-center justify-center">
                                   <Check className="w-3 h-3" />
@@ -1140,7 +1450,6 @@ export default function HeroCmsManager() {
                   </div>
                 )}
 
-                {/* TAB 4: CUSTOM */}
                 {imageSourceTab === "custom" && (
                   <div>
                     <input
@@ -1153,9 +1462,10 @@ export default function HeroCmsManager() {
                   </div>
                 )}
 
-                {/* Image Position Selector */}
                 <div className="flex flex-wrap items-center gap-3 pt-2 text-xs">
-                  <span className="font-bold text-stone-600">ছবি ফোকাস পজিশন:</span>
+                  <span className="font-bold text-stone-600">
+                    Image Focus Position:
+                  </span>
                   <div className="flex items-center gap-1 bg-stone-100 rounded-xl p-0.5">
                     {HERO_IMAGE_POSITIONS.map((pos) => (
                       <button
@@ -1175,31 +1485,50 @@ export default function HeroCmsManager() {
                 </div>
               </div>
 
-              {/* CONTENT INPUTS */}
+              {/* CONTENT INPUTS WITH BILINGUAL TABS */}
               <div className="space-y-4 pt-4 border-t border-stone-200">
                 <label className="text-xs font-bold text-stone-800 block">
-                  ২. স্লাইড টেক্সট ও বিবরণ (Slide Content & Copy)
+                  2. Slide Content &amp; Copy (English &amp; Bangla)
                 </label>
+
+                <BilingualFieldTabs
+                  activeLang={slideLang}
+                  onChange={setSlideLang}
+                  enComplete={Boolean(slideTitleEn.trim())}
+                  bnComplete={Boolean(slideTitle.trim())}
+                  label="Slide Language"
+                />
 
                 {/* Badge Row */}
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                   <div className="sm:col-span-8">
                     <label className="block text-[11px] font-bold text-stone-600 mb-1">
-                      ক্যাটাগরি ব্যাজ টেক্সট (Badge Text, max 60 chars)
+                      Badge Text ({slideLang === "en" ? "English" : "Bangla"})
                     </label>
-                    <input
-                      type="text"
-                      maxLength={60}
-                      value={slideBadgeText}
-                      onChange={(e) => setSlideBadgeText(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
-                      placeholder="যমুনার মোহনা থেকে সরাসরি"
-                    />
+                    {slideLang === "en" ? (
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={slideBadgeTextEn}
+                        onChange={(e) => setSlideBadgeTextEn(e.target.value)}
+                        className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
+                        placeholder="Direct from Jamuna River Basin"
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={slideBadgeText}
+                        onChange={(e) => setSlideBadgeText(e.target.value)}
+                        className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
+                        placeholder="যমুনার মোহনা থেকে সরাসরি"
+                      />
+                    )}
                   </div>
 
                   <div className="sm:col-span-4">
                     <label className="block text-[11px] font-bold text-stone-600 mb-1">
-                      ব্যাজ আইকন (Icon)
+                      Badge Icon (Shared)
                     </label>
                     <div className="flex items-center gap-2">
                       <div className="w-8 h-8 rounded-xl bg-stone-900 text-amber-300 flex items-center justify-center shrink-0">
@@ -1207,7 +1536,9 @@ export default function HeroCmsManager() {
                       </div>
                       <select
                         value={slideBadgeIcon}
-                        onChange={(e) => setSlideBadgeIcon(e.target.value as HeroIconKey)}
+                        onChange={(e) =>
+                          setSlideBadgeIcon(e.target.value as HeroIconKey)
+                        }
                         className="w-full px-2.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
                       >
                         {HERO_ICON_KEYS.map((key) => (
@@ -1223,53 +1554,86 @@ export default function HeroCmsManager() {
                 {/* Title */}
                 <div>
                   <label className="block text-[11px] font-bold text-stone-600 mb-1">
-                    মূল শিরোনাম (Headline Title, max 120 chars) <span className="text-rose-500">*</span>
+                    Headline Title ({slideLang === "en" ? "English" : "Bangla"})
+                    <span className="text-rose-500"> *</span>
                   </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={120}
-                    value={slideTitle}
-                    onChange={(e) => setSlideTitle(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm font-extrabold focus:outline-none focus:border-[#0F3D2E]"
-                    placeholder="ভোরবেলা ধরা যমুনার তাজা নদীর মাছ"
-                  />
+                  {slideLang === "en" ? (
+                    <input
+                      type="text"
+                      maxLength={140}
+                      value={slideTitleEn}
+                      onChange={(e) => setSlideTitleEn(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm font-extrabold focus:outline-none focus:border-[#0F3D2E]"
+                      placeholder="Dawn-Caught Fresh Jamuna River Fish"
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={slideTitle}
+                      onChange={(e) => setSlideTitle(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm font-extrabold focus:outline-none focus:border-[#0F3D2E]"
+                      placeholder="ভোরবেলা ধরা যমুনার তাজা নদীর মাছ"
+                    />
+                  )}
                 </div>
 
                 {/* Subtitle */}
                 <div>
                   <label className="block text-[11px] font-bold text-stone-600 mb-1">
-                    সাব-টাইটেল বা বিবরণ (Subtitle, max 220 chars)
+                    Subtitle ({slideLang === "en" ? "English" : "Bangla"})
                   </label>
-                  <textarea
-                    rows={2}
-                    maxLength={220}
-                    value={slideSubtitle}
-                    onChange={(e) => setSlideSubtitle(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E] resize-none"
-                    placeholder="ফরমালিন ও রাসায়নিকমুক্ত • বরফ ছাড়া নদী থেকে সরাসরি আপনার ঘরে"
-                  />
+                  {slideLang === "en" ? (
+                    <textarea
+                      rows={2}
+                      maxLength={240}
+                      value={slideSubtitleEn}
+                      onChange={(e) => setSlideSubtitleEn(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E] resize-none"
+                      placeholder="100% Formalin & Chemical Free • Delivered Chilled Straight to Your Home"
+                    />
+                  ) : (
+                    <textarea
+                      rows={2}
+                      maxLength={220}
+                      value={slideSubtitle}
+                      onChange={(e) => setSlideSubtitle(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E] resize-none"
+                      placeholder="ফরমালিন ও রাসায়নিকমুক্ত • নদী থেকে সরাসরি আপনার ঘরে"
+                    />
+                  )}
                 </div>
 
-                {/* CTA Buttons */}
+                {/* CTA + Alt + Optional EN Image */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-bold text-stone-600 mb-1">
-                      কল-টু-অ্যাকশন বাটন টেক্সট (CTA Text, max 40)
+                      CTA Button Text ({slideLang === "en" ? "English" : "Bangla"})
                     </label>
-                    <input
-                      type="text"
-                      maxLength={40}
-                      value={slideCtaText}
-                      onChange={(e) => setSlideCtaText(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold focus:outline-none focus:border-[#0F3D2E]"
-                      placeholder="তাজা মাছ প্রি-অর্ডার করুন"
-                    />
+                    {slideLang === "en" ? (
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={slideCtaTextEn}
+                        onChange={(e) => setSlideCtaTextEn(e.target.value)}
+                        className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold focus:outline-none focus:border-[#0F3D2E]"
+                        placeholder="Pre-Order Fresh Fish"
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={slideCtaText}
+                        onChange={(e) => setSlideCtaText(e.target.value)}
+                        className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold focus:outline-none focus:border-[#0F3D2E]"
+                        placeholder="তাজা মাছ প্রি-অর্ডার করুন"
+                      />
+                    )}
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-bold text-stone-600 mb-1">
-                      বাটন লিঙ্ক (CTA Link URL)
+                      CTA Link URL (Locale-Neutral, e.g. /pre-orders)
                     </label>
                     <input
                       type="text"
@@ -1282,16 +1646,61 @@ export default function HeroCmsManager() {
                   </div>
                 </div>
 
+                {/* Image Alt & Optional EN Banner Override */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-stone-600 mb-1">
+                      SEO Image Alt ({slideLang === "en" ? "English" : "Bangla"})
+                    </label>
+                    {slideLang === "en" ? (
+                      <input
+                        type="text"
+                        maxLength={220}
+                        value={slideImageAltEn}
+                        onChange={(e) => setSlideImageAltEn(e.target.value)}
+                        className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
+                        placeholder="Fresh Jamuna river fish caught at dawn"
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        maxLength={200}
+                        value={slideImageAlt}
+                        onChange={(e) => setSlideImageAlt(e.target.value)}
+                        className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs focus:outline-none focus:border-[#0F3D2E]"
+                        placeholder="ভোরবেলা ধরা যমুনার তাজা নদীর মাছ"
+                      />
+                    )}
+                  </div>
+
+                  {slideLang === "en" && (
+                    <div>
+                      <label className="block text-[11px] font-bold text-stone-600 mb-1">
+                        Optional English-Only Banner Image URL
+                      </label>
+                      <input
+                        type="text"
+                        value={slideImageUrlEn}
+                        onChange={(e) =>
+                          setSlideImageUrlEn(e.target.value.trim())
+                        }
+                        className="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs font-mono focus:outline-none focus:border-[#0F3D2E]"
+                        placeholder="Leave blank to reuse main image"
+                      />
+                    </div>
+                  )}
+                </div>
+
                 {/* Quick CTA Presets */}
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  <span className="text-[11px] text-stone-400 font-semibold mr-1">কুইক লিঙ্ক:</span>
+                  <span className="text-[11px] text-stone-400 font-semibold mr-1">
+                    Quick Links:
+                  </span>
                   {QUICK_CTA_LINKS.map((link) => (
                     <button
                       key={link.value}
                       type="button"
-                      onClick={() => {
-                        setSlideCtaLink(link.value);
-                      }}
+                      onClick={() => setSlideCtaLink(link.value)}
                       className="px-2 py-0.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-[10px] font-bold transition cursor-pointer"
                     >
                       {link.label}
@@ -1304,7 +1713,7 @@ export default function HeroCmsManager() {
               <div className="space-y-3 pt-4 border-t border-stone-200">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-stone-800">
-                    ৩. প্রকাশনা ও ক্যাম্পেইন শিডিউল (Scheduling & Visibility)
+                    3. Scheduling &amp; Visibility
                   </label>
                   <label className="flex items-center gap-2 text-xs font-bold text-stone-700 cursor-pointer">
                     <input
@@ -1313,14 +1722,14 @@ export default function HeroCmsManager() {
                       onChange={(e) => setSlideIsActive(e.target.checked)}
                       className="accent-[#0F3D2E]"
                     />
-                    <span>সরাসরি স্টোরে চালু রাখুন (Active)</span>
+                    <span>Active on Storefront</span>
                   </label>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-2xl bg-stone-50 border border-stone-200">
                   <div>
                     <label className="block text-[11px] font-bold text-stone-600 mb-1">
-                      শুরুর তারিখ ও সময় (ঐচ্ছিক)
+                      Start Date &amp; Time (Optional)
                     </label>
                     <input
                       type="datetime-local"
@@ -1329,13 +1738,13 @@ export default function HeroCmsManager() {
                       className="w-full px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none"
                     />
                     <span className="text-[10px] text-stone-400 block mt-0.5">
-                      খালি রাখলে তাৎক্ষণিকভাবে শুরু হবে
+                      Leave blank to publish immediately
                     </span>
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-bold text-stone-600 mb-1">
-                      শেষ হওয়ার তারিখ ও সময় (ঐচ্ছিক)
+                      End Date &amp; Time (Optional)
                     </label>
                     <input
                       type="datetime-local"
@@ -1344,7 +1753,7 @@ export default function HeroCmsManager() {
                       className="w-full px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-xs focus:outline-none"
                     />
                     <span className="text-[10px] text-stone-400 block mt-0.5">
-                      নির্দিষ্ট সময় পার হলে স্বয়ংক্রিয়ভাবে বন্ধ হবে
+                      Automatically hides after expiry
                     </span>
                   </div>
                 </div>
@@ -1353,7 +1762,7 @@ export default function HeroCmsManager() {
               {/* INSTANT LIVE PREVIEW CARD */}
               <div className="space-y-2 pt-4 border-t border-stone-200">
                 <label className="text-xs font-bold text-stone-700 block">
-                  স্লাইড প্রিভিউ (Live Card Preview)
+                  Live Card Preview ({slideLang === "en" ? "English" : "Bangla"})
                 </label>
                 <div className="relative w-full h-56 rounded-2xl overflow-hidden bg-stone-950 border border-stone-300 shadow-md">
                   <img
@@ -1365,7 +1774,10 @@ export default function HeroCmsManager() {
                   <div className="absolute inset-x-0 bottom-0 sm:inset-y-0 sm:left-0 sm:w-3/5 p-4 sm:p-6 flex flex-col justify-end sm:justify-center text-left">
                     {modalPreviewSlide.badgeText && (
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-900/80 border border-white/20 text-amber-300 text-xs font-bold w-fit mb-1.5">
-                        {renderHeroIcon(modalPreviewSlide.badgeIcon, "w-3 h-3 text-amber-300")}
+                        {renderHeroIcon(
+                          modalPreviewSlide.badgeIcon,
+                          "w-3 h-3 text-amber-300"
+                        )}
                         <span>{modalPreviewSlide.badgeText}</span>
                       </div>
                     )}
@@ -1396,7 +1808,7 @@ export default function HeroCmsManager() {
                   onClick={() => setIsSlideModalOpen(false)}
                   className="px-5 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs transition cursor-pointer"
                 >
-                  বাতিল করুন
+                  Cancel
                 </button>
 
                 <button
@@ -1407,12 +1819,14 @@ export default function HeroCmsManager() {
                   {isSavingSlide ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>সেভ হচ্ছে...</span>
+                      <span>Saving...</span>
                     </>
                   ) : (
                     <>
                       <Check className="w-4 h-4" />
-                      <span>{editingSlide ? "আপডেট নিশ্চিত করুন" : "স্লাইড প্রকাশ করুন"}</span>
+                      <span>
+                        {editingSlide ? "Save Slide Changes" : "Publish Slide"}
+                      </span>
                     </>
                   )}
                 </button>
@@ -1431,10 +1845,15 @@ export default function HeroCmsManager() {
             </div>
             <div>
               <h3 className="text-base font-extrabold text-stone-900">
-                স্লাইড মুছে ফেলতে চান?
+                Delete Hero Slide?
               </h3>
               <p className="text-xs text-stone-500 mt-1">
-                আপনি কি নিশ্চিত যে <strong>&ldquo;{deletingSlide.title}&rdquo;</strong> স্লাইডটি স্থায়ীভাবে মুছে ফেলতে চান? স্টোরেজে থাকা ফাইলটি থাকলে তাও স্বয়ংক্রিয়ভাবে ক্লিন হবে।
+                Are you sure you want to permanently delete{" "}
+                <strong>
+                  &ldquo;{deletingSlide.titleEn || deletingSlide.title}&rdquo;
+                </strong>
+                ? Any associated uploaded image in cloud storage will also be
+                cleaned up.
               </p>
             </div>
             <div className="flex items-center justify-end gap-2.5 pt-2">
@@ -1443,7 +1862,7 @@ export default function HeroCmsManager() {
                 onClick={() => setDeletingSlide(null)}
                 className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition cursor-pointer"
               >
-                না, রাখুন
+                Keep Slide
               </button>
               <button
                 type="button"
@@ -1451,8 +1870,10 @@ export default function HeroCmsManager() {
                 disabled={isDeleting}
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-xs"
               >
-                {isDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                <span>হ্যাঁ, মুছে ফেলুন</span>
+                {isDeleting ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : null}
+                <span>Delete Permanently</span>
               </button>
             </div>
           </div>
@@ -1468,10 +1889,12 @@ export default function HeroCmsManager() {
             </div>
             <div>
               <h3 className="text-base font-extrabold text-stone-900">
-                ফ্যাক্টরি ডিফল্ট রিস্টোর করতে চান?
+                Restore Factory Defaults?
               </h3>
               <p className="text-xs text-stone-500 mt-1">
-                এটি সব স্লাইড পরিবর্তন মুছে ফেলে মূল ৪টি হাই-রেজ্যুলুশন ন্যাচারাল ব্যানার এবং স্ট্যান্ডার্ড সাধ্যের বাজার কপি পুনরায় ফিরিয়ে আনবে।
+                This will replace custom hero slides with the 4 original
+                high-resolution photography banners and bilingual English &amp;
+                Bangla default copy.
               </p>
             </div>
             <div className="flex items-center justify-end gap-2.5 pt-2">
@@ -1480,7 +1903,7 @@ export default function HeroCmsManager() {
                 onClick={() => setIsResetConfirmOpen(false)}
                 className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition cursor-pointer"
               >
-                বাতিল
+                Cancel
               </button>
               <button
                 type="button"
@@ -1488,8 +1911,10 @@ export default function HeroCmsManager() {
                 disabled={isResetting}
                 className="px-4 py-2 rounded-xl bg-[#0F3D2E] hover:bg-emerald-950 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-xs"
               >
-                {isResetting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                <span>হ্যাঁ, ডিফল্ট ফিরিয়ে আনুন</span>
+                {isResetting ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : null}
+                <span>Restore Defaults</span>
               </button>
             </div>
           </div>

@@ -109,10 +109,24 @@ export const sectionSlideInputSchema = z
         message:
           "Image must be a built-in path (/images/...) or uploaded to the site-media bucket",
       }),
+    imageUrlEn: z
+      .string()
+      .trim()
+      .refine((v) => v === "" || isValidSectionImageUrl(v), {
+        message: "English image must be a built-in path (/images/...) or site-media upload",
+      })
+      .optional()
+      .default(""),
     imageAlt: z
       .string()
       .trim()
       .max(SECTION_LIMITS.alt, `Alt text cannot exceed ${SECTION_LIMITS.alt} characters`)
+      .default(""),
+    imageAltEn: z
+      .string()
+      .trim()
+      .max(SECTION_LIMITS.alt + 20)
+      .optional()
       .default(""),
     badgeTextEn: z
       .string()
@@ -150,16 +164,35 @@ export const sectionSlideInputSchema = z
       .trim()
       .max(SECTION_LIMITS.originLocation, `Origin cannot exceed ${SECTION_LIMITS.originLocation} characters`)
       .default(""),
+    originLocationBn: z
+      .string()
+      .trim()
+      .max(SECTION_LIMITS.originLocation + 20)
+      .optional()
+      .default(""),
     highlights: z
       .array(
         z.string().trim().max(SECTION_LIMITS.highlight, `Highlight item max ${SECTION_LIMITS.highlight} chars`)
       )
       .max(6, "Maximum 6 highlight guarantees are allowed")
       .default([]),
+    highlightsBn: z
+      .array(
+        z.string().trim().max(SECTION_LIMITS.highlight, `Highlight item max ${SECTION_LIMITS.highlight} chars`)
+      )
+      .max(6, "Maximum 6 highlight guarantees are allowed")
+      .optional()
+      .default([]),
     pairingTipText: z
       .string()
       .trim()
       .max(SECTION_LIMITS.pairingTipText, `Pairing tip cannot exceed ${SECTION_LIMITS.pairingTipText} characters`)
+      .default(""),
+    pairingTipTextBn: z
+      .string()
+      .trim()
+      .max(SECTION_LIMITS.pairingTipText + 20)
+      .optional()
       .default(""),
     pairingTargetHref: z
       .string()
@@ -171,10 +204,22 @@ export const sectionSlideInputSchema = z
       .trim()
       .max(SECTION_LIMITS.pairingTargetLabel, `Label cannot exceed ${SECTION_LIMITS.pairingTargetLabel} chars`)
       .default(""),
+    pairingTargetLabelBn: z
+      .string()
+      .trim()
+      .max(SECTION_LIMITS.pairingTargetLabel + 20)
+      .optional()
+      .default(""),
     ctaText: z
       .string()
       .trim()
       .max(SECTION_LIMITS.ctaText, `CTA button text cannot exceed ${SECTION_LIMITS.ctaText} characters`)
+      .default(""),
+    ctaTextBn: z
+      .string()
+      .trim()
+      .max(SECTION_LIMITS.ctaText + 20)
+      .optional()
       .default(""),
     ctaLink: z
       .string()

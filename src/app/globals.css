@@ -22,6 +22,13 @@ body {
   overflow-x: hidden;
 }
 
+html[lang="bn"] body {
+  font-family: "Hind Siliguri", "Plus Jakarta Sans", system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.62;
+  font-feature-settings: normal;
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 8px;

@@ -4,31 +4,27 @@ import React, { useState, useEffect, useMemo } from "react";
 import {
   Clock,
   Calendar,
-  Truck,
   ShieldCheck,
   Flame,
-  CheckCircle2,
   AlertTriangle,
   RotateCcw,
   Save,
   RefreshCw,
   Sparkles,
   Fish,
-  Layers,
-  ChevronRight,
-  Eye,
   Info,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import {
   PreorderBatchStatus,
   PreorderSettingsInput,
-  PREORDER_BATCH_STATUSES,
 } from "@/lib/preorder/schema";
 import {
   DEFAULT_PREORDER_SETTINGS,
   calculatePreorderCountdown,
 } from "@/lib/preorder/content";
+import { BilingualFieldTabs } from "@/components/admin/BilingualFieldTabs";
+import type { Locale } from "@/i18n/config";
 
 function toDatetimeLocal(isoString: string): string {
   try {
@@ -37,7 +33,6 @@ function toDatetimeLocal(isoString: string): string {
       const fallback = new Date(Date.now() + 48 * 3600 * 1000);
       return fallback.toISOString().slice(0, 16);
     }
-    // format YYYY-MM-DDTHH:mm in local time
     const tzOffset = d.getTimezoneOffset() * 60000;
     const local = new Date(d.getTime() - tzOffset);
     return local.toISOString().slice(0, 16);
@@ -66,20 +61,29 @@ export default function PreorderManager() {
     showToast,
   } = useStore();
 
+  const [copyLang, setCopyLang] = useState<Locale>("en");
+
   const [form, setForm] = useState<PreorderSettingsInput>({
     isBatchActive: preorderSettings.isBatchActive,
     batchStatus: preorderSettings.batchStatus,
     badgeText: preorderSettings.badgeText,
+    badgeTextBn: preorderSettings.badgeTextBn || "",
     headline: preorderSettings.headline,
+    headlineBn: preorderSettings.headlineBn || "",
     subheadline: preorderSettings.subheadline,
+    subheadlineBn: preorderSettings.subheadlineBn || "",
     cutoffTime: preorderSettings.cutoffTime,
     expectedDeliveryDate: preorderSettings.expectedDeliveryDate,
+    expectedDeliveryDateBn: preorderSettings.expectedDeliveryDateBn || "",
     dispatchLocation: preorderSettings.dispatchLocation,
+    dispatchLocationBn: preorderSettings.dispatchLocationBn || "",
     closedMessage: preorderSettings.closedMessage,
+    closedMessageEn: preorderSettings.closedMessageEn || "",
     showCountdown: preorderSettings.showCountdown,
     requireAdvancePayment: preorderSettings.requireAdvancePayment,
     advancePercent: preorderSettings.advancePercent,
     bannerAlert: preorderSettings.bannerAlert,
+    bannerAlertEn: preorderSettings.bannerAlertEn || "",
     showBannerAlert: preorderSettings.showBannerAlert,
     maxBatchCapacity: preorderSettings.maxBatchCapacity,
   });
@@ -95,16 +99,23 @@ export default function PreorderManager() {
       isBatchActive: preorderSettings.isBatchActive,
       batchStatus: preorderSettings.batchStatus,
       badgeText: preorderSettings.badgeText,
+      badgeTextBn: preorderSettings.badgeTextBn || "",
       headline: preorderSettings.headline,
+      headlineBn: preorderSettings.headlineBn || "",
       subheadline: preorderSettings.subheadline,
+      subheadlineBn: preorderSettings.subheadlineBn || "",
       cutoffTime: preorderSettings.cutoffTime,
       expectedDeliveryDate: preorderSettings.expectedDeliveryDate,
+      expectedDeliveryDateBn: preorderSettings.expectedDeliveryDateBn || "",
       dispatchLocation: preorderSettings.dispatchLocation,
+      dispatchLocationBn: preorderSettings.dispatchLocationBn || "",
       closedMessage: preorderSettings.closedMessage,
+      closedMessageEn: preorderSettings.closedMessageEn || "",
       showCountdown: preorderSettings.showCountdown,
       requireAdvancePayment: preorderSettings.requireAdvancePayment,
       advancePercent: preorderSettings.advancePercent,
       bannerAlert: preorderSettings.bannerAlert,
+      bannerAlertEn: preorderSettings.bannerAlertEn || "",
       showBannerAlert: preorderSettings.showBannerAlert,
       maxBatchCapacity: preorderSettings.maxBatchCapacity,
     });
@@ -122,6 +133,17 @@ export default function PreorderManager() {
     return () => clearInterval(timer);
   }, [form.cutoffTime]);
 
+  const enCopyComplete = Boolean(
+    form.badgeText?.trim() &&
+      form.headline?.trim() &&
+      form.expectedDeliveryDate?.trim()
+  );
+  const bnCopyComplete = Boolean(
+    form.badgeTextBn?.trim() &&
+      form.headlineBn?.trim() &&
+      form.expectedDeliveryDateBn?.trim()
+  );
+
   // Preset setter helpers
   const handleQuickPreset = (hoursFromNow: number) => {
     const target = new Date(Date.now() + hoursFromNow * 3600 * 1000);
@@ -131,36 +153,38 @@ export default function PreorderManager() {
 
   const handleNextWednesdayNight = () => {
     const now = new Date();
-    const dayOfWeek = now.getDay(); // 0 is Sunday, 3 is Wednesday
+    const dayOfWeek = now.getDay();
     let daysUntilWednesday = (3 - dayOfWeek + 7) % 7;
     if (daysUntilWednesday === 0 && now.getHours() >= 22) {
       daysUntilWednesday = 7;
     }
     const target = new Date(now);
     target.setDate(now.getDate() + daysUntilWednesday);
-    target.setHours(22, 0, 0, 0); // 10:00 PM
+    target.setHours(22, 0, 0, 0);
     setForm((prev) => ({
       ...prev,
       cutoffTime: target.toISOString(),
-      expectedDeliveryDate: "Friday Morning Batch (শুক্রবার সকালের ডেলিভারি)",
+      expectedDeliveryDate: "Friday Morning Batch",
+      expectedDeliveryDateBn: "শুক্রবার সকালের ব্যাচ ডেলিভারি",
     }));
     showToast("Cut-off preset: Next Wednesday 10:00 PM (Friday Delivery).");
   };
 
   const handleNextFridayMorning = () => {
     const now = new Date();
-    const dayOfWeek = now.getDay(); // 5 is Friday
+    const dayOfWeek = now.getDay();
     let daysUntilFriday = (5 - dayOfWeek + 7) % 7;
     if (daysUntilFriday === 0 && now.getHours() >= 8) {
       daysUntilFriday = 7;
     }
     const target = new Date(now);
     target.setDate(now.getDate() + daysUntilFriday);
-    target.setHours(8, 0, 0, 0); // 08:00 AM
+    target.setHours(8, 0, 0, 0);
     setForm((prev) => ({
       ...prev,
       cutoffTime: target.toISOString(),
-      expectedDeliveryDate: "Saturday Morning Batch (শনিবার সকালের ডেলিভারি)",
+      expectedDeliveryDate: "Saturday Morning Batch",
+      expectedDeliveryDateBn: "শনিবার সকালের ব্যাচ ডেলিভারি",
     }));
     showToast("Cut-off preset: Next Friday 08:00 AM (Saturday Delivery).");
   };
@@ -195,25 +219,38 @@ export default function PreorderManager() {
   };
 
   const handleResetDefaults = () => {
-    if (!confirm("Are you sure you want to reset all pre-order copy to default?")) return;
+    if (
+      !confirm("Are you sure you want to reset all pre-order copy to default?")
+    )
+      return;
     setForm({
       isBatchActive: DEFAULT_PREORDER_SETTINGS.isBatchActive,
       batchStatus: DEFAULT_PREORDER_SETTINGS.batchStatus,
       badgeText: DEFAULT_PREORDER_SETTINGS.badgeText,
+      badgeTextBn: DEFAULT_PREORDER_SETTINGS.badgeTextBn || "",
       headline: DEFAULT_PREORDER_SETTINGS.headline,
+      headlineBn: DEFAULT_PREORDER_SETTINGS.headlineBn || "",
       subheadline: DEFAULT_PREORDER_SETTINGS.subheadline,
+      subheadlineBn: DEFAULT_PREORDER_SETTINGS.subheadlineBn || "",
       cutoffTime: DEFAULT_PREORDER_SETTINGS.cutoffTime,
       expectedDeliveryDate: DEFAULT_PREORDER_SETTINGS.expectedDeliveryDate,
+      expectedDeliveryDateBn:
+        DEFAULT_PREORDER_SETTINGS.expectedDeliveryDateBn || "",
       dispatchLocation: DEFAULT_PREORDER_SETTINGS.dispatchLocation,
+      dispatchLocationBn: DEFAULT_PREORDER_SETTINGS.dispatchLocationBn || "",
       closedMessage: DEFAULT_PREORDER_SETTINGS.closedMessage,
+      closedMessageEn: DEFAULT_PREORDER_SETTINGS.closedMessageEn || "",
       showCountdown: DEFAULT_PREORDER_SETTINGS.showCountdown,
       requireAdvancePayment: DEFAULT_PREORDER_SETTINGS.requireAdvancePayment,
       advancePercent: DEFAULT_PREORDER_SETTINGS.advancePercent,
       bannerAlert: DEFAULT_PREORDER_SETTINGS.bannerAlert,
+      bannerAlertEn: DEFAULT_PREORDER_SETTINGS.bannerAlertEn || "",
       showBannerAlert: DEFAULT_PREORDER_SETTINGS.showBannerAlert,
       maxBatchCapacity: DEFAULT_PREORDER_SETTINGS.maxBatchCapacity,
     });
-    showToast("Reset form to factory defaults. Click 'Save Batch Settings' to apply.");
+    showToast(
+      "Reset form to factory defaults. Click 'Save Batch Settings' to apply."
+    );
   };
 
   // Pre-order products in catalog
@@ -232,7 +269,10 @@ export default function PreorderManager() {
   );
   const overallCapacityPercent =
     totalTargetCapacity > 0
-      ? Math.min(Math.round((totalBookedCapacity / totalTargetCapacity) * 100), 100)
+      ? Math.min(
+          Math.round((totalBookedCapacity / totalTargetCapacity) * 100),
+          100
+        )
       : 0;
 
   return (
@@ -245,7 +285,7 @@ export default function PreorderManager() {
               <Flame className="w-4 h-4 fill-current" />
             </span>
             <span className="text-xs font-extrabold uppercase tracking-wider text-[#C83E2B]">
-              Campaign & Catch Schedule Control
+              Campaign &amp; Catch Schedule Control
             </span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
@@ -253,8 +293,8 @@ export default function PreorderManager() {
           </h2>
           <p className="text-xs sm:text-sm text-stone-500 max-w-2xl">
             Control the live storefront cut-off countdown clock, batch schedule,
-            catch dispatch headlines, advance booking requirements, and product
-            capacity quotas in real time.
+            bilingual English &amp; Bangla headlines, advance booking rules, and
+            product capacity quotas in real time.
           </p>
         </div>
 
@@ -276,12 +316,12 @@ export default function PreorderManager() {
               </span>
               <span className="text-xs font-extrabold text-stone-900">
                 {form.batchStatus === "booking_open"
-                  ? "Booking Open (চলমান)"
+                  ? "Booking Open"
                   : form.batchStatus === "paused"
-                  ? "Paused (সাময়িক স্থগিত)"
+                  ? "Paused"
                   : form.batchStatus === "sold_out"
-                  ? "Sold Out (কোটা পূর্ণ)"
-                  : "Batch Closed (বুকিং বন্ধ)"}
+                  ? "Sold Out"
+                  : "Batch Closed"}
               </span>
             </div>
           </div>
@@ -312,17 +352,20 @@ export default function PreorderManager() {
               </div>
               <div>
                 <h3 className="text-lg font-extrabold text-stone-900">
-                  Cut-Off Timer & Batch Phase
+                  Cut-Off Timer &amp; Batch Phase
                 </h3>
                 <p className="text-xs text-stone-500">
-                  Set the target cut-off deadline that powers the live storefront countdown.
+                  Set the target cut-off deadline that powers the live
+                  storefront countdown.
                 </p>
               </div>
             </div>
 
             {/* Batch Status Dropdown */}
             <div className="flex items-center gap-3">
-              <label className="text-xs font-bold text-stone-600">Batch State:</label>
+              <label className="text-xs font-bold text-stone-600">
+                Batch State:
+              </label>
               <select
                 value={form.batchStatus}
                 onChange={(e) =>
@@ -334,10 +377,10 @@ export default function PreorderManager() {
                 }
                 className="px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs font-extrabold text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
               >
-                <option value="booking_open">🟢 Booking Open (চলমান)</option>
-                <option value="paused">🟡 Paused (সাময়িক স্থগিত)</option>
-                <option value="booking_closed">🔴 Batch Closed (বুকিং বন্ধ)</option>
-                <option value="sold_out">⛔ Sold Out (কোটা পূর্ণ)</option>
+                <option value="booking_open">Booking Open</option>
+                <option value="paused">Paused</option>
+                <option value="booking_closed">Batch Closed</option>
+                <option value="sold_out">Sold Out</option>
               </select>
             </div>
           </div>
@@ -347,7 +390,7 @@ export default function PreorderManager() {
             <div className="lg:col-span-7 space-y-4">
               <div>
                 <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
-                  Batch Cut-Off Date & Time (Local Time)
+                  Batch Cut-Off Date &amp; Time (Local Time)
                 </label>
                 <input
                   type="datetime-local"
@@ -464,7 +507,9 @@ export default function PreorderManager() {
                       Days
                     </span>
                   </div>
-                  <span className="text-stone-400 font-bold text-lg -mt-3">:</span>
+                  <span className="text-stone-400 font-bold text-lg -mt-3">
+                    :
+                  </span>
                   <div className="flex flex-col items-center">
                     <span className="px-2.5 py-1.5 rounded-xl bg-white/10 text-amber-300 min-w-[42px] text-center text-lg">
                       {String(countdown.hours).padStart(2, "0")}
@@ -473,7 +518,9 @@ export default function PreorderManager() {
                       Hours
                     </span>
                   </div>
-                  <span className="text-stone-400 font-bold text-lg -mt-3">:</span>
+                  <span className="text-stone-400 font-bold text-lg -mt-3">
+                    :
+                  </span>
                   <div className="flex flex-col items-center">
                     <span className="px-2.5 py-1.5 rounded-xl bg-white/10 text-amber-300 min-w-[42px] text-center text-lg">
                       {String(countdown.minutes).padStart(2, "0")}
@@ -482,7 +529,9 @@ export default function PreorderManager() {
                       Mins
                     </span>
                   </div>
-                  <span className="text-stone-400 font-bold text-lg -mt-3">:</span>
+                  <span className="text-stone-400 font-bold text-lg -mt-3">
+                    :
+                  </span>
                   <div className="flex flex-col items-center">
                     <span className="px-2.5 py-1.5 rounded-xl bg-[#C83E2B] text-white min-w-[42px] text-center text-lg shadow-sm">
                       {String(countdown.seconds).padStart(2, "0")}
@@ -504,7 +553,7 @@ export default function PreorderManager() {
           </div>
         </div>
 
-        {/* CARD 2: HEADLINES, MARKETING COPY & DISPATCH NOTICES */}
+        {/* CARD 2: BILINGUAL HEADLINES, MARKETING COPY & DISPATCH NOTICES */}
         <div className="bg-white rounded-3xl border border-stone-200/90 p-6 sm:p-8 shadow-xs space-y-6">
           <div className="flex items-center gap-3 pb-4 border-b border-stone-100">
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-[#0F3D2E] flex items-center justify-center font-bold">
@@ -512,129 +561,263 @@ export default function PreorderManager() {
             </div>
             <div>
               <h3 className="text-lg font-extrabold text-stone-900">
-                Banner Headlines, Copy & Dispatch Hub
+                Banner Headlines, Copy &amp; Dispatch Hub
               </h3>
               <p className="text-xs text-stone-500">
-                Customize titles, slogans, dispatch explanations, and urgent announcement banners.
+                Author both English and Bangla storefront copy using the
+                language tabs below.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
-                Badge Text (ছোট ক্যাচলাইন / টপ ট্যাগ)
-              </label>
-              <input
-                type="text"
-                value={form.badgeText}
-                onChange={(e) => setForm({ ...form, badgeText: e.target.value })}
-                placeholder="e.g. LIVE PRE-ORDER BATCH BOOKING"
-                className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-bold text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
-                required
-              />
-            </div>
+          <BilingualFieldTabs
+            activeLang={copyLang}
+            onChange={setCopyLang}
+            enComplete={enCopyComplete}
+            bnComplete={bnCopyComplete}
+            label="Pre-Order Copy Language"
+          />
 
-            <div>
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
-                Expected Delivery Date (ডেলিভারির তারিখ ও সময়)
-              </label>
-              <input
-                type="text"
-                value={form.expectedDeliveryDate}
-                onChange={(e) =>
-                  setForm({ ...form, expectedDeliveryDate: e.target.value })
-                }
-                placeholder="e.g. Friday Morning Batch (শুক্রবার সকালের ডেলিভারি)"
-                className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-bold text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
-                required
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
-                Batch Headline (প্রধান শিরোনাম)
-              </label>
-              <input
-                type="text"
-                value={form.headline}
-                onChange={(e) => setForm({ ...form, headline: e.target.value })}
-                placeholder="e.g. Next Jamuna River Catch & Bogura Doi Dispatch"
-                className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-extrabold text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
-                required
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
-                Batch Subheadline / Description (বিবরণ)
-              </label>
-              <textarea
-                value={form.subheadline}
-                onChange={(e) => setForm({ ...form, subheadline: e.target.value })}
-                rows={2}
-                placeholder="Reserve your share before the batch closes. Caught at dawn and delivered straight to your home in thermal boxes."
-                className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-xs sm:text-sm text-stone-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
-                Dispatch Hub / Origin Source (উৎস ও প্রেরণের স্থান)
-              </label>
-              <input
-                type="text"
-                value={form.dispatchLocation}
-                onChange={(e) =>
-                  setForm({ ...form, dispatchLocation: e.target.value })
-                }
-                placeholder="e.g. যমুনা নদীর ঘাট (সিরাজগঞ্জ) ও শেরপুর, বগুড়া"
-                className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-bold text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
-                Batch Closed Message (বুকিং বন্ধ হলে প্রদর্শিত বার্তা)
-              </label>
-              <input
-                type="text"
-                value={form.closedMessage}
-                onChange={(e) =>
-                  setForm({ ...form, closedMessage: e.target.value })
-                }
-                placeholder="বর্তমান ব্যাচের বুকিং সম্পন্ন হয়েছে। পরবর্তী ব্যাচ শিগগিরই শুরু হবে।"
-                className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-medium text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
-              />
-            </div>
-
-            {/* Urgent Alert Banner Toggle & Text */}
-            <div className="md:col-span-2 p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-3">
-              <label className="flex items-center gap-2.5 cursor-pointer text-xs font-extrabold text-amber-950">
-                <input
-                  type="checkbox"
-                  checked={form.showBannerAlert}
-                  onChange={(e) =>
-                    setForm({ ...form, showBannerAlert: e.target.checked })
-                  }
-                  className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 cursor-pointer"
-                />
-                <span>Show Urgent Pre-Order Campaign Notice Banner (জরুরি নোটিশ বার)</span>
-              </label>
-
-              {form.showBannerAlert && (
+          {copyLang === "en" ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
+                  Badge Text (English) *
+                </label>
                 <input
                   type="text"
-                  value={form.bannerAlert}
+                  value={form.badgeText}
                   onChange={(e) =>
-                    setForm({ ...form, bannerAlert: e.target.value })
+                    setForm({ ...form, badgeText: e.target.value })
                   }
-                  placeholder="e.g. সীমিত কোটা: তাজা নদীর মাছ ও বগুড়ার শাহী দইয়ের অগ্রিম বুকিং চলছে।"
-                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-amber-300 text-xs font-bold text-amber-950 focus:outline-none focus:ring-2 focus:ring-amber-600"
+                  placeholder="e.g. LIVE PRE-ORDER BATCH BOOKING"
+                  className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-bold text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
+                  required
                 />
-              )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
+                  Expected Delivery Date (English) *
+                </label>
+                <input
+                  type="text"
+                  value={form.expectedDeliveryDate}
+                  onChange={(e) =>
+                    setForm({ ...form, expectedDeliveryDate: e.target.value })
+                  }
+                  placeholder="e.g. Friday Morning Batch"
+                  className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-bold text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
+                  required
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
+                  Batch Headline (English) *
+                </label>
+                <input
+                  type="text"
+                  value={form.headline}
+                  onChange={(e) =>
+                    setForm({ ...form, headline: e.target.value })
+                  }
+                  placeholder="e.g. Next Jamuna River Catch & Bogura Doi Dispatch"
+                  className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-extrabold text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
+                  required
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
+                  Batch Subheadline / Description (English)
+                </label>
+                <textarea
+                  value={form.subheadline}
+                  onChange={(e) =>
+                    setForm({ ...form, subheadline: e.target.value })
+                  }
+                  rows={2}
+                  placeholder="Reserve your share before the batch closes. Caught at dawn and delivered straight to your home in thermal boxes."
+                  className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-xs sm:text-sm text-stone-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
+                  Dispatch Hub / Origin Source (English)
+                </label>
+                <input
+                  type="text"
+                  value={form.dispatchLocation}
+                  onChange={(e) =>
+                    setForm({ ...form, dispatchLocation: e.target.value })
+                  }
+                  placeholder="e.g. Jamuna River Ghat (Sirajganj) & Sherpur, Bogura"
+                  className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-bold text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
+                  Batch Closed Message (English)
+                </label>
+                <input
+                  type="text"
+                  value={form.closedMessageEn || ""}
+                  onChange={(e) =>
+                    setForm({ ...form, closedMessageEn: e.target.value })
+                  }
+                  placeholder="Current batch bookings are full. The next batch opens shortly."
+                  className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-medium text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
+                />
+              </div>
+
+              <div className="md:col-span-2 p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-3">
+                <label className="flex items-center gap-2.5 cursor-pointer text-xs font-extrabold text-amber-950">
+                  <input
+                    type="checkbox"
+                    checked={form.showBannerAlert}
+                    onChange={(e) =>
+                      setForm({ ...form, showBannerAlert: e.target.checked })
+                    }
+                    className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 cursor-pointer"
+                  />
+                  <span>Show Urgent Pre-Order Campaign Notice Banner</span>
+                </label>
+
+                {form.showBannerAlert && (
+                  <input
+                    type="text"
+                    value={form.bannerAlertEn || ""}
+                    onChange={(e) =>
+                      setForm({ ...form, bannerAlertEn: e.target.value })
+                    }
+                    placeholder="e.g. Limited quota: Fresh Jamuna River catch & Bogura Shahi Doi booking open."
+                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-amber-300 text-xs font-bold text-amber-950 focus:outline-none focus:ring-2 focus:ring-amber-600"
+                  />
+                )}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
+                  Badge Text (Bangla)
+                </label>
+                <input
+                  type="text"
+                  value={form.badgeTextBn || ""}
+                  onChange={(e) =>
+                    setForm({ ...form, badgeTextBn: e.target.value })
+                  }
+                  placeholder="e.g. লাইভ প্রি-অর্ডার ব্যাচ বুকিং"
+                  className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-bold text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
+                  Expected Delivery Date (Bangla)
+                </label>
+                <input
+                  type="text"
+                  value={form.expectedDeliveryDateBn || ""}
+                  onChange={(e) =>
+                    setForm({ ...form, expectedDeliveryDateBn: e.target.value })
+                  }
+                  placeholder="e.g. শুক্রবার সকালের ব্যাচ ডেলিভারি"
+                  className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-bold text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
+                  Batch Headline (Bangla)
+                </label>
+                <input
+                  type="text"
+                  value={form.headlineBn || ""}
+                  onChange={(e) =>
+                    setForm({ ...form, headlineBn: e.target.value })
+                  }
+                  placeholder="e.g. পরবর্তী যমুনা নদীর তাজা মাছ ও বগুড়ার শাহী দই ব্যাচ"
+                  className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-extrabold text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
+                  Batch Subheadline / Description (Bangla)
+                </label>
+                <textarea
+                  value={form.subheadlineBn || ""}
+                  onChange={(e) =>
+                    setForm({ ...form, subheadlineBn: e.target.value })
+                  }
+                  rows={2}
+                  placeholder="ব্যাচ বন্ধ হওয়ার আগেই আপনার অংশ বুক করুন। ভোরবেলা সংগ্রহ করে থার্মাল আইস বক্সে সরাসরি আপনার বাসায় পৌঁছে দেওয়া হয়।"
+                  className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-xs sm:text-sm text-stone-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
+                  Dispatch Hub / Origin Source (Bangla)
+                </label>
+                <input
+                  type="text"
+                  value={form.dispatchLocationBn || ""}
+                  onChange={(e) =>
+                    setForm({ ...form, dispatchLocationBn: e.target.value })
+                  }
+                  placeholder="e.g. যমুনা নদীর ঘাট (সিরাজগঞ্জ) ও শেরপুর, বগুড়া"
+                  className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-bold text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5">
+                  Batch Closed Message (Bangla)
+                </label>
+                <input
+                  type="text"
+                  value={form.closedMessage}
+                  onChange={(e) =>
+                    setForm({ ...form, closedMessage: e.target.value })
+                  }
+                  placeholder="বর্তমান ব্যাচের বুকিং সম্পন্ন হয়েছে। পরবর্তী ব্যাচ শিগগিরই শুরু হবে।"
+                  className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-medium text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F3D2E]"
+                />
+              </div>
+
+              <div className="md:col-span-2 p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-3">
+                <label className="flex items-center gap-2.5 cursor-pointer text-xs font-extrabold text-amber-950">
+                  <input
+                    type="checkbox"
+                    checked={form.showBannerAlert}
+                    onChange={(e) =>
+                      setForm({ ...form, showBannerAlert: e.target.checked })
+                    }
+                    className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 cursor-pointer"
+                  />
+                  <span>Show Urgent Pre-Order Campaign Notice Banner</span>
+                </label>
+
+                {form.showBannerAlert && (
+                  <input
+                    type="text"
+                    value={form.bannerAlert}
+                    onChange={(e) =>
+                      setForm({ ...form, bannerAlert: e.target.value })
+                    }
+                    placeholder="e.g. সীমিত কোটা: তাজা নদীর মাছ ও বগুড়ার শাহী দইয়ের অগ্রিম বুকিং চলছে।"
+                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-amber-300 text-xs font-bold text-amber-950 focus:outline-none focus:ring-2 focus:ring-amber-600"
+                  />
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* CARD 3: PAYMENT & ADVANCE RULES */}
@@ -645,10 +828,11 @@ export default function PreorderManager() {
             </div>
             <div>
               <h3 className="text-lg font-extrabold text-stone-900">
-                Advance Payment & Booking Rules
+                Advance Payment &amp; Booking Rules
               </h3>
               <p className="text-xs text-stone-500">
-                Require advance payment to prevent phantom bookings for perishable river catches.
+                Require advance payment to prevent phantom bookings for
+                perishable river catches.
               </p>
             </div>
           </div>
@@ -660,7 +844,10 @@ export default function PreorderManager() {
                   type="checkbox"
                   checked={form.requireAdvancePayment}
                   onChange={(e) =>
-                    setForm({ ...form, requireAdvancePayment: e.target.checked })
+                    setForm({
+                      ...form,
+                      requireAdvancePayment: e.target.checked,
+                    })
                   }
                   className="w-4 h-4 rounded text-[#0F3D2E] focus:ring-[#0F3D2E] cursor-pointer"
                 />
@@ -701,7 +888,7 @@ export default function PreorderManager() {
               <p>
                 When enabled, checkout calculates {form.advancePercent}% of the
                 order total for pre-order goods. Customers pay this amount via
-                bKash or Nagad to secure their share of the dawn catch. The
+                online wallet/QR to secure their share of the dawn catch. The
                 remaining balance is settled on Cash on Delivery.
               </p>
             </div>
@@ -717,10 +904,11 @@ export default function PreorderManager() {
               </div>
               <div>
                 <h3 className="text-lg font-extrabold text-stone-900">
-                  Pre-Order Catalog Items & Batch Quota
+                  Pre-Order Catalog Items &amp; Batch Quota
                 </h3>
                 <p className="text-xs text-stone-500">
-                  {preorderProducts.length} items flagged for pre-order in the catalog.
+                  {preorderProducts.length} items flagged for pre-order in the
+                  catalog.
                 </p>
               </div>
             </div>
@@ -760,10 +948,11 @@ export default function PreorderManager() {
                 <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
                 <div>
                   <h4 className="text-xs font-bold">
-                    Start a New Batch & Reset Booked Quantities?
+                    Start a New Batch &amp; Reset Booked Quantities?
                   </h4>
                   <p className="text-[11px] text-rose-700">
-                    This will set booked quantities back to 0 for all pre-order items.
+                    This will set booked quantities back to 0 for all pre-order
+                    items.
                   </p>
                 </div>
               </div>
@@ -790,9 +979,12 @@ export default function PreorderManager() {
           {/* Overall Capacity Bar */}
           <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200/90 space-y-2">
             <div className="flex items-center justify-between text-xs font-extrabold">
-              <span className="text-stone-700">Overall Batch Booking Capacity:</span>
+              <span className="text-stone-700">
+                Overall Batch Booking Capacity:
+              </span>
               <span className="text-stone-900 font-mono">
-                {totalBookedCapacity} / {totalTargetCapacity} units booked ({overallCapacityPercent}%)
+                {totalBookedCapacity} / {totalTargetCapacity} units booked (
+                {overallCapacityPercent}%)
               </span>
             </div>
             <div className="w-full h-3 rounded-full bg-stone-200 overflow-hidden">
@@ -814,7 +1006,10 @@ export default function PreorderManager() {
             {preorderProducts.map((prod) => {
               const booked = prod.batchBookedQty || 0;
               const target = prod.batchTargetQty || 50;
-              const pct = target > 0 ? Math.min(Math.round((booked / target) * 100), 100) : 0;
+              const pct =
+                target > 0
+                  ? Math.min(Math.round((booked / target) * 100), 100)
+                  : 0;
               return (
                 <div
                   key={prod.id}
@@ -853,7 +1048,7 @@ export default function PreorderManager() {
                       />
                     </div>
                     <div className="flex items-center justify-between text-[10px] text-stone-400">
-                      <span>Delivery:</span>
+                      <span>Delivery (EN):</span>
                       <span className="text-stone-700 truncate max-w-[140px]">
                         {prod.expectedDeliveryDate || form.expectedDeliveryDate}
                       </span>

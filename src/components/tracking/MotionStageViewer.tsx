@@ -12,14 +12,14 @@ import {
   Play,
   Pause,
   Compass,
-  ThermometerSnowflake,
-  ShieldCheck,
   PackageCheck,
   ChevronRight,
   Clock,
   Layers,
 } from "lucide-react";
 import { OrderStatus } from "@/types";
+import { useI18n } from "@/i18n/context";
+import { formatPercent, toLocaleDigits } from "@/i18n/format";
 
 interface MotionStageViewerProps {
   currentStatus: OrderStatus;
@@ -28,117 +28,55 @@ interface MotionStageViewerProps {
   hasPreorderItems?: boolean;
 }
 
-interface StageConfig {
+const STAGE_META: {
   key: OrderStatus;
   stepNum: number;
-  labelBn: string;
-  labelEn: string;
-  badge: string;
-  tagline: string;
-  descriptionBn: string;
   imageBg: string;
   accentColor: string;
-  metrics: { label: string; value: string }[];
-}
-
-const STAGES: StageConfig[] = [
+}[] = [
   {
     key: "pending",
     stepNum: 1,
-    labelBn: "অর্ডার গৃহীত ও কিউতে সংরক্ষিত",
-    labelEn: "Order Placed & Verification Queue",
-    badge: "Queue Position #1 — System Verified",
-    tagline: "ডিজিটাল ভেরিফিকেশন ও কোল্ড-চেইন ব্যাচ অ্যালোকেশন",
-    descriptionBn:
-      "আপনার অর্ডারটি কেন্দ্রীয় সিস্টেমে নিবন্ধিত হয়েছে। যমুনা নদী থেকে সকালের তাজা ক্যাচ ও গ্রামীণ খামার পণ্যের জন্য ব্যাচ আইডি বরাদ্দ করা হচ্ছে।",
     imageBg: "/images/banners/hero-gawa-ghee-bogura-doi.jpg",
     accentColor: "#F59E0B",
-    metrics: [
-      { label: "Verification", value: "Verified & Locked" },
-      { label: "Batch Allocation", value: "Express Batch" },
-      { label: "Cold-Chain Slot", value: "Reserved" },
-    ],
   },
   {
     key: "confirmed",
     stepNum: 2,
-    labelBn: "যমুনা নদী ও খামার থেকে তাজা সংগ্রহ",
-    labelEn: "Live Fresh River Catch & Village Harvest",
-    badge: "Live River Catch — Sirajganj/Dhunot Ghat",
-    tagline: "যমুনা নদীর প্রাকৃতিক তাজা মাছ ও খাঁটি গ্রামীণ পণ্য সংগ্রহ",
-    descriptionBn:
-      "সিরাজগঞ্জ ও ধুনট যমুনা ঘাটে জেলেদের জাল থেকে তাজা দেশি মাছ সংগ্রহ এবং বগুড়ার খাঁটি গাওয়া ঘি ও দই সরাসরি নিজস্ব তত্ত্বাবধানে সংগ্রহ করা হচ্ছে।",
     imageBg: "/images/banners/hero-jamuna-river-dawn.jpg",
     accentColor: "#10B981",
-    metrics: [
-      { label: "Sourcing Ghat", value: "Jamuna Deep Channel" },
-      { label: "Formalin Status", value: "0% (Natural Wild)" },
-      { label: "Harvest Time", value: "Morning 04:30 AM" },
-    ],
   },
   {
     key: "processing",
     stepNum: 3,
-    labelBn: "ডিজিটাল ওজন ও ০°–৪°C কোল্ড-চেইন প্যাক",
-    labelEn: "Digital Scale Weighing & Cold-Chain Ice Box",
-    badge: "Insulated Cold-Chain Sealing (0°C - 4°C)",
-    tagline: "ডিজিটাল স্কেলে সঠিক ওজন ও প্রিমিয়াম আইস-বক্স সিলিং",
-    descriptionBn:
-      "প্রশিক্ষিত কারিগর দ্বারা মাছের আঁশ পরিষ্কার ও কাটিং সম্পন্ন করে সার্টিফায়েড ডিজিটাল স্কেলে ওজন যাচাই করা হচ্ছে এবং ফুড-গ্রেড থার্মোকুল আইস-বক্সে শুকনো বরফে সিল করা হচ্ছে।",
     imageBg: "/images/banners/jamuna-fisherman-banner.jpg",
     accentColor: "#06B6D4",
-    metrics: [
-      { label: "Scale Calibration", value: "Certified Tare 0.0g" },
-      { label: "Temperature", value: "0.5°C — 3.2°C" },
-      { label: "Ice-Box Seal", value: "Airtight Thermocool" },
-    ],
   },
   {
     key: "shipped",
     stepNum: 4,
-    labelBn: "এক্সপ্রেস হাইওয়ে ও রাইডার ডেলিভারির পথে",
-    labelEn: "Cold-Chain Highway Transit & Dispatch",
-    badge: "Express Transit — Dhunot to Dhaka Central Hub",
-    tagline: "কোল্ড-চেইন ভ্যানে এক্সপ্রেসওয়ে পাড়ি দিয়ে আপনার দরজার পথে",
-    descriptionBn:
-      "বঙ্গবন্ধু যমুনা সেতু এক্সপ্রেসওয়ে হয়ে পণ্য দ্রুত ঢাকা নিকেতন কেন্দ্রীয় হাবে পৌঁছেছে এবং আপনার এলাকার নির্ধারিত ডেডিকেটেড রাইডার ডেলিভারির উদ্দেশ্যে রওনা দিয়েছেন।",
     imageBg: "/images/banners/hero-village-deshi-poultry.jpg",
     accentColor: "#3B82F6",
-    metrics: [
-      { label: "Highway Route", value: "Bangabandhu Bridge Exp" },
-      { label: "Central Hub", value: "Niketan, Gulshan" },
-      { label: "Delivery Fleet", value: "Insulated Box Rider" },
-    ],
   },
   {
     key: "delivered",
     stepNum: 5,
-    labelBn: "আপনার ঘরে শতভাগ তাজা ডেলিভারি সম্পন্ন",
-    labelEn: "Delivered Fresh at Your Doorstep",
-    badge: "100% Quality & Freshness Guarantee",
-    tagline: "আলহামদুলিল্লাহ! আপনার ঠিকানায় সফলভাবে পণ্য পৌঁছে দেওয়া হয়েছে",
-    descriptionBn:
-      "নদীর আসল স্বাদ ও সতেজতা বজায় রেখে কোল্ড-চেইন আইস-বক্স আপনার হাতে তুলে দেওয়া হয়েছে। সাধ্যের বাজারের সাথে থাকার জন্য আপনাকে আন্তরিক ধন্যবাদ।",
     imageBg: "/images/hero-banner-bn.jpg",
     accentColor: "#059669",
-    metrics: [
-      { label: "Delivery Status", value: "Completed & Verified" },
-      { label: "Seal Inspection", value: "Intact at Doorstep" },
-      { label: "Freshness Rating", value: "5.0 ★★★★★" },
-    ],
   },
 ];
 
 export default function MotionStageViewer({
   currentStatus,
   orderCode,
-  orderDate,
-  hasPreorderItems,
 }: MotionStageViewerProps) {
+  const { locale, dict } = useI18n();
+  const t = dict.tracking.motion;
+
   // Determine actual current stage index from order status
   const currentActualIndex = Math.max(
     0,
-    STAGES.findIndex((s) => s.key === currentStatus)
+    STAGE_META.findIndex((s) => s.key === currentStatus)
   );
 
   // Selected stage for interactive storyboard preview (defaults to current actual status)
@@ -161,13 +99,14 @@ export default function MotionStageViewer({
     return () => clearInterval(interval);
   }, [isPlayingMotion]);
 
-  const activeStage = STAGES[selectedStageIndex] || STAGES[0];
+  const activeMeta = STAGE_META[selectedStageIndex] || STAGE_META[0];
+  const activeCopy = t.stages[selectedStageIndex] || t.stages[0];
   const isViewingLiveStage = selectedStageIndex === currentActualIndex;
 
   // Calculate dynamic progress percent
   const progressPercent = Math.min(
     100,
-    Math.round(((currentActualIndex + 1) / STAGES.length) * 100)
+    Math.round(((currentActualIndex + 1) / STAGE_META.length) * 100)
   );
 
   return (
@@ -181,33 +120,36 @@ export default function MotionStageViewer({
           </span>
           <span className="font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
             <Radio className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-            Live Cold-Chain Motion Radar
+            {t.topBarTitle}
           </span>
           <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-emerald-900/80 text-[10px] font-mono text-emerald-200 border border-emerald-700/50">
-            Order #{orderCode}
+            {t.orderPrefix}
+            {orderCode}
           </span>
         </div>
 
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5 bg-black/40 px-3 py-1 rounded-xl border border-white/10 text-[11px] text-stone-300">
             <Clock className="w-3.5 h-3.5 text-amber-400" />
-            <span>Progress:</span>
-            <strong className="text-white font-mono">{progressPercent}%</strong>
+            <span>{t.progressLabel}</span>
+            <strong className="text-white font-mono">
+              {formatPercent(progressPercent, locale)}
+            </strong>
           </div>
 
           <button
             type="button"
             onClick={() => setIsPlayingMotion(!isPlayingMotion)}
             className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold transition cursor-pointer"
-            title={isPlayingMotion ? "Pause Motion" : "Play Motion"}
+            title={isPlayingMotion ? t.pauseTitle : t.playTitle}
           >
             {isPlayingMotion ? (
               <>
-                <Pause className="w-3 h-3 text-amber-400" /> Motion Active
+                <Pause className="w-3 h-3 text-amber-400" /> {t.motionActive}
               </>
             ) : (
               <>
-                <Play className="w-3 h-3 text-emerald-400" /> Play Motion
+                <Play className="w-3 h-3 text-emerald-400" /> {t.playMotion}
               </>
             )}
           </button>
@@ -219,8 +161,8 @@ export default function MotionStageViewer({
         {/* Dynamic Background Image with Ken-Burns Motion & Ambient Glow */}
         <div className="absolute inset-0 z-0 overflow-hidden">
           <Image
-            src={activeStage.imageBg}
-            alt={activeStage.labelBn}
+            src={activeMeta.imageBg}
+            alt={activeCopy.label}
             fill
             sizes="(max-width: 768px) 100vw, 1200px"
             priority
@@ -317,20 +259,22 @@ export default function MotionStageViewer({
             <div
               className="w-12 h-12 rounded-2xl flex items-center justify-center font-black text-lg shadow-lg border"
               style={{
-                backgroundColor: activeStage.accentColor,
+                backgroundColor: activeMeta.accentColor,
                 color: "#FFFFFF",
                 borderColor: "rgba(255,255,255,0.25)",
               }}
             >
-              {activeStage.stepNum}
+              {toLocaleDigits(activeMeta.stepNum, locale)}
             </div>
             <div>
               <span className="text-[11px] font-extrabold uppercase tracking-widest text-emerald-400 flex items-center gap-1.5">
                 <Compass className="w-3.5 h-3.5 text-amber-400" />
-                Stage {activeStage.stepNum} of 5: {activeStage.labelEn}
+                {t.stageOfPrefix} {toLocaleDigits(activeMeta.stepNum, locale)}{" "}
+                {t.stageOfMiddle} {toLocaleDigits(STAGE_META.length, locale)}:{" "}
+                {activeCopy.subLabel}
               </span>
               <h2 className="text-xl sm:text-3xl font-black text-white mt-0.5 drop-shadow-md">
-                {activeStage.labelBn}
+                {activeCopy.label}
               </h2>
             </div>
           </div>
@@ -340,7 +284,7 @@ export default function MotionStageViewer({
             {isViewingLiveStage ? (
               <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-black shadow-inner">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
-                CURRENT LIVE MILESTONE
+                {t.liveMilestoneBadge}
               </span>
             ) : (
               <button
@@ -348,7 +292,10 @@ export default function MotionStageViewer({
                 onClick={() => setSelectedStageIndex(currentActualIndex)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-emerald-600 border border-white/20 text-white text-xs font-bold transition cursor-pointer"
               >
-                <span>Jump to Live Stage #{currentActualIndex + 1}</span>
+                <span>
+                  {t.jumpToLivePrefix}
+                  {toLocaleDigits(currentActualIndex + 1, locale)}
+                </span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             )}
@@ -361,20 +308,20 @@ export default function MotionStageViewer({
           <div className="lg:col-span-7 space-y-3">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-white/10 backdrop-blur-md border border-white/15 text-amber-300 text-xs font-extrabold">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>{activeStage.badge}</span>
+              <span>{activeCopy.badge}</span>
             </div>
 
             <p className="text-base sm:text-lg font-bold text-emerald-200">
-              {activeStage.tagline}
+              {activeCopy.tagline}
             </p>
 
             <p className="text-xs sm:text-sm text-stone-300 leading-relaxed max-w-xl">
-              {activeStage.descriptionBn}
+              {activeCopy.description}
             </p>
 
             {/* Quick Live Verification Metrics Card */}
             <div className="grid grid-cols-3 gap-2.5 pt-2 max-w-lg">
-              {activeStage.metrics.map((m, idx) => (
+              {activeCopy.metrics.map((m, idx) => (
                 <div
                   key={idx}
                   className="p-2.5 rounded-xl bg-black/40 backdrop-blur-md border border-white/10 text-center"
@@ -417,13 +364,13 @@ export default function MotionStageViewer({
                 className="relative w-28 h-28 rounded-3xl flex items-center justify-center shadow-2xl backdrop-blur-md border border-white/30"
                 style={{
                   backgroundColor: "rgba(10, 41, 31, 0.85)",
-                  boxShadow: `0 0 35px ${activeStage.accentColor}55`,
+                  boxShadow: `0 0 35px ${activeMeta.accentColor}55`,
                 }}
               >
-                {activeStage.key === "pending" && (
+                {activeMeta.key === "pending" && (
                   <CheckCircle2 className="w-12 h-12 text-amber-400 animate-pulse" />
                 )}
-                {activeStage.key === "confirmed" && (
+                {activeMeta.key === "confirmed" && (
                   <Fish
                     className="w-12 h-12 text-emerald-400"
                     style={{
@@ -431,7 +378,7 @@ export default function MotionStageViewer({
                     }}
                   />
                 )}
-                {activeStage.key === "processing" && (
+                {activeMeta.key === "processing" && (
                   <Scale
                     className="w-12 h-12 text-cyan-400"
                     style={{
@@ -439,7 +386,7 @@ export default function MotionStageViewer({
                     }}
                   />
                 )}
-                {activeStage.key === "shipped" && (
+                {activeMeta.key === "shipped" && (
                   <Truck
                     className="w-12 h-12 text-blue-400"
                     style={{
@@ -449,7 +396,7 @@ export default function MotionStageViewer({
                     }}
                   />
                 )}
-                {activeStage.key === "delivered" && (
+                {activeMeta.key === "delivered" && (
                   <PackageCheck className="w-12 h-12 text-emerald-400 scale-110 animate-bounce" />
                 )}
               </div>
@@ -462,15 +409,17 @@ export default function MotionStageViewer({
           <div className="flex items-center justify-between text-xs text-stone-400 mb-2">
             <span className="flex items-center gap-1 font-bold text-stone-300">
               <Layers className="w-3.5 h-3.5 text-emerald-400" />
-              Interactive Storyboard (প্রতিটি ধাপ ক্লিক করে দেখুন):
+              {t.storyboardLabel}
             </span>
             <span className="font-mono text-[11px] text-emerald-400">
-              Active: Stage #{activeStage.stepNum}
+              {t.activeStagePrefix}
+              {toLocaleDigits(activeMeta.stepNum, locale)}
             </span>
           </div>
 
           <div className="grid grid-cols-5 gap-1.5 sm:gap-3">
-            {STAGES.map((s, idx) => {
+            {STAGE_META.map((s, idx) => {
+              const stageCopy = t.stages[idx] || t.stages[0];
               const isCompleted = idx <= currentActualIndex;
               const isSelected = idx === selectedStageIndex;
               const isActualCurrent = idx === currentActualIndex;
@@ -496,19 +445,19 @@ export default function MotionStageViewer({
                           : "bg-stone-700 text-stone-300"
                       }`}
                     >
-                      {isCompleted ? "✓" : idx + 1}
+                      {isCompleted ? "✓" : toLocaleDigits(idx + 1, locale)}
                     </span>
                     {isActualCurrent && (
                       <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-full bg-[#C83E2B] text-[9px] font-bold text-white">
-                        LIVE
+                        {t.livePill}
                       </span>
                     )}
                   </div>
                   <span className="block text-[11px] sm:text-xs font-bold text-white mt-1.5 truncate">
-                    {s.labelBn.split(" ")[0]} {s.labelBn.split(" ")[1] || ""}
+                    {stageCopy.shortLabel}
                   </span>
                   <span className="hidden sm:block text-[10px] text-stone-400 truncate">
-                    {s.labelEn}
+                    {stageCopy.subLabel}
                   </span>
                 </button>
               );
