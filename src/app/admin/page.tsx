@@ -51,6 +51,7 @@ import PreorderManager from "@/components/admin/PreorderManager";
 import BrandIdentityManager from "@/components/admin/BrandIdentityManager";
 import SectionCmsManager from "@/components/admin/SectionCmsManager";
 import SourceManagementPanel from "@/components/admin/marketplace/SourceManagementPanel";
+import ProductReviewPanel from "@/components/admin/marketplace/ProductReviewPanel";
 import AdminNotificationBell from "@/components/admin/marketplace/AdminNotificationBell";
 import { BilingualFieldTabs } from "@/components/admin/BilingualFieldTabs";
 import type { Locale } from "@/i18n/config";
@@ -158,6 +159,7 @@ type AdminTab =
   | "orders"
   | "procurement"
   | "sources"
+  | "source_products"
   | "products"
   | "categories"
   | "hero"
@@ -317,7 +319,12 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const param = new URLSearchParams(window.location.search).get("tab");
-    if (param === "sources" || param === "products" || param === "orders") {
+    if (
+      param === "sources" ||
+      param === "source_products" ||
+      param === "products" ||
+      param === "orders"
+    ) {
       setActiveTab(param);
     }
   }, []);
@@ -1247,6 +1254,11 @@ export default function AdminDashboardPage() {
                 icon: Sprout,
               },
               {
+                id: "source_products",
+                label: "Source Products",
+                icon: ShieldCheck,
+              },
+              {
                 id: "products",
                 label: `Products (${products.length})`,
                 icon: Package,
@@ -1389,6 +1401,8 @@ export default function AdminDashboardPage() {
                 "Automated Pre-Order Batch Buying / Procurement List"}
               {activeTab === "sources" &&
                 "Verified Village Sources, Private NID Vault & Pilot Settings"}
+              {activeTab === "source_products" &&
+                "Source Product Review Queue, Owner Pricing & Publishing"}
               {activeTab === "products" &&
                 "Product, Variant & Pre-Order Batch Manager"}
               {activeTab === "categories" &&
@@ -2505,6 +2519,14 @@ export default function AdminDashboardPage() {
         {/* TAB: VERIFIED VILLAGE SOURCES & PILOT SETTINGS (Gate 1A) */}
         {activeTab === "sources" && (
           <SourceManagementPanel onShowToast={showToast} />
+        )}
+
+        {/* TAB: SOURCE PRODUCT REVIEW & OWNER PRICING QUEUE (Gate 1B) */}
+        {activeTab === "source_products" && (
+          <ProductReviewPanel
+            onShowToast={showToast}
+            onCatalogChanged={() => void refreshLiveStore()}
+          />
         )}
 
         {/* TAB 5: PROMO CODES & COUPON MANAGER (Step 3 Upgrade) */}

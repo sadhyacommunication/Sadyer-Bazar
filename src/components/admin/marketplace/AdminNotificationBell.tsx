@@ -19,7 +19,7 @@ import {
 import type { InAppNotification } from "@/lib/marketplace/types";
 
 export interface AdminNotificationBellProps {
-  onNavigateTab: (tab: "sources" | "products" | "orders") => void;
+  onNavigateTab: (tab: "sources" | "source_products" | "products" | "orders") => void;
 }
 
 function formatRelativeTime(iso: string): string {
@@ -34,9 +34,12 @@ function formatRelativeTime(iso: string): string {
 
 function resolveTabFromNotification(
   n: InAppNotification
-): "sources" | "products" | "orders" {
+): "sources" | "source_products" | "products" | "orders" {
   const url = (n.actionUrl || "").toLowerCase();
-  if (url.includes("tab=products") || n.eventKey.startsWith("product.")) {
+  if (n.eventKey.startsWith("product.") || url.includes("tab=source_products")) {
+    return "source_products";
+  }
+  if (url.includes("tab=products")) {
     return "products";
   }
   if (url.includes("tab=orders") || n.eventKey.startsWith("order.")) {
