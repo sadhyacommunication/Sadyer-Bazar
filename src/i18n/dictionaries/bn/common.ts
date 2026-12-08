@@ -28,6 +28,8 @@ export const commonBn: DeepStringRecord<typeof commonEn> = {
     preOrders: "প্রি-অর্ডার",
     trackOrder: "অর্ডার ট্র্যাক",
     myCart: "আমার কার্ট",
+    joinAsSource: "সোর্স হিসেবে যোগ দিন",
+    sourceSignIn: "সোর্স লগইন",
     about: "আমাদের সম্পর্কে",
     contact: "যোগাযোগ",
     open24Hours: "২৪ ঘণ্টা খোলা",

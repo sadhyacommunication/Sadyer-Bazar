@@ -25,6 +25,8 @@ export const commonEn = {
     preOrders: "Pre-Orders",
     trackOrder: "Track Order",
     myCart: "My Cart",
+    joinAsSource: "Join as Source",
+    sourceSignIn: "Source Sign In",
     about: "About Us",
     contact: "Contact",
     open24Hours: "24 hours open",
