@@ -284,3 +284,181 @@ export interface AdminSourceProductCounts {
   rejected: number;
   hidden: number;
 }
+
+export type CollectionStatus =
+  | "not_applicable"
+  | "pending_collection"
+  | "collected"
+  | "qc_rejected"
+  | "source_failed";
+
+export type PayoutItemStatus =
+  | "pending_delivery"
+  | "in_complaint_window"
+  | "dispute_hold"
+  | "ready_for_payout"
+  | "paid_to_source"
+  | "voided";
+
+/** Safe Source Order Prep Queue item (ZERO customer PII, ZERO retail price). */
+export interface SourceOrderPrepItem {
+  orderItemId: string;
+  orderCode: string;
+  orderStatus: string;
+  createdAt: string;
+  deliveredAt: string | null;
+  productId: string;
+  productTitle: string;
+  productTitleBn: string;
+  productImage: string;
+  variantLabel: string;
+  quantity: number;
+  sourceUnitPrice: number;
+  sourceLineTotal: number;
+  collectionStatus: CollectionStatus;
+  collectedAt: string | null;
+  qcNote: string;
+  estimatedPickupWindow: string;
+}
+
+export interface SourceEarningsSummary {
+  kpis: {
+    pendingDelivery: number;
+    inWindow: number;
+    onHold: number;
+    readyForPayout: number;
+    totalPaid: number;
+  };
+  items: Array<{
+    id: string;
+    orderCode: string;
+    orderStatus: string;
+    productTitle: string;
+    productTitleBn: string;
+    variantLabel: string;
+    quantity: number;
+    amount: number;
+    status: PayoutItemStatus;
+    eligibleAt: string | null;
+    holdReason: string;
+    payoutId: string | null;
+    createdAt: string;
+  }>;
+  payouts: Array<{
+    id: string;
+    totalAmount: number;
+    channel: "bkash" | "nagad" | "bank";
+    accountNumber: string;
+    transactionRef: string;
+    paidAt: string;
+    note: string;
+    itemCount: number;
+  }>;
+}
+
+export interface AdminCollectionItem {
+  id: string;
+  orderId: string;
+  orderCode: string;
+  orderStatus: string;
+  paymentMethod: string;
+  paymentStatus: string;
+  codCollectedAt: string | null;
+  deliveredAt: string | null;
+  orderCreatedAt: string;
+  productId: string;
+  productTitle: string;
+  variantLabel: string;
+  quantity: number;
+  collectionStatus: CollectionStatus;
+  collectedAt: string | null;
+  qcNote: string;
+  actualWeightGrams: number | null;
+  sourceUnitPrice?: number;
+  sourceLineTotal?: number;
+  sellingUnitPrice?: number;
+  sellingLineTotal?: number;
+  source: {
+    id: string;
+    fullName: string;
+    businessName: string;
+    village: string;
+    unionName: string;
+    upazila: string;
+    district: string;
+    mobile: string;
+  };
+}
+
+export interface AdminPayoutLedgerItem {
+  id: string;
+  orderItemId: string;
+  orderId: string;
+  orderCode: string;
+  orderStatus: string;
+  paymentMethod: string;
+  paymentStatus: string;
+  deliveredAt: string | null;
+  codCollectedAt: string | null;
+  productTitle: string;
+  variantLabel: string;
+  quantity: number;
+  collectionStatus: CollectionStatus;
+  amount: number;
+  status: PayoutItemStatus;
+  complaintDeadlineAt: string | null;
+  payoutHoldUntil: string | null;
+  eligibleAt: string | null;
+  payoutId: string | null;
+  holdReason: string;
+  holdPlacedAt: string | null;
+  createdAt: string;
+  source: {
+    id: string;
+    fullName: string;
+    businessName: string;
+    district: string;
+    mobile: string;
+    status: SourceStatus;
+    payoutChannel: "bkash" | "nagad" | "bank" | null;
+    payoutAccountNumber: string;
+    payoutAccountName: string;
+    payoutBankName: string;
+    payoutBranchName: string;
+    payoutAccountUpdatedAt: string | null;
+    authCollisionFlag: boolean;
+  };
+}
+
+export interface AdminPayoutBatchRecord {
+  id: string;
+  sourceId: string;
+  sourceName: string;
+  sourceBusinessName: string;
+  sourceDistrict: string;
+  totalAmount: number;
+  channel: "bkash" | "nagad" | "bank";
+  accountNumber: string;
+  accountName: string;
+  transactionRef: string;
+  paidAt: string;
+  note: string;
+  itemCount: number;
+}
+
+export interface AdminPayoutLedgerResponse {
+  kpis: {
+    pendingDeliveryAmount: number;
+    pendingDeliveryCount: number;
+    inWindowAmount: number;
+    inWindowCount: number;
+    disputeHoldAmount: number;
+    disputeHoldCount: number;
+    readyForPayoutAmount: number;
+    readyForPayoutCount: number;
+    paidTotalAmount: number;
+    paidCount: number;
+  };
+  items: AdminPayoutLedgerItem[];
+  payouts: AdminPayoutBatchRecord[];
+}

@@ -48,7 +48,18 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("set_order_status"),
     orderId: z.string().trim().min(1).max(80),
-    newStatus: z.enum(["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"]),
+    newStatus: z.enum([
+      "pending",
+      "confirmed",
+      "awaiting_collection",
+      "collected",
+      "processing",
+      "shipped",
+      "delivered",
+      "cancelled",
+      "delivery_failed",
+      "returned",
+    ]),
   }),
   z.object({
     action: z.literal("mark_order_paid"),
@@ -214,6 +225,48 @@ const actionSchema = z.discriminatedUnion("action", [
     sellingPrice: z.number().positive().max(1_000_000).optional(),
     variantPrices: z.record(z.number().positive().max(1_000_000)).optional(),
     note: z.string().trim().max(600).optional().default(""),
+  }),
+  z.object({
+    action: z.literal("mark_cod_collected"),
+    orderId: z.string().trim().min(1).max(80),
+    note: z.string().trim().max(300).optional().default(""),
+  }),
+  z.object({
+    action: z.literal("update_item_collection"),
+    orderItemId: z.string().trim().min(1).max(80),
+    collectionStatus: z.enum(["pending_collection", "collected", "qc_rejected", "source_failed"]),
+    actualWeightGrams: z.number().int().positive().max(200_000).optional(),
+    qcNote: z.string().trim().max(500).optional().default(""),
+  }),
+  z.object({
+    action: z.literal("marketplace_get_collection_list"),
+    orderId: z.string().trim().max(80).optional(),
+  }),
+  z.object({
+    action: z.literal("marketplace_list_payouts"),
+    status: z
+      .enum(["all", "pending_delivery", "in_complaint_window", "dispute_hold", "ready_for_payout", "paid_to_source", "voided"])
+      .optional()
+      .default("all"),
+    sourceId: z.string().uuid().optional(),
+  }),
+  z.object({
+    action: z.literal("marketplace_place_payout_hold"),
+    payoutItemId: z.string().uuid(),
+    reason: z.string().trim().min(4).max(500),
+  }),
+  z.object({
+    action: z.literal("marketplace_release_payout_hold"),
+    payoutItemId: z.string().uuid(),
+    note: z.string().trim().max(400).optional().default(""),
+  }),
+  z.object({
+    action: z.literal("marketplace_create_payout"),
+    sourceId: z.string().uuid(),
+    payoutItemIds: z.array(z.string().uuid()).min(1).max(200),
+    channel: z.enum(["bkash", "nagad", "bank"]),
+    transactionRef: z.string().trim().min(4).max(80),
+    note: z.string().trim().max(500).optional().default(""),
   }),
 ]);
 
@@ -717,6 +770,82 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
         p_action: d.reviewAction,
         p_selling_price: d.sellingPrice ?? null,
         p_variant_prices: d.variantPrices ?? null,
+        p_note: d.note,
+      });
+      return json({ success: true, result });
+    }
+    case "mark_cod_collected": {
+      if ((admin.role || "owner").toLowerCase() !== "owner") {
+        throw new HttpError(403, "forbidden", "Owner Admin privileges required to mark COD cash collected");
+      }
+      const result = await rpc(cfg, "admin_mark_cod_collected", {
+        p_order_id: d.orderId,
+        p_actor: admin.userId,
+        p_note: d.note,
+      });
+      return json({ success: true, result });
+    }
+    case "update_item_collection": {
+      const result = await rpc(cfg, "admin_update_item_collection", {
+        p_order_item_id: d.orderItemId,
+        p_status: d.collectionStatus,
+        p_actor: admin.userId,
+        p_actual_weight_grams: d.actualWeightGrams ?? null,
+        p_qc_note: d.qcNote,
+        p_qc_photo_path: null,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_get_collection_list": {
+      const result = await rpc(cfg, "admin_get_collection_list", {
+        p_actor: admin.userId,
+        p_order_id: d.orderId ?? null,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_list_payouts": {
+      if ((admin.role || "owner").toLowerCase() !== "owner") {
+        throw new HttpError(403, "forbidden", "Owner Admin privileges required to view payout ledger");
+      }
+      const result = await rpc(cfg, "admin_list_payout_ledger", {
+        p_actor: admin.userId,
+        p_status: d.status === "all" ? null : d.status,
+        p_source_id: d.sourceId ?? null,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_place_payout_hold": {
+      if ((admin.role || "owner").toLowerCase() !== "owner") {
+        throw new HttpError(403, "forbidden", "Only Owner Admin can place a payout hold");
+      }
+      const result = await rpc(cfg, "admin_place_payout_hold", {
+        p_actor: admin.userId,
+        p_payout_item_id: d.payoutItemId,
+        p_reason: d.reason,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_release_payout_hold": {
+      if ((admin.role || "owner").toLowerCase() !== "owner") {
+        throw new HttpError(403, "forbidden", "Only Owner Admin can release a payout hold");
+      }
+      const result = await rpc(cfg, "admin_release_payout_hold", {
+        p_actor: admin.userId,
+        p_payout_item_id: d.payoutItemId,
+        p_note: d.note,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_create_payout": {
+      if ((admin.role || "owner").toLowerCase() !== "owner") {
+        throw new HttpError(403, "forbidden", "Only Owner Admin can record source payouts");
+      }
+      const result = await rpc(cfg, "admin_create_source_payout", {
+        p_actor: admin.userId,
+        p_source_id: d.sourceId,
+        p_payout_item_ids: d.payoutItemIds,
+        p_channel: d.channel,
+        p_transaction_ref: d.transactionRef,
         p_note: d.note,
       });
       return json({ success: true, result });

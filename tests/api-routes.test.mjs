@@ -31,6 +31,7 @@ import {
   generateSecureOrderCode,
   generateSecureRandomHex,
 } from "../src/lib/security";
+import { generateQrMatrix } from "../src/lib/receipt/qrGenerator";
 import {
   ADMIN_PRODUCT_COLUMNS,
   PUBLIC_PRODUCT_BASE_COLUMNS,
@@ -363,7 +364,7 @@ function makeServiceRoleJwt() {
 // ---------------------------------------------------------------------------
 {
   const orderCode = generateSecureOrderCode();
-  assert.match(orderCode, /^SB-\d{4}-[2-9A-HJ-NP-Z]{10}$/, "Order code must match SB-YYMM-10 unambiguous chars");
+  assert.match(orderCode, /^SB-\d{4}-[2-9A-HJ-NP-Z]{12}$/, "Order code must match SB-YYMM-12 unambiguous chars (60 bits)");
   const idemp = generateIdempotencyKey("ord");
   assert.match(idemp, /^ord_[0-9a-f]{32}$/, "Idempotency key must contain 16 CSPRNG bytes (32 hex chars)");
   const hex = generateSecureRandomHex(6);
@@ -837,6 +838,133 @@ function makeServiceRoleJwt() {
   }
 
   console.log("  ✓ Gate 1B (S2/S8): pending product lockdown, Moderator 403 pricing guard & sb_secret_ headers passed");
+}
+
+// ---------------------------------------------------------------------------
+// 13. Gate 1C (S7/S8): 12-Char Tracking, QR V5 (84B), Pending & Moderator Payout Locks
+// ---------------------------------------------------------------------------
+{
+  // 13a. QR Version 5 Level M handles 65-byte 12-char Order ID URL without truncation (37x37)
+  const trackingUrl = "https://sadhyerbazar.com/en/track-order?code=SB-2612-ABCDEF234567";
+  assert.ok(trackingUrl.length > 60 && trackingUrl.length <= 84);
+  const qr = generateQrMatrix(trackingUrl);
+  assert.equal(qr.length, 37, "QR V5 matrix must be 37x37");
+  assert.equal(qr[0].length, 37);
+
+  const jwtKey = makeServiceRoleJwt();
+  const devEnv = {
+    APP_ENV: "development",
+    PAYMENT_MODE: "sandbox",
+    NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
+    SUPABASE_SERVICE_ROLE_KEY: jwtKey,
+  };
+
+  const origFetch = globalThis.fetch;
+  try {
+    // 13b. POST /api/orders/track accepts 5-char, 10-char AND 12-char Order IDs
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/rest/v1/rpc/rate_limit_hit")) {
+        return new Response(JSON.stringify({ allowed: true, retryAfter: 600 }), { status: 200 });
+      }
+      if (url.endsWith("/rest/v1/rpc/track_order_server")) {
+        return new Response(JSON.stringify({ orderCode: "SB-2612-ABCDEF234567", orderStatus: "awaiting_collection" }), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    };
+
+    for (const code of ["SB-2610-8K4M2", "SB-2611-23456789AB", "SB-2612-ABCDEF234567"]) {
+      const res = await trackOrderPost({
+        request: new Request("http://localhost:3000/api/orders/track", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderCode: code, phoneLast4: "7780" }),
+        }),
+        env: devEnv,
+        data: { requestId: "req-1c-track", ipHash: "ip" },
+        next: async () => new Response(),
+      });
+      assert.equal(res.status, 200, `Track must accept Order ID ${code}`);
+    }
+
+    // 13c. Pending source blocked (403) on list_my_orders & get_my_earnings
+    const pendingUid = "33333333-3333-4333-8333-333333333333";
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: pendingUid, email: "pending@example.com" }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/admins")) return new Response("[]", { status: 200 });
+      if (url.includes(`/auth/v1/admin/users/${pendingUid}`)) {
+        return new Response(JSON.stringify({ id: pendingUid, app_metadata: { signup_method: "google_verified" }, identities: [{ provider: "google" }] }), { status: 200 });
+      }
+      if (url.endsWith("/rest/v1/rpc/source_get_my_status")) {
+        return new Response(JSON.stringify({ registered: true, id: "44444444-4444-4444-8444-444444444444", status: "pending" }), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    };
+
+    for (const action of ["list_my_orders", "get_my_earnings"]) {
+      await assert.rejects(
+        () =>
+          sourceActionPost({
+            request: new Request("http://localhost:3000/api/source/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: "Bearer pending-jwt" },
+              body: JSON.stringify({ action }),
+            }),
+            env: devEnv,
+            data: { requestId: "req-1c-src", ipHash: "ip" },
+            next: async () => new Response(),
+          }),
+        (err) => err instanceof HttpError && err.status === 403,
+        `Pending source must be rejected (403) on ${action}`
+      );
+    }
+
+    // 13d. Moderator blocked (403) on COD cash gate, payout ledger, hold/release & create payout
+    const modUid = "55555555-5555-4555-8555-555555555555";
+    const sampleUuid = "66666666-6666-4666-8666-666666666666";
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: modUid, email: "mod@sadhyerbazar.com" }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/admins")) {
+        return new Response(JSON.stringify([{ user_id: modUid, email: "mod@sadhyerbazar.com", role: "moderator" }]), { status: 200 });
+      }
+      return new Response("[]", { status: 200 });
+    };
+
+    for (const body of [
+      { action: "mark_cod_collected", orderId: "ord-1" },
+      { action: "marketplace_list_payouts", status: "all" },
+      { action: "marketplace_place_payout_hold", payoutItemId: sampleUuid, reason: "Testing hold" },
+      { action: "marketplace_release_payout_hold", payoutItemId: sampleUuid },
+      { action: "marketplace_create_payout", sourceId: sampleUuid, payoutItemIds: [sampleUuid], channel: "bkash", transactionRef: "TRX12345" },
+    ]) {
+      await assert.rejects(
+        () =>
+          adminActionPost({
+            request: new Request("http://localhost:3000/api/admin/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: "Bearer mod-jwt" },
+              body: JSON.stringify(body),
+            }),
+            env: devEnv,
+            data: { requestId: "req-1c-mod", ipHash: "ip" },
+            next: async () => new Response(),
+          }),
+        (err) => err instanceof HttpError && err.status === 403,
+        `Moderator must receive 403 on ${body.action}`
+      );
+    }
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  console.log("  ✓ Gate 1C (S7/S8): 12-char tracking, QR V5 (37x37), pending & Moderator payout/hold locks passed");
 }
 
 console.log("All Edge API & Cryptographic Gateway tests passed!");

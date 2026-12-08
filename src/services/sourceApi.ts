@@ -9,17 +9,23 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { DEFAULT_PILOT_DISTRICTS } from "@/lib/marketplace/bdDistricts";
 import type {
+  AdminCollectionItem,
+  AdminPayoutLedgerResponse,
   AdminSourceCounts,
   AdminSourceProductCounts,
   AdminSourceProductItem,
   AdminSourceRecord,
   CategoryMarketplaceFlag,
+  CollectionStatus,
   InAppNotification,
   MarketplaceSettingsData,
+  PayoutItemStatus,
   PilotCategoryOption,
   ProductApprovalStatus,
   ProductUnitType,
   PublicSourceProfile,
+  SourceEarningsSummary,
+  SourceOrderPrepItem,
   SourceProductItem,
   SourceStatus,
   SourceStatusResponse,
@@ -474,4 +480,105 @@ export async function fetchPublicSourceProfileBySlug(
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Gate 1C: Source Orders & Earnings, Admin COD Gate, Collection & Payouts
+// ---------------------------------------------------------------------------
+
+export async function fetchMySourceOrders() {
+  return postJson<{
+    success: boolean;
+    result: { orders: SourceOrderPrepItem[] };
+  }>("/api/source/action", { action: "list_my_orders" }, true);
+}
+
+export async function fetchMySourceEarnings() {
+  return postJson<{
+    success: boolean;
+    result: SourceEarningsSummary;
+  }>("/api/source/action", { action: "get_my_earnings" }, true);
+}
+
+export async function adminMarkCodCollected(orderId: string, note = "") {
+  return postJson<{ success: boolean; result: Record<string, unknown> }>(
+    "/api/admin/action",
+    { action: "mark_cod_collected", orderId, note },
+    true
+  );
+}
+
+export async function adminUpdateItemCollection(input: {
+  orderItemId: string;
+  collectionStatus: Exclude<CollectionStatus, "not_applicable">;
+  actualWeightGrams?: number;
+  qcNote?: string;
+}) {
+  return postJson<{ success: boolean; result: Record<string, unknown> }>(
+    "/api/admin/action",
+    { action: "update_item_collection", ...input },
+    true
+  );
+}
+
+export async function adminGetCollectionList(orderId?: string) {
+  return postJson<{
+    success: boolean;
+    result: { items: AdminCollectionItem[] };
+  }>(
+    "/api/admin/action",
+    { action: "marketplace_get_collection_list", ...(orderId ? { orderId } : {}) },
+    true
+  );
+}
+
+export async function adminListPayoutLedger(
+  status: PayoutItemStatus | "all" = "all",
+  sourceId?: string
+) {
+  return postJson<{
+    success: boolean;
+    result: AdminPayoutLedgerResponse;
+  }>(
+    "/api/admin/action",
+    { action: "marketplace_list_payouts", status, ...(sourceId ? { sourceId } : {}) },
+    true
+  );
+}
+
+export async function adminPlacePayoutHold(payoutItemId: string, reason: string) {
+  return postJson<{ success: boolean; result: Record<string, unknown> }>(
+    "/api/admin/action",
+    { action: "marketplace_place_payout_hold", payoutItemId, reason },
+    true
+  );
+}
+
+export async function adminReleasePayoutHold(payoutItemId: string, note = "") {
+  return postJson<{ success: boolean; result: Record<string, unknown> }>(
+    "/api/admin/action",
+    { action: "marketplace_release_payout_hold", payoutItemId, note },
+    true
+  );
+}
+
+export async function adminCreateSourcePayout(input: {
+  sourceId: string;
+  payoutItemIds: string[];
+  channel: "bkash" | "nagad" | "bank";
+  transactionRef: string;
+  note?: string;
+}) {
+  return postJson<{
+    success: boolean;
+    result: {
+      payoutId: string;
+      totalAmount: number;
+      channel: string;
+      accountNumber: string;
+      transactionRef: string;
+      itemCount: number;
+      paidAt: string;
+    };
+  }>("/api/admin/action", { action: "marketplace_create_payout", ...input }, true);
 }

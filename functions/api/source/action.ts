@@ -85,6 +85,12 @@ const sourceActionSchema = z.discriminatedUnion("action", [
     action: z.literal("list_my_products"),
   }),
   z.object({
+    action: z.literal("list_my_orders"),
+  }),
+  z.object({
+    action: z.literal("get_my_earnings"),
+  }),
+  z.object({
     action: z.literal("upsert_product"),
     productId: z.string().trim().max(80).optional(),
     categoryId: z.string().trim().min(1).max(80),
@@ -295,6 +301,34 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
         hideSellingPrice: baseRes?.hideSellingPrice ?? true,
       },
     });
+  }
+
+  if (payload.action === "list_my_orders") {
+    if (currentStatus !== "approved" && currentStatus !== "suspended") {
+      throw new HttpError(
+        403,
+        "source_not_approved",
+        "Your source account is under review or inactive. Operational actions require approval."
+      );
+    }
+    const res = await rpc<Record<string, unknown>>(cfg, "source_list_my_orders", {
+      p_user_id: user.userId,
+    });
+    return json({ success: true, result: res });
+  }
+
+  if (payload.action === "get_my_earnings") {
+    if (currentStatus !== "approved" && currentStatus !== "suspended") {
+      throw new HttpError(
+        403,
+        "source_not_approved",
+        "Your source account is under review or inactive. Operational actions require approval."
+      );
+    }
+    const res = await rpc<Record<string, unknown>>(cfg, "source_get_earnings_summary", {
+      p_user_id: user.userId,
+    });
+    return json({ success: true, result: res });
   }
 
   // Strict `pending` / unapproved / suspended lockdown for ALL write & pilot-submission actions
