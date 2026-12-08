@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import {
   formatPemKey,
@@ -17,6 +19,19 @@ import { onRequestPost as trackOrderPost } from "../functions/api/orders/track";
 import { onRequestPost as adminActionPost } from "../functions/api/admin/action";
 import { ConfigError } from "../functions/_lib/env";
 import { HttpError } from "../functions/_lib/http";
+import {
+  generateIdempotencyKey,
+  generateSecureOrderCode,
+  generateSecureRandomHex,
+} from "../src/lib/security";
+import {
+  ADMIN_PRODUCT_COLUMNS,
+  PUBLIC_PRODUCT_BASE_COLUMNS,
+  PUBLIC_PRODUCT_COLUMNS,
+  PUBLIC_PRODUCT_VARIANT_BASE_COLUMNS,
+  PUBLIC_PRODUCT_VARIANT_COLUMNS,
+  stripPrivateVariantFields,
+} from "../src/services/supabaseSync";
 
 console.log("Running Edge API & Cryptographic Gateway Test Suite...");
 
@@ -280,6 +295,202 @@ function makeServiceRoleJwt() {
     );
   }
   console.log("  ✓ POST /api/admin/action rejects unauthenticated hero CMS actions with 401");
+}
+
+// ---------------------------------------------------------------------------
+// 6. Phase 0 (S2): Explicit Product Columns & Variant JSONB Private Field Stripping
+// ---------------------------------------------------------------------------
+{
+  const columnLists = [
+    PUBLIC_PRODUCT_BASE_COLUMNS,
+    PUBLIC_PRODUCT_COLUMNS,
+    ADMIN_PRODUCT_COLUMNS,
+    PUBLIC_PRODUCT_VARIANT_BASE_COLUMNS,
+    PUBLIC_PRODUCT_VARIANT_COLUMNS,
+  ];
+  for (const list of columnLists) {
+    assert.ok(!list.includes("*"), "Explicit product column lists must never use '*'");
+    assert.ok(!/\bsource_price\b/i.test(list), "Explicit client product column lists must never include source_price");
+  }
+
+  // Ensure fetchLiveStoreFromSupabase no longer uses .from("products").select("*")
+  const syncSrc = fs.readFileSync(
+    fileURLToPath(new URL("../src/services/supabaseSync.ts", import.meta.url)),
+    "utf8"
+  );
+  assert.ok(
+    !/\.from\(\s*["']products["']\s*\)\s*\.select\(\s*["']\*["']\s*\)/.test(syncSrc),
+    "supabaseSync.ts must not call .from('products').select('*')"
+  );
+
+  // Verify stripPrivateVariantFields removes both camelCase and snake_case source price keys
+  const inputVariants = [
+    {
+      id: "var-1",
+      label: "1 kg",
+      labelBn: "১ কেজি",
+      weightGrams: 1000,
+      price: 1650,
+      compareAtPrice: 1800,
+      stockQty: 12,
+      isDefault: true,
+      sourcePrice: 1250,
+      source_price: 1250,
+    },
+  ];
+  const cleaned = stripPrivateVariantFields(inputVariants);
+  assert.equal(cleaned.length, 1);
+  assert.equal("sourcePrice" in cleaned[0], false, "sourcePrice must be stripped from JSONB variants");
+  assert.equal("source_price" in cleaned[0], false, "source_price must be stripped from JSONB variants");
+  assert.equal(cleaned[0].price, 1650, "Public selling price must remain intact");
+  assert.equal(cleaned[0].label, "1 kg", "Public variant label must remain intact");
+  assert.equal(cleaned[0].labelBn, "১ কেজি", "Bangla variant label must remain intact");
+  // Original input object must not be mutated
+  assert.equal(inputVariants[0].sourcePrice, 1250, "stripPrivateVariantFields must not mutate caller input");
+
+  console.log("  ✓ Phase 0 (S2): explicit product columns & variant JSONB sourcePrice stripping passed");
+}
+
+// ---------------------------------------------------------------------------
+// 7. Phase 0 (S4): CSPRNG-Only IDs/Codes (Zero Math.random() Fallback)
+// ---------------------------------------------------------------------------
+{
+  const orderCode = generateSecureOrderCode();
+  assert.match(orderCode, /^SB-\d{4}-[2-9A-HJ-NP-Z]{10}$/, "Order code must match SB-YYMM-10 unambiguous chars");
+  const idemp = generateIdempotencyKey("ord");
+  assert.match(idemp, /^ord_[0-9a-f]{32}$/, "Idempotency key must contain 16 CSPRNG bytes (32 hex chars)");
+  const hex = generateSecureRandomHex(6);
+  assert.match(hex, /^[0-9a-f]{12}$/, "generateSecureRandomHex(6) must return 12 hex chars");
+
+  // Verify no executable Math.random() calls remain in security/index.ts or supabaseSync.ts
+  for (const rel of ["../src/lib/security/index.ts", "../src/services/supabaseSync.ts"]) {
+    const src = fs.readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
+    const codeOnly = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+    assert.ok(!/\bMath\.random\s*\(/.test(codeOnly), `${rel} must not call Math.random()`);
+  }
+
+  // Verify hard failure (no silent Math.random fallback) when Web Crypto is missing
+  const origCrypto = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+  try {
+    Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true, writable: true });
+    assert.throws(() => generateSecureOrderCode(), /crypto\.getRandomValues/i);
+    assert.throws(() => generateIdempotencyKey(), /crypto\.getRandomValues/i);
+  } finally {
+    if (origCrypto) Object.defineProperty(globalThis, "crypto", origCrypto);
+  }
+
+  console.log("  ✓ Phase 0 (S4): CSPRNG-only order codes & idempotency keys (zero Math.random fallback) passed");
+}
+
+// ---------------------------------------------------------------------------
+// 8. Phase 0 (S4): Per-Order-Code Fail-Closed Rate Limit on POST /api/orders/track
+// ---------------------------------------------------------------------------
+{
+  const devEnv = {
+    APP_ENV: "development",
+    PAYMENT_MODE: "sandbox",
+    NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
+    SUPABASE_SERVICE_ROLE_KEY: makeServiceRoleJwt(),
+  };
+
+  const origFetch = globalThis.fetch;
+  try {
+    // 8a. Normal request: consumes orders-track-code:<ORDER_CODE> then queries track_order_server
+    const calls = [];
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      calls.push({ url, body });
+      if (url.endsWith("/rest/v1/rpc/rate_limit_hit")) {
+        return new Response(JSON.stringify({ allowed: true, retryAfter: 600 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/rest/v1/rpc/track_order_server")) {
+        return new Response(JSON.stringify({ orderCode: "SB-2610-ABCDEF1234", orderStatus: "confirmed" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const okRes = await trackOrderPost({
+      request: new Request("http://localhost:3000/api/orders/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderCode: "sb-2610-abcdef1234", phoneLast4: "7780" }),
+      }),
+      env: devEnv,
+      data: { requestId: "req-track-ok", ipHash: "ip-a" },
+      next: async () => new Response(),
+    });
+    assert.equal(okRes.status, 200);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].body.p_bucket, "orders-track-code:SB-2610-ABCDEF1234");
+    assert.equal(calls[0].body.p_max, 10);
+    assert.equal(calls[0].body.p_window_seconds, 600);
+    assert.equal(calls[1].body.p_order_code, "SB-2610-ABCDEF1234");
+
+    // 8b. Rate limit exceeded (e.g. rotating IPs against same order code) -> 429 + Retry-After, DB lookup NOT called
+    let trackRpcCalled = false;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/rest/v1/rpc/rate_limit_hit")) {
+        return new Response(JSON.stringify({ allowed: false, retryAfter: 420 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/rest/v1/rpc/track_order_server")) {
+        trackRpcCalled = true;
+      }
+      return new Response("null", { status: 200 });
+    };
+
+    const limitedRes = await trackOrderPost({
+      request: new Request("http://localhost:3000/api/orders/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderCode: "SB-2610-ABCDEF1234", phoneLast4: "9999" }),
+      }),
+      env: devEnv,
+      data: { requestId: "req-track-limited", ipHash: "ip-b-rotated" },
+      next: async () => new Response(),
+    });
+    assert.equal(limitedRes.status, 429, "Exceeded per-order-code limit must return 429");
+    assert.equal(limitedRes.headers.get("Retry-After"), "420", "429 must include Retry-After header");
+    assert.equal(trackRpcCalled, false, "track_order_server must NOT be called once per-order-code limit is hit");
+
+    // 8c. Limiter unreachable -> fails CLOSED with 503
+    globalThis.fetch = async () => {
+      throw new Error("limiter db unreachable");
+    };
+
+    let failClosedErr = null;
+    try {
+      await trackOrderPost({
+        request: new Request("http://localhost:3000/api/orders/track", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderCode: "SB-2610-ABCDEF1234", phoneLast4: "7780" }),
+        }),
+        env: devEnv,
+        data: { requestId: "req-track-down", ipHash: "ip-c" },
+        next: async () => new Response(),
+      });
+    } catch (err) {
+      failClosedErr = err;
+    }
+    assert.ok(failClosedErr instanceof HttpError);
+    assert.equal(failClosedErr.status, 503, "Per-order-code limiter outage must fail closed with 503");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  console.log("  ✓ Phase 0 (S4): POST /api/orders/track enforces fail-closed per-order-code rate limit");
 }
 
 console.log("All Edge API & Cryptographic Gateway tests passed!");

@@ -659,6 +659,34 @@ console.log("\n=== Migration 16: bilingual EN/BN schema & RPC round-trips ===");
   check("bilingual section_save_slide persists EN & BN fields", sSave.ok && sSave.r.slide.originLocationBn === "সিরাজগঞ্জ" && sSave.r.slide.ctaTextBn === "ঘি কিনুন", sSave.err);
 }
 
+// ---- Phase 0 (S2): Explicit product & variant column lists match live schema ----
+console.log("\n=== Phase 0 (S2): explicit product column lists ===");
+{
+  const syncSrc = fs.readFileSync(fileURLToPath(new URL("../src/services/supabaseSync.ts", import.meta.url)), "utf8");
+  const baseProdMatch = syncSrc.match(/PUBLIC_PRODUCT_BASE_COLUMNS:\s*string\s*=\s*"([^"]+)"/);
+  const fullProdMatch = syncSrc.match(/PUBLIC_PRODUCT_COLUMNS:\s*string\s*=\s*`\$\{PUBLIC_PRODUCT_BASE_COLUMNS\},\s*([^`]+)`/);
+  const baseVarMatch = syncSrc.match(/PUBLIC_PRODUCT_VARIANT_BASE_COLUMNS:\s*string\s*=\s*"([^"]+)"/);
+  const fullVarMatch = syncSrc.match(/PUBLIC_PRODUCT_VARIANT_COLUMNS:\s*string\s*=\s*`\$\{PUBLIC_PRODUCT_VARIANT_BASE_COLUMNS\},\s*([^`]+)`/);
+
+  const prodCols = baseProdMatch && fullProdMatch ? `${baseProdMatch[1]}, ${fullProdMatch[1]}` : "";
+  const varCols = baseVarMatch && fullVarMatch ? `${baseVarMatch[1]}, ${fullVarMatch[1]}` : "";
+  check("Phase 0: explicit product & variant column constants extracted and exclude source_price/*",
+    prodCols.length > 0 && varCols.length > 0 && !prodCols.includes("*") && !/source_price/i.test(prodCols) && !/source_price/i.test(varCols));
+
+  const anonProds = await as("anon", `SELECT ${prodCols} FROM public.products ORDER BY created_at ASC`);
+  check("Phase 0: anon SELECT explicit PUBLIC_PRODUCT_COLUMNS succeeds with identical rows",
+    anonProds.ok && anonProds.rows.length === 2, anonProds.err);
+
+  const nonAdminId = (await db.query("INSERT INTO auth.users (email) VALUES ('phase0-source@example.com') RETURNING id")).rows[0].id;
+  const authNonAdminProds = await as("authenticated", `SELECT ${prodCols} FROM public.products ORDER BY created_at ASC`, [], nonAdminId);
+  check("Phase 0: authenticated non-admin SELECT explicit PUBLIC_PRODUCT_COLUMNS succeeds",
+    authNonAdminProds.ok && authNonAdminProds.rows.length === 2, authNonAdminProds.err);
+
+  const anonVars = await as("anon", `SELECT ${varCols} FROM public.product_variants`);
+  check("Phase 0: anon SELECT explicit PUBLIC_PRODUCT_VARIANT_COLUMNS succeeds",
+    anonVars.ok && anonVars.rows.length === 2, anonVars.err);
+}
+
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
 
