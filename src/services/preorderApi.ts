@@ -208,6 +208,13 @@ export async function savePreorderSettings(
   return { success: false, error: errMsg };
 }
 
+/**
+ * Direct fallback sync for Admin Pre-Order batch dates.
+ * NOTE (Phase 0 / Migration 17a): The `owner_type` column does not exist in Migrations 01-16
+ * (all current products are admin-owned). Atomically with Migration 17a, scope both this query
+ * and `admin_preorder_sync_product_dates` with `.eq("owner_type", "admin")` so global batch
+ * syncs can never overwrite source-owned products.
+ */
 export async function syncPreorderProductDatesDirect(
   cutoffTime: string,
   expectedDeliveryDate: string,
@@ -277,6 +284,13 @@ export async function syncPreorderProductDates(
   );
 }
 
+/**
+ * Direct fallback reset for Admin Pre-Order batch booked quantities.
+ * NOTE (Phase 0 / Migration 17a): The `owner_type` column does not exist in Migrations 01-16
+ * (all current products are admin-owned). Atomically with Migration 17a, scope both this query
+ * and `admin_preorder_reset_batch_booked` with `.eq("owner_type", "admin")` so global batch
+ * resets can never touch source-owned products.
+ */
 export async function resetPreorderBatchBookedDirect(): Promise<
   ActionResult<{ reset: number }>
 > {

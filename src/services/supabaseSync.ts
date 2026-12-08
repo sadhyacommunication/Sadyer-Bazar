@@ -42,6 +42,45 @@ export const SAFE_SITE_SETTINGS_BASE_COLUMNS =
 export const SAFE_SITE_SETTINGS_COLUMNS =
   `${SAFE_SITE_SETTINGS_BASE_COLUMNS}, brand_name_en, brand_name_bn, slogan_en, slogan_bn, logo_url, logo_mode, favicon_url, qr_payment_enabled, qr_code_image_url, qr_merchant_name`;
 
+/**
+ * Explicit public/storefront columns on `public.products` and `public.product_variants` (Phase 0 / S2).
+ * Never use `select("*")` on `products` or `product_variants` so future column-level grants excluding
+ * sensitive fields (such as `source_price` in Migration 17a) cannot break live queries or leak secrets.
+ */
+export const PUBLIC_PRODUCT_BASE_COLUMNS: string =
+  "id, category_id, category_name, category_slug, title, title_bn, slug, short_description, description, origin_source, primary_image, gallery_images, is_preorder, preorder_cutoff_at, expected_delivery_date, batch_target_qty, batch_booked_qty, unit_type, cutting_options, nutrition_highlights, seo_title, seo_description, search_keywords, is_featured, is_active, rating, review_count, variants, created_at, updated_at";
+
+export const PUBLIC_PRODUCT_COLUMNS: string =
+  `${PUBLIC_PRODUCT_BASE_COLUMNS}, short_description_bn, description_bn, origin_source_bn, expected_delivery_date_bn, cutting_options_bn, nutrition_highlights_bn, seo_title_bn, seo_description_bn`;
+
+/**
+ * Browser `/admin` reads the same explicit non-secret columns via PostgREST (`authenticated`).
+ * Owner-only sensitive columns (e.g. `source_price` in Phase 1 / 17a) are served strictly via
+ * server-side `service_role` Edge APIs, never via direct client PostgREST queries.
+ */
+export const ADMIN_PRODUCT_COLUMNS: string = PUBLIC_PRODUCT_COLUMNS;
+
+export const PUBLIC_PRODUCT_VARIANT_BASE_COLUMNS: string =
+  "id, product_id, label, weight_grams, price, compare_at_price, stock_qty, is_default, created_at";
+
+export const PUBLIC_PRODUCT_VARIANT_COLUMNS: string =
+  `${PUBLIC_PRODUCT_VARIANT_BASE_COLUMNS}, label_bn`;
+
+/**
+ * Strips private/internal pricing keys (`sourcePrice`, `source_price`) before serializing
+ * variants into the public `products.variants` JSONB column (or when hydrating public rows).
+ */
+export function stripPrivateVariantFields<T extends Record<string, unknown>>(
+  variants: readonly T[]
+): Array<Omit<T, "sourcePrice" | "source_price">> {
+  return variants.map((variant) => {
+    const clean = { ...variant };
+    delete (clean as Record<string, unknown>).sourcePrice;
+    delete (clean as Record<string, unknown>).source_price;
+    return clean as Omit<T, "sourcePrice" | "source_price">;
+  });
+}
+
 export interface PaymentAttemptRecord {
   id: string;
   orderId: string;
@@ -178,7 +217,7 @@ function mapProductFromRow(row: Record<string, unknown>): Product {
   );
 
   const rawVariants = Array.isArray(row.variants)
-    ? (row.variants as Product["variants"])
+    ? stripPrivateVariantFields(row.variants as Array<Record<string, unknown>>) as unknown as Product["variants"]
     : [];
   const mappedVariants = rawVariants.map((v) => {
     const seedVar = seed?.variants.find((sv) => sv.id === v.id || sv.label === v.label);
@@ -612,7 +651,9 @@ export async function upsertProductToSupabase(
     is_active: product.isActive,
     rating: product.rating,
     review_count: product.reviewCount,
-    variants: product.variants,
+    variants: stripPrivateVariantFields(
+      product.variants as unknown as Array<Record<string, unknown>>
+    ),
     created_at: product.createdAt,
     updated_at: new Date().toISOString(),
   };
@@ -1813,10 +1854,10 @@ export async function fetchLiveStoreFromSupabase(): Promise<{
       settingsData = baseData as unknown as Record<string, unknown>;
     }
 
-    const [prodRes, revRes, catRes] = await Promise.all([
+    const [initialProdRes, revRes, catRes] = await Promise.all([
       supabase
         .from("products")
-        .select("*")
+        .select(PUBLIC_PRODUCT_COLUMNS)
         .order("created_at", { ascending: true }),
       supabase
         .from("product_reviews")
@@ -1828,6 +1869,18 @@ export async function fetchLiveStoreFromSupabase(): Promise<{
         .order("sort_order", { ascending: true }),
     ]);
 
+    let prodRes = initialProdRes;
+    if (
+      prodRes.error &&
+      /column.*does not exist/i.test(prodRes.error.message ?? "")
+    ) {
+      // Fallback if Migration 16 bilingual product columns are not yet present
+      prodRes = await supabase
+        .from("products")
+        .select(PUBLIC_PRODUCT_BASE_COLUMNS)
+        .order("created_at", { ascending: true });
+    }
+
     const loadedCategories =
       catRes.data && catRes.data.length > 0
         ? catRes.data.map((r) => mapCategoryFromRow(r as Record<string, unknown>))
@@ -1838,7 +1891,9 @@ export async function fetchLiveStoreFromSupabase(): Promise<{
 
     const rawLoadedProducts =
       prodRes.data && prodRes.data.length > 0
-        ? prodRes.data.map((r) => mapProductFromRow(r as Record<string, unknown>))
+        ? prodRes.data.map((r) =>
+            mapProductFromRow(r as unknown as Record<string, unknown>)
+          )
         : INITIAL_PRODUCTS;
 
     const loadedProducts = rawLoadedProducts.map((p) => ({
