@@ -53,7 +53,10 @@ await db.exec(`
   UPDATE site_settings SET inside_dhaka_fee=70, outside_dhaka_fee=130, free_delivery_threshold=5000;
 `);
 
-const migFiles = fs.readdirSync(`${root}/migrations`).filter((f) => f.endsWith(".sql") && !f.includes("17c_")).sort();
+const migFiles = fs
+  .readdirSync(`${root}/migrations`)
+  .filter((f) => f.endsWith(".sql") && f <= "20261208130018_17b_orders_snapshots_and_collection.sql")
+  .sort();
 for (const file of migFiles) {
   await db.exec(read(`migrations/${file}`));
 }
