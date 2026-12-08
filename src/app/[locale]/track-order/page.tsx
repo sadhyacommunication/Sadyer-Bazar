@@ -36,6 +36,7 @@ import MotionStageViewer from "@/components/tracking/MotionStageViewer";
 import FreshnessTelemetry from "@/components/tracking/FreshnessTelemetry";
 import TransitRadar from "@/components/tracking/TransitRadar";
 import PrintableInvoice from "@/components/tracking/PrintableInvoice";
+import OrderComplaintSection from "@/components/tracking/OrderComplaintSection";
 import OrderReceiptModal from "@/components/receipt/OrderReceiptModal";
 import { useI18n } from "@/i18n/context";
 import {
@@ -1189,6 +1190,23 @@ function TrackOrderContent() {
               })}
             </div>
           </div>
+
+          {/* Module 5b: POST-DELIVERY QUALITY ASSURANCE & COMPLAINT INTAKE (Phase 2) */}
+          <OrderComplaintSection
+            order={activeOrder}
+            phoneLast4={
+              phoneLast4.replace(/\D/g, "").slice(-4) ||
+              activeOrder.customerPhone.replace(/\D/g, "").slice(-4)
+            }
+            onComplaintSubmitted={() => {
+              const last4 =
+                phoneLast4.replace(/\D/g, "").slice(-4) ||
+                activeOrder.customerPhone.replace(/\D/g, "").slice(-4);
+              if (last4.length === 4) {
+                void performLookup(activeOrder.orderCode, last4);
+              }
+            }}
+          />
 
           {/* Module 6: HIGH-RES PRINTABLE INVOICE (ONLY VISIBLE ON PRINT) */}
           <PrintableInvoice

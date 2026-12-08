@@ -204,6 +204,19 @@ export interface OrderItem {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  complaintWindowHours?: number;
+  complaintDeadlineAt?: string | null;
+  canComplain?: boolean;
+}
+
+export interface TrackedOrderComplaint {
+  id: string;
+  orderItemId: string;
+  reason: string;
+  status: "open" | "under_review" | "resolved_refund" | "resolved_partial" | "dismissed";
+  compensationAmount: number;
+  createdAt: string;
+  resolvedAt?: string | null;
 }
 
 export interface Order {
@@ -254,6 +267,7 @@ export interface Order {
   isPendingDbSync?: boolean;
   isResilientCod?: boolean;
   items: OrderItem[];
+  complaints?: TrackedOrderComplaint[];
   createdAt: string;
   updatedAt: string;
 }

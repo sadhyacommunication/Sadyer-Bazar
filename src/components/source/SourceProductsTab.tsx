@@ -35,6 +35,7 @@ import type {
 import {
   fetchMySourceProducts,
   fetchSourcePilotCategories,
+  restockMySourceProduct,
   uploadSourceImage,
   upsertMySourceProduct,
 } from "@/services/sourceApi";
@@ -84,6 +85,12 @@ function statusMeta(status: ProductApprovalStatus, isBn: boolean) {
         label: isBn ? "অ্যাডমিন পর্যালোচনাধীন" : "Pending Review",
         cls: "bg-amber-100 text-amber-900 border-amber-200",
         Icon: Clock,
+      };
+    case "content_approved":
+      return {
+        label: isBn ? "কনটেন্ট অনুমোদিত — মূল্য নির্ধারণ বাকি" : "Content Approved — Pricing Pending",
+        cls: "bg-indigo-100 text-indigo-900 border-indigo-200",
+        Icon: CheckCircle2,
       };
     case "revision_requested":
       return {
@@ -151,6 +158,58 @@ export default function SourceProductsTab({ profile }: SourceProductsTabProps) {
   const [photos, setPhotos] = useState<PhotoSlot[]>([]);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  // Phase 2 Quick-Restock inline editor (updates stock_qty ONLY — no re-review!)
+  const [restockProductId, setRestockProductId] = useState<string | null>(null);
+  const [restockMap, setRestockMap] = useState<Record<string, string>>({});
+  const [savingRestock, setSavingRestock] = useState(false);
+
+  const openQuickRestock = (item: SourceProductItem) => {
+    setError(null);
+    setSuccessMsg(null);
+    if (restockProductId === item.id) {
+      setRestockProductId(null);
+      return;
+    }
+    const nextMap: Record<string, string> = {};
+    for (const v of item.variants || []) {
+      nextMap[v.id] = String(v.stockQty ?? 0);
+    }
+    setRestockMap(nextMap);
+    setRestockProductId(item.id);
+  };
+
+  const handleSaveRestock = async (item: SourceProductItem) => {
+    setError(null);
+    setSuccessMsg(null);
+    const payload: Record<string, number> = {};
+    for (const v of item.variants || []) {
+      const parsed = Number.parseInt(restockMap[v.id] ?? String(v.stockQty ?? 0), 10);
+      if (Number.isNaN(parsed) || parsed < 0 || parsed > 100000) {
+        setError(
+          isBn
+            ? "স্টক সংখ্যা ০ থেকে ১,০০,০০০ এর মধ্যে হতে হবে।"
+            : "Stock quantity must be a whole number between 0 and 100,000."
+        );
+        return;
+      }
+      payload[v.id] = parsed;
+    }
+    setSavingRestock(true);
+    const res = await restockMySourceProduct(item.id, payload);
+    setSavingRestock(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setRestockProductId(null);
+    setSuccessMsg(
+      isBn
+        ? "স্টক সফলভাবে আপডেট হয়েছে — পুনরায় পর্যালোচনা ছাড়াই পণ্য লাইভ আছে।"
+        : "Stock updated instantly — your listing stays live without re-review."
+    );
+    await loadData();
+  };
 
   const defaultProdAddress = [profile.village, profile.upazila, profile.district]
     .filter(Boolean)
@@ -1083,25 +1142,92 @@ export default function SourceProductsTab({ profile }: SourceProductsTabProps) {
                     </div>
                   )}
 
+                {/* Phase 2 Inline Quick-Restock Drawer */}
+                {restockProductId === item.id && (
+                  <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-3.5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-extrabold text-emerald-950">
+                        {isBn
+                          ? "দ্রুত স্টক আপডেট (পুনঃপর্যালোচনা লাগবে না)"
+                          : "Quick Restock (No Re-Review Required)"}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setRestockProductId(null)}
+                        className="text-stone-500 hover:text-stone-800 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {(item.variants || []).map((v) => (
+                        <label
+                          key={v.id}
+                          className="flex items-center justify-between gap-2 bg-white rounded-xl border border-emerald-200 px-3 py-2 text-xs"
+                        >
+                          <span className="font-bold text-stone-700 truncate">
+                            {isBn && v.labelBn ? v.labelBn : v.label}
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100000}
+                            value={restockMap[v.id] ?? String(v.stockQty ?? 0)}
+                            onChange={(e) =>
+                              setRestockMap((prev) => ({
+                                ...prev,
+                                [v.id]: e.target.value,
+                              }))
+                            }
+                            className="w-20 px-2 py-1 rounded-lg border border-stone-200 text-right font-mono font-bold"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={savingRestock}
+                      onClick={() => void handleSaveRestock(item)}
+                      className="px-4 py-2 rounded-xl bg-[#058E63] hover:bg-[#047852] disabled:opacity-50 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {savingRestock && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>{isBn ? "স্টক সংরক্ষণ করুন" : "Save Stock Now"}</span>
+                    </button>
+                  </div>
+                )}
+
                 {/* Card Actions */}
                 <div className="pt-2 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openEditForm(item)}
-                    className="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>
-                      {item.approvalStatus === "revision_requested" ||
-                      item.approvalStatus === "rejected"
-                        ? isBn
-                          ? "সংশোধন ও পুনরায় জমা দিন"
-                          : "Revise & Resubmit"
-                        : isBn
-                          ? "সম্পাদনা করুন"
-                          : "Edit Listing"}
-                    </span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditForm(item)}
+                      className="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>
+                        {item.approvalStatus === "revision_requested" ||
+                        item.approvalStatus === "rejected"
+                          ? isBn
+                            ? "সংশোধন ও পুনরায় জমা দিন"
+                            : "Revise & Resubmit"
+                          : isBn
+                            ? "সম্পাদনা করুন"
+                            : "Edit Listing"}
+                      </span>
+                    </button>
+                    {(item.approvalStatus === "published" ||
+                      item.approvalStatus === "out_of_stock") && (
+                      <button
+                        type="button"
+                        onClick={() => openQuickRestock(item)}
+                        className="px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-[#045D41] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>{isBn ? "স্টক আপডেট" : "Quick Restock"}</span>
+                      </button>
+                    )}
+                  </div>
 
                   {item.approvalStatus === "published" && item.isActive && (
                     <LocaleLink

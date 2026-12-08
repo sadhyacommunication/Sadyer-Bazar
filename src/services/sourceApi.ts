@@ -9,20 +9,31 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { DEFAULT_PILOT_DISTRICTS } from "@/lib/marketplace/bdDistricts";
 import type {
+  ActivityLogEntry,
   AdminCollectionItem,
+  AdminComplaintCounts,
+  AdminComplaintRecord,
   AdminPayoutLedgerResponse,
   AdminSourceCounts,
   AdminSourceProductCounts,
   AdminSourceProductItem,
   AdminSourceRecord,
+  AdminTeamMember,
+  AdminUserProfile,
   CategoryMarketplaceFlag,
   CollectionStatus,
+  ComplaintLiabilityParty,
+  ComplaintStatus,
+  CustomerCodRiskRow,
   InAppNotification,
   MarketplaceSettingsData,
+  ModeratorLogisticsOrder,
+  ModeratorPreReviewProduct,
   PayoutItemStatus,
   PilotCategoryOption,
   ProductApprovalStatus,
   ProductUnitType,
+  ProfitReportResponse,
   PublicSourceProfile,
   SourceEarningsSummary,
   SourceOrderPrepItem,
@@ -339,6 +350,10 @@ export async function adminUpdateMarketplaceSettings(input: {
     id: string;
     sourceSubmissionsEnabled?: boolean;
     complaintWindowHours?: number;
+    isPerishable?: boolean;
+    requiresAdvancePayment?: boolean;
+    defaultMarginType?: "percent" | "flat";
+    defaultMarginValue?: number;
   }>;
 }) {
   return postJson<{
@@ -513,6 +528,7 @@ export async function adminUpdateItemCollection(input: {
   collectionStatus: Exclude<CollectionStatus, "not_applicable">;
   actualWeightGrams?: number;
   qcNote?: string;
+  qcPhotoPath?: string | null;
 }) {
   return postJson<{ success: boolean; result: Record<string, unknown> }>(
     "/api/admin/action",
@@ -581,4 +597,260 @@ export async function adminCreateSourcePayout(input: {
       paidAt: string;
     };
   }>("/api/admin/action", { action: "marketplace_create_payout", ...input }, true);
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2: Quick Restock, Complaints, Moderator RBAC, Reports, Logs, COD & Team
+// ---------------------------------------------------------------------------
+
+export async function restockMySourceProduct(
+  productId: string,
+  variantStocks: Record<string, number>
+) {
+  return postJson<{
+    success: boolean;
+    result: { id: string; approvalStatus: string; totalStock: number; updatedVariants: number };
+  }>("/api/source/action", { action: "restock_product", productId, variantStocks }, true);
+}
+
+export async function submitCustomerComplaint(input: {
+  orderCode: string;
+  phoneLast4: string;
+  orderItemId: string;
+  reason: string;
+  description?: string;
+  photoBlob?: Blob;
+  photoMimeType?: string;
+}): Promise<
+  | { ok: true; data: { success: boolean; complaint: Record<string, unknown> } }
+  | { ok: false; error: string; status: number; code?: string }
+> {
+  let photoPath: string | null = null;
+  if (input.photoBlob && input.photoMimeType) {
+    const prep = await postJson<{
+      success: boolean;
+      upload: { path: string; signedUrl: string };
+    }>(
+      "/api/orders/complaint",
+      {
+        step: "prepare_upload",
+        orderCode: input.orderCode,
+        phoneLast4: input.phoneLast4,
+        orderItemId: input.orderItemId,
+        mimeType: input.photoMimeType,
+        fileSizeBytes: input.photoBlob.size,
+      },
+      false
+    );
+    if (!prep.ok) return prep;
+
+    const putRes = await fetch(prep.data.upload.signedUrl, {
+      method: "PUT",
+      headers: { "Content-Type": input.photoMimeType },
+      body: input.photoBlob,
+    });
+    if (!putRes.ok) {
+      return {
+        ok: false,
+        error: "Could not upload evidence photo. Please try again.",
+        status: putRes.status,
+      };
+    }
+    photoPath = prep.data.upload.path;
+  }
+
+  return postJson<{ success: boolean; complaint: Record<string, unknown> }>(
+    "/api/orders/complaint",
+    {
+      step: "submit",
+      orderCode: input.orderCode,
+      phoneLast4: input.phoneLast4,
+      orderItemId: input.orderItemId,
+      reason: input.reason,
+      description: input.description || "",
+      photoPath,
+    },
+    false
+  );
+}
+
+export async function adminGetMyProfile() {
+  return postJson<{ success: boolean; result: AdminUserProfile }>(
+    "/api/admin/action",
+    { action: "admin_get_my_profile" },
+    true
+  );
+}
+
+export async function adminListPreReviewProducts(
+  status: "all" | "pending_review" | "content_approved" | "revision_requested" | "published" = "all"
+) {
+  return postJson<{
+    success: boolean;
+    result: {
+      counts: {
+        total: number;
+        pendingReview: number;
+        contentApproved: number;
+        revisionRequested: number;
+        published: number;
+      };
+      products: ModeratorPreReviewProduct[];
+    };
+  }>("/api/admin/action", { action: "marketplace_list_pre_review_products", status }, true);
+}
+
+export async function adminPreReviewProduct(input: {
+  productId: string;
+  reviewAction: "approve_content" | "request_revision";
+  note?: string;
+}) {
+  return postJson<{ success: boolean; result: { id: string; approvalStatus: string } }>(
+    "/api/admin/action",
+    { action: "marketplace_pre_review_product", ...input },
+    true
+  );
+}
+
+export async function adminListLogisticsOrders(status = "all") {
+  return postJson<{
+    success: boolean;
+    result: { orders: ModeratorLogisticsOrder[] };
+  }>("/api/admin/action", { action: "marketplace_list_logistics_orders", status }, true);
+}
+
+export async function adminUploadQcPhoto(
+  orderId: string,
+  blob: Blob,
+  mimeType: string
+): Promise<
+  | { ok: true; data: { path: string } }
+  | { ok: false; error: string; status: number; code?: string }
+> {
+  const prep = await postJson<{
+    success: boolean;
+    upload: { path: string; signedUrl: string };
+  }>(
+    "/api/admin/private-media-url",
+    {
+      purpose: "qc_upload",
+      orderId,
+      mimeType,
+      fileSizeBytes: blob.size,
+    },
+    true
+  );
+  if (!prep.ok) return prep;
+
+  const putRes = await fetch(prep.data.upload.signedUrl, {
+    method: "PUT",
+    headers: { "Content-Type": mimeType },
+    body: blob,
+  });
+  if (!putRes.ok) {
+    return {
+      ok: false,
+      error: "Could not upload QC photo to private storage.",
+      status: putRes.status,
+    };
+  }
+  return { ok: true, data: { path: prep.data.upload.path } };
+}
+
+export async function adminFetchQcPhotoUrl(orderItemId: string) {
+  return postJson<{ success: boolean; url: string; expiresInSeconds: number }>(
+    "/api/admin/private-media-url",
+    { purpose: "qc_view", orderItemId },
+    true
+  );
+}
+
+export async function adminFetchComplaintPhotoUrl(complaintId: string) {
+  return postJson<{ success: boolean; url: string; expiresInSeconds: number }>(
+    "/api/admin/private-media-url",
+    { purpose: "complaint_view", complaintId },
+    true
+  );
+}
+
+export async function adminListComplaints(status: ComplaintStatus | "all" = "all") {
+  return postJson<{
+    success: boolean;
+    result: { counts: AdminComplaintCounts; complaints: AdminComplaintRecord[] };
+  }>("/api/admin/action", { action: "marketplace_list_complaints", status }, true);
+}
+
+export async function adminResolveComplaint(input: {
+  complaintId: string;
+  status: Exclude<ComplaintStatus, "open">;
+  compensationAmount?: number;
+  liabilityParty?: ComplaintLiabilityParty | null;
+  adminNote?: string;
+  payoutAction?: "none" | "place_hold" | "release_hold";
+}) {
+  return postJson<{ success: boolean; result: Record<string, unknown> }>(
+    "/api/admin/action",
+    { action: "marketplace_resolve_complaint", ...input },
+    true
+  );
+}
+
+export async function adminGetProfitReport(fromDate?: string | null, toDate?: string | null) {
+  return postJson<{ success: boolean; result: ProfitReportResponse }>(
+    "/api/admin/action",
+    {
+      action: "marketplace_get_profit_report",
+      ...(fromDate ? { fromDate } : {}),
+      ...(toDate ? { toDate } : {}),
+    },
+    true
+  );
+}
+
+export async function adminGetActivityLogs(
+  source: "all" | "audit" | "transition" | "security" = "all",
+  limit = 80
+) {
+  return postJson<{ success: boolean; result: { logs: ActivityLogEntry[] } }>(
+    "/api/admin/action",
+    { action: "marketplace_get_activity_logs", source, limit },
+    true
+  );
+}
+
+export async function adminListCustomersCodRisk(search = "") {
+  return postJson<{ success: boolean; result: { customers: CustomerCodRiskRow[] } }>(
+    "/api/admin/action",
+    { action: "marketplace_list_customers", search },
+    true
+  );
+}
+
+export async function adminToggleCodBlock(phone: string, block: boolean, reason = "") {
+  return postJson<{ success: boolean; result: { phone: string; isCodBlocked: boolean } }>(
+    "/api/admin/action",
+    { action: "marketplace_toggle_cod_block", phone, block, reason },
+    true
+  );
+}
+
+export async function adminListTeam() {
+  return postJson<{ success: boolean; result: { members: AdminTeamMember[] } }>(
+    "/api/admin/action",
+    { action: "marketplace_list_team" },
+    true
+  );
+}
+
+export async function adminManageModerator(input: {
+  teamAction: "upsert_moderator" | "deactivate" | "reactivate";
+  targetUserId?: string | null;
+  email?: string | null;
+  displayName?: string;
+}) {
+  return postJson<{ success: boolean; result: Record<string, unknown> }>(
+    "/api/admin/action",
+    { action: "marketplace_manage_moderator", ...input },
+    true
+  );
 }

@@ -116,6 +116,10 @@ export interface CategoryMarketplaceFlag {
   isActive: boolean;
   sourceSubmissionsEnabled: boolean;
   complaintWindowHours: number;
+  isPerishable?: boolean;
+  requiresAdvancePayment?: boolean;
+  defaultMarginType?: "percent" | "flat";
+  defaultMarginValue?: number;
 }
 
 export interface InAppNotification {
@@ -133,6 +137,7 @@ export interface InAppNotification {
 
 export type ProductApprovalStatus =
   | "pending_review"
+  | "content_approved"
   | "published"
   | "revision_requested"
   | "rejected"
@@ -279,6 +284,7 @@ export interface AdminSourceProductItem {
 export interface AdminSourceProductCounts {
   total: number;
   pendingReview: number;
+  contentApproved?: number;
   published: number;
   revisionRequested: number;
   rejected: number;
@@ -373,6 +379,7 @@ export interface AdminCollectionItem {
   collectionStatus: CollectionStatus;
   collectedAt: string | null;
   qcNote: string;
+  hasQcPhoto?: boolean;
   actualWeightGrams: number | null;
   sourceUnitPrice?: number;
   sourceLineTotal?: number;
@@ -461,4 +468,220 @@ export interface AdminPayoutLedgerResponse {
   };
   items: AdminPayoutLedgerItem[];
   payouts: AdminPayoutBatchRecord[];
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2: Moderator RBAC, Complaints, Profit Reports, Logs, COD Risk & Team
+// ---------------------------------------------------------------------------
+
+export interface AdminUserProfile {
+  userId: string;
+  email: string;
+  role: "owner" | "moderator";
+  displayName: string;
+  isActive: boolean;
+}
+
+/** Moderator Content Pre-Review Product (STRICTLY ZERO sourcePrice / sellingPrice!). */
+export interface ModeratorPreReviewProduct {
+  id: string;
+  slug: string;
+  categoryId: string;
+  categoryName: string;
+  categorySlug: string;
+  title: string;
+  titleBn: string;
+  shortDescription: string;
+  shortDescriptionBn: string;
+  description: string;
+  descriptionBn: string;
+  primaryImage: string;
+  galleryImages: string[];
+  unitType: ProductUnitType;
+  approvalStatus: ProductApprovalStatus;
+  productionAddress: string;
+  productionAddressBn: string;
+  qualityNotes: string;
+  qualityNotesBn: string;
+  availabilityType: "ready_now" | "coming_soon";
+  availableFromDate: string | null;
+  productSpecs: Record<string, string>;
+  adminReviewNote: string;
+  submittedAt: string | null;
+  updatedAt: string;
+  variants: Array<{
+    id: string;
+    label: string;
+    labelBn: string;
+    weightGrams: number;
+    stockQty: number;
+    isDefault: boolean;
+  }>;
+  source: {
+    id: string;
+    fullName: string;
+    businessName: string;
+    village: string;
+    upazila: string;
+    district: string;
+    status: SourceStatus;
+  } | null;
+}
+
+export interface ModeratorLogisticsOrder {
+  id: string;
+  orderCode: string;
+  orderStatus: string;
+  deliveryZone: string;
+  customerName: string;
+  customerPhone: string;
+  customerDistrict: string;
+  customerAddress: string;
+  courierName: string | null;
+  trackingReference: string | null;
+  riderName: string | null;
+  riderPhone: string | null;
+  deliveredAt: string | null;
+  createdAt: string;
+  items: Array<{
+    id: string;
+    productTitle: string;
+    variantLabel: string;
+    quantity: number;
+    ownerType: string;
+    collectionStatus: CollectionStatus;
+  }>;
+}
+
+export type ComplaintStatus =
+  | "open"
+  | "under_review"
+  | "resolved_refund"
+  | "resolved_partial"
+  | "dismissed";
+
+export type ComplaintLiabilityParty = "sadhyer_bazar" | "source" | "shared";
+
+export interface AdminComplaintCounts {
+  total: number;
+  open: number;
+  underReview: number;
+  resolved: number;
+  dismissed: number;
+}
+
+export interface AdminComplaintRecord {
+  id: string;
+  orderId: string;
+  orderCode: string;
+  orderItemId: string;
+  customerName: string;
+  customerPhone: string;
+  deliveredAt: string | null;
+  productTitle: string;
+  variantLabel: string;
+  quantity: number;
+  sellingLineTotal: number;
+  sourceLineTotal: number;
+  ownerType: "admin" | "source";
+  source: {
+    id: string;
+    fullName: string;
+    businessName: string;
+    district: string;
+    mobile: string;
+  } | null;
+  payoutItemId: string | null;
+  payoutStatus: PayoutItemStatus | null;
+  payoutAmount: number | null;
+  reason: string;
+  description: string;
+  hasPhoto: boolean;
+  status: ComplaintStatus;
+  compensationAmount: number;
+  liabilityParty: ComplaintLiabilityParty | null;
+  adminNote: string;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+export interface ProfitReportResponse {
+  fromDate: string;
+  toDate: string;
+  summary: {
+    totalOrders: number;
+    deliveredOrders: number;
+    grossSales: number;
+    totalBilled: number;
+    discounts: number;
+    deliveryCollected: number;
+    sourceItemRevenue: number;
+    adminItemRevenue: number;
+    sourcePayables: number;
+    operatingCosts: number;
+    compensationRefunds: number;
+    grossMargin: number;
+    trueNetProfit: number;
+  };
+  byProduct: Array<{
+    productId: string;
+    productTitle: string;
+    ownerType: string;
+    unitsSold: number;
+    revenue: number;
+    sourceCost: number;
+    grossMargin: number;
+  }>;
+  bySource: Array<{
+    sourceId: string;
+    sourceName: string;
+    district: string;
+    itemsSold: number;
+    retailRevenue: number;
+    sourcePayable: number;
+    grossMargin: number;
+  }>;
+  daily: Array<{
+    day: string;
+    orders: number;
+    totalBilled: number;
+    sourcePayables: number;
+    operatingCosts: number;
+    netEstimate: number;
+  }>;
+}
+
+export interface ActivityLogEntry {
+  id: string;
+  logType: "audit" | "transition" | "security";
+  severity: string;
+  eventKey: string;
+  targetId: string;
+  actorLabel: string;
+  summary: string;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface CustomerCodRiskRow {
+  phone: string;
+  customerName: string;
+  district: string;
+  totalOrders: number;
+  deliveredOrders: number;
+  refusedOrFailedOrders: number;
+  totalSpent: number;
+  lastOrderAt: string;
+  isCodBlocked: boolean;
+  blockReason: string;
+  blockedAt: string | null;
+}
+
+export interface AdminTeamMember {
+  userId: string;
+  email: string;
+  role: "owner" | "moderator";
+  displayName: string;
+  isActive: boolean;
+  createdAt: string;
 }

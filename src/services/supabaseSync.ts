@@ -496,7 +496,7 @@ export function mapOrderFromRow(row: Record<string, unknown>): Order {
         : undefined,
     items: Array.isArray(row.items)
       ? (row.items as Array<Record<string, unknown>>).map((i, idx) => ({
-          id: String(i.id || `item-${idx}`),
+          id: String(i.orderItemId || i.id || `item-${idx}`),
           orderId: String(i.orderId || row.id || row.orderId || ""),
           productId: String(i.productId || i.product_id || ""),
           variantId: String(i.variantId || i.variant_id || ""),
@@ -512,8 +512,24 @@ export function mapOrderFromRow(row: Record<string, unknown>): Order {
           quantity: Number(i.quantity ?? 1),
           unitPrice: Number(i.unitPrice ?? i.unit_price ?? 0),
           lineTotal: Number(i.lineTotal ?? i.line_total ?? 0),
+          complaintWindowHours:
+            i.complaintWindowHours != null ? Number(i.complaintWindowHours) : undefined,
+          complaintDeadlineAt:
+            i.complaintDeadlineAt != null ? String(i.complaintDeadlineAt) : null,
+          canComplain: i.canComplain != null ? Boolean(i.canComplain) : undefined,
         }))
       : [],
+    complaints: Array.isArray(row.complaints)
+      ? (row.complaints as Array<Record<string, unknown>>).map((c) => ({
+          id: String(c.id || ""),
+          orderItemId: String(c.orderItemId || ""),
+          reason: String(c.reason || ""),
+          status: String(c.status || "open") as NonNullable<Order["complaints"]>[number]["status"],
+          compensationAmount: Number(c.compensationAmount ?? 0),
+          createdAt: String(c.createdAt || ""),
+          resolvedAt: c.resolvedAt ? String(c.resolvedAt) : null,
+        }))
+      : undefined,
     createdAt: String(
       row.created_at || row.createdAt || new Date().toISOString()
     ),
