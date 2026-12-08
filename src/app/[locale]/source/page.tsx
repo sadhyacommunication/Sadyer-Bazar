@@ -19,12 +19,16 @@ import {
   AlertCircle,
   Package,
   ExternalLink,
+  ClipboardList,
+  TrendingUp,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/context";
 import LocaleLink from "@/i18n/LocaleLink";
 import { useStore } from "@/context/StoreContext";
 import SourceProductsTab from "@/components/source/SourceProductsTab";
+import SourceOrdersTab from "@/components/source/SourceOrdersTab";
+import SourceEarningsTab from "@/components/source/SourceEarningsTab";
 import { BD_64_DISTRICTS } from "@/lib/marketplace/bdDistricts";
 import { prepareSafeUploadImage, type PreparedImageResult } from "@/lib/marketplace/imagePrep";
 import type { InAppNotification, SourceStatusResponse } from "@/lib/marketplace/types";
@@ -49,7 +53,10 @@ export default function SourcePortalPage() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"products" | "payout" | "notifications">("products");
+  const [activeTab, setActiveTab] = useState<
+    "products" | "orders" | "earnings" | "payout" | "notifications"
+  >("products");
+  const [suspendedView, setSuspendedView] = useState<"orders" | "earnings">("earnings");
 
   // Payout account state (approved sources only)
   const [payChannel, setPayChannel] = useState<"bkash" | "nagad" | "bank">("bkash");
@@ -532,24 +539,55 @@ export default function SourcePortalPage() {
           </div>
         )}
 
-        {/* `suspended` NOTICE */}
+        {/* `suspended` NOTICE + READ-ONLY PRESERVED HISTORY */}
         {status === "suspended" && (
-          <div className="bg-white rounded-3xl border-2 border-red-200 p-6 sm:p-8 shadow-xs space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-100 text-red-900 text-xs font-extrabold">
-              <AlertTriangle className="w-4 h-4" />
-              <span>{isBn ? "অ্যাকাউন্ট সাময়িকভাবে স্থগিত" : "Account Temporarily Suspended"}</span>
+          <div className="space-y-4">
+            <div className="bg-white rounded-3xl border-2 border-red-200 p-6 sm:p-8 shadow-xs space-y-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-100 text-red-900 text-xs font-extrabold">
+                <AlertTriangle className="w-4 h-4" />
+                <span>{isBn ? "অ্যাকাউন্ট সাময়িকভাবে স্থগিত" : "Account Temporarily Suspended"}</span>
+              </div>
+              <p className="text-sm text-stone-700">
+                {profile?.rejectionReason ||
+                  (isBn
+                    ? "আপনার সোর্স অ্যাকাউন্ট বর্তমানে স্থগিত আছে। বিস্তারিত জানতে আমাদের হটলাইনে যোগাযোগ করুন।"
+                    : "Your source account is currently suspended. Please contact our support hotline for assistance.")}
+              </p>
+              <p className="text-xs text-stone-500">
+                {isBn
+                  ? "আপনার পূর্বের সকল অর্ডার ও পেআউট ইতিহাস সম্পূর্ণ সুরক্ষিত আছে এবং নিচে দেখা যাবে।"
+                  : "All prior orders and payout records remain safely preserved and visible below."}
+              </p>
             </div>
-            <p className="text-sm text-stone-700">
-              {profile?.rejectionReason ||
-                (isBn
-                  ? "আপনার সোর্স অ্যাকাউন্ট বর্তমানে স্থগিত আছে। বিস্তারিত জানতে আমাদের হটলাইনে যোগাযোগ করুন।"
-                  : "Your source account is currently suspended. Please contact our support hotline for assistance.")}
-            </p>
-            <p className="text-xs text-stone-500">
-              {isBn
-                ? "আপনার পূর্বের সকল অর্ডার ও পেআউট ইতিহাস সম্পূর্ণ সুরক্ষিত আছে।"
-                : "All prior orders and payout records remain safely preserved."}
-            </p>
+
+            <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-stone-200 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setSuspendedView("earnings")}
+                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${
+                  suspendedView === "earnings"
+                    ? "bg-[#058E63] text-white"
+                    : "text-stone-700 hover:bg-stone-100"
+                }`}
+              >
+                <TrendingUp className="w-4 h-4" />
+                <span>{isBn ? "আয় ও পেআউট ইতিহাস" : "Earnings & Payouts"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSuspendedView("orders")}
+                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${
+                  suspendedView === "orders"
+                    ? "bg-[#058E63] text-white"
+                    : "text-stone-700 hover:bg-stone-100"
+                }`}
+              >
+                <ClipboardList className="w-4 h-4" />
+                <span>{isBn ? "অর্ডার ইতিহাস" : "Order History"}</span>
+              </button>
+            </div>
+
+            {suspendedView === "earnings" ? <SourceEarningsTab /> : <SourceOrdersTab />}
           </div>
         )}
 
@@ -608,6 +646,30 @@ export default function SourcePortalPage() {
               </button>
               <button
                 type="button"
+                onClick={() => setActiveTab("orders")}
+                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${
+                  activeTab === "orders"
+                    ? "bg-[#058E63] text-white shadow-xs"
+                    : "text-stone-700 hover:bg-stone-100"
+                }`}
+              >
+                <ClipboardList className="w-4 h-4" />
+                <span>{isBn ? "অর্ডার প্রস্তুতি" : "Order Prep"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("earnings")}
+                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${
+                  activeTab === "earnings"
+                    ? "bg-[#058E63] text-white shadow-xs"
+                    : "text-stone-700 hover:bg-stone-100"
+                }`}
+              >
+                <TrendingUp className="w-4 h-4" />
+                <span>{isBn ? "আয় ও পেআউট" : "Earnings & Payouts"}</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab("payout")}
                 className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${
                   activeTab === "payout"
@@ -639,6 +701,12 @@ export default function SourcePortalPage() {
 
             {/* Tab 1: My Products */}
             {activeTab === "products" && <SourceProductsTab profile={profile} />}
+
+            {/* Tab 2: Order Prep Queue */}
+            {activeTab === "orders" && <SourceOrdersTab />}
+
+            {/* Tab 3: Earnings & Payout Ledger */}
+            {activeTab === "earnings" && <SourceEarningsTab />}
 
             {/* Tab 2: Payout Account Setup Form */}
             {activeTab === "payout" && (
