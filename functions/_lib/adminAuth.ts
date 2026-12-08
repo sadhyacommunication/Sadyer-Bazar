@@ -8,6 +8,7 @@
  */
 import type { Config } from "./env";
 import { HttpError } from "./http";
+import { supabaseServiceHeaders } from "./supabase";
 
 export interface VerifiedAdmin {
   userId: string;
@@ -56,11 +57,9 @@ export async function requireAdmin(request: Request, cfg: Config): Promise<Verif
       `${cfg.supabaseUrl}/rest/v1/admins?user_id=eq.${encodeURIComponent(user.id)}&select=user_id,email,role`,
       {
         method: "GET",
-        headers: {
-          apikey: cfg.serviceRoleKey,
-          Authorization: `Bearer ${cfg.serviceRoleKey}`,
+        headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
           Accept: "application/json",
-        },
+        }),
         signal: AbortSignal.timeout(6_000),
       }
     );
@@ -81,6 +80,6 @@ export async function requireAdmin(request: Request, cfg: Config): Promise<Verif
   return {
     userId: rows[0].user_id,
     email: rows[0].email || user.email || "",
-    role: rows[0].role || "admin",
+    role: rows[0].role || "owner",
   };
 }

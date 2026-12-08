@@ -43,7 +43,13 @@ run_worker_first = [
   "/refund-policy",
   "/refund-policy/*",
   "/terms-and-conditions",
-  "/terms-and-conditions/*"
+  "/terms-and-conditions/*",
+  "/login",
+  "/login/*",
+  "/become-a-source",
+  "/become-a-source/*",
+  "/source",
+  "/source/*"
 ]
 
 [vars]

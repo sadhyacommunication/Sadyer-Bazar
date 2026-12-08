@@ -18,6 +18,25 @@ interface PgError {
 
 const FN_NAME = /^[a-z_][a-z0-9_]*$/;
 
+/**
+ * Builds Supabase server-side auth headers compatible with BOTH legacy JWT `service_role`
+ * keys and modern `sb_secret_*` keys (Supabase rejects `Authorization: Bearer sb_secret_*`
+ * with 401 because secret keys are not JWTs and must be sent via `apikey` only).
+ */
+export function supabaseServiceHeaders(
+  serviceRoleKey: string,
+  extra: Record<string, string> = {}
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    apikey: serviceRoleKey,
+    ...extra,
+  };
+  if (!serviceRoleKey.startsWith("sb_secret_")) {
+    headers.Authorization = `Bearer ${serviceRoleKey}`;
+  }
+  return headers;
+}
+
 export async function rpc<T = unknown>(
   cfg: Pick<Config, "supabaseUrl" | "serviceRoleKey">,
   fn: string,
@@ -30,12 +49,10 @@ export async function rpc<T = unknown>(
   try {
     res = await fetch(`${cfg.supabaseUrl}/rest/v1/rpc/${fn}`, {
       method: "POST",
-      headers: {
-        apikey: cfg.serviceRoleKey,
-        Authorization: `Bearer ${cfg.serviceRoleKey}`,
+      headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
         "Content-Type": "application/json",
         Accept: "application/json",
-      },
+      }),
       body: JSON.stringify(args),
       signal: AbortSignal.timeout(opts.timeoutMs ?? 8_000),
     });

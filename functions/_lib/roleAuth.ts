@@ -12,7 +12,7 @@
 import { requireAdmin, type VerifiedAdmin } from "./adminAuth";
 import type { Config } from "./env";
 import { HttpError } from "./http";
-import { rpc } from "./supabase";
+import { rpc, supabaseServiceHeaders } from "./supabase";
 
 export interface VerifiedAuthUser {
   userId: string;
@@ -103,11 +103,9 @@ export async function lookupAdminByUserIdOrEmail(
 
   const res = await fetch(`${cfg.supabaseUrl}/rest/v1/admins?${filter}&select=user_id,role&limit=1`, {
     method: "GET",
-    headers: {
-      apikey: cfg.serviceRoleKey,
-      Authorization: `Bearer ${cfg.serviceRoleKey}`,
+    headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
       Accept: "application/json",
-    },
+    }),
     signal: AbortSignal.timeout(6_000),
   });
   if (!res.ok) {
@@ -139,11 +137,9 @@ export async function inspectAndPurgePreAtoCollision(
   try {
     adminUserRes = await fetch(`${cfg.supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(user.userId)}`, {
       method: "GET",
-      headers: {
-        apikey: cfg.serviceRoleKey,
-        Authorization: `Bearer ${cfg.serviceRoleKey}`,
+      headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
         Accept: "application/json",
-      },
+      }),
       signal: AbortSignal.timeout(6_000),
     });
   } catch (err) {
@@ -171,11 +167,9 @@ export async function inspectAndPurgePreAtoCollision(
     // 1. Rotate password to unrecoverable CSPRNG secret & stamp google_verified
     await fetch(`${cfg.supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(user.userId)}`, {
       method: "PUT",
-      headers: {
-        apikey: cfg.serviceRoleKey,
-        Authorization: `Bearer ${cfg.serviceRoleKey}`,
+      headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
         "Content-Type": "application/json",
-      },
+      }),
       body: JSON.stringify({
         password: randomUnrecoverablePassword(),
         app_metadata: {
@@ -197,10 +191,7 @@ export async function inspectAndPurgePreAtoCollision(
           `${cfg.supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(user.userId)}/identities/${encodeURIComponent(identId)}`,
           {
             method: "DELETE",
-            headers: {
-              apikey: cfg.serviceRoleKey,
-              Authorization: `Bearer ${cfg.serviceRoleKey}`,
-            },
+            headers: supabaseServiceHeaders(cfg.serviceRoleKey),
             signal: AbortSignal.timeout(5_000),
           }
         );
@@ -213,10 +204,7 @@ export async function inspectAndPurgePreAtoCollision(
     try {
       await fetch(`${cfg.supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(user.userId)}/logout`, {
         method: "POST",
-        headers: {
-          apikey: cfg.serviceRoleKey,
-          Authorization: `Bearer ${cfg.serviceRoleKey}`,
-        },
+        headers: supabaseServiceHeaders(cfg.serviceRoleKey),
         signal: AbortSignal.timeout(5_000),
       });
     } catch {
@@ -237,11 +225,9 @@ export async function inspectAndPurgePreAtoCollision(
     try {
       await fetch(`${cfg.supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(user.userId)}`, {
         method: "PUT",
-        headers: {
-          apikey: cfg.serviceRoleKey,
-          Authorization: `Bearer ${cfg.serviceRoleKey}`,
+        headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
           "Content-Type": "application/json",
-        },
+        }),
         body: JSON.stringify({
           app_metadata: {
             ...meta,

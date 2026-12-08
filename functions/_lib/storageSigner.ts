@@ -10,6 +10,7 @@
  */
 import type { Config } from "./env";
 import { HttpError } from "./http";
+import { supabaseServiceHeaders } from "./supabase";
 
 export const KYC_PRIVATE_BUCKET = "source-kyc-private";
 export const PUBLIC_MEDIA_BUCKET = "site-media";
@@ -102,11 +103,9 @@ export async function createSignedUploadUrl(
     `${cfg.supabaseUrl}/storage/v1/object/upload/sign/${encodeURIComponent(bucket)}/${encodedPath}`,
     {
       method: "POST",
-      headers: {
-        apikey: cfg.serviceRoleKey,
-        Authorization: `Bearer ${cfg.serviceRoleKey}`,
+      headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
         "Content-Type": "application/json",
-      },
+      }),
       body: JSON.stringify({}),
       signal: AbortSignal.timeout(8_000),
     }
@@ -151,11 +150,9 @@ export async function createSignedDownloadUrl(
     `${cfg.supabaseUrl}/storage/v1/object/sign/${encodeURIComponent(bucket)}/${encodedPath}`,
     {
       method: "POST",
-      headers: {
-        apikey: cfg.serviceRoleKey,
-        Authorization: `Bearer ${cfg.serviceRoleKey}`,
+      headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
         "Content-Type": "application/json",
-      },
+      }),
       body: JSON.stringify({ expiresIn: expiresInSeconds }),
       signal: AbortSignal.timeout(8_000),
     }
@@ -186,11 +183,9 @@ export async function deleteStorageObjects(
   try {
     await fetch(`${cfg.supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}`, {
       method: "DELETE",
-      headers: {
-        apikey: cfg.serviceRoleKey,
-        Authorization: `Bearer ${cfg.serviceRoleKey}`,
+      headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
         "Content-Type": "application/json",
-      },
+      }),
       body: JSON.stringify({ prefixes: clean }),
       signal: AbortSignal.timeout(8_000),
     });
@@ -214,10 +209,7 @@ export async function verifyUploadedImageAndHash(
     `${cfg.supabaseUrl}/storage/v1/object/authenticated/${encodeURIComponent(bucket)}/${encodedPath}`,
     {
       method: "GET",
-      headers: {
-        apikey: cfg.serviceRoleKey,
-        Authorization: `Bearer ${cfg.serviceRoleKey}`,
-      },
+      headers: supabaseServiceHeaders(cfg.serviceRoleKey),
       signal: AbortSignal.timeout(10_000),
     }
   );

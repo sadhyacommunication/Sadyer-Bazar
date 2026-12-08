@@ -27,7 +27,7 @@ import {
   PUBLIC_MEDIA_BUCKET,
   verifyUploadedImageAndHash,
 } from "../../_lib/storageSigner";
-import { rpc } from "../../_lib/supabase";
+import { rpc, supabaseServiceHeaders } from "../../_lib/supabase";
 import { verifyTurnstile } from "../../_lib/turnstile";
 import type { PagesContext } from "../../_lib/types";
 
@@ -124,11 +124,9 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
     try {
       createRes = await fetch(`${cfg.supabaseUrl}/auth/v1/admin/users`, {
         method: "POST",
-        headers: {
-          apikey: cfg.serviceRoleKey,
-          Authorization: `Bearer ${cfg.serviceRoleKey}`,
+        headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
           "Content-Type": "application/json",
-        },
+        }),
         body: JSON.stringify({
           email: cleanEmail,
           password: data.password,

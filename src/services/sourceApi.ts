@@ -55,11 +55,24 @@ async function postJson<T>(
     });
     const parsed = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok) {
+      const errObj =
+        parsed.error && typeof parsed.error === "object"
+          ? (parsed.error as { message?: unknown; code?: unknown })
+          : null;
+      const errMsg =
+        (errObj && typeof errObj.message === "string" && errObj.message) ||
+        (typeof parsed.error === "string" && parsed.error) ||
+        (typeof parsed.message === "string" && parsed.message) ||
+        `Request failed (${res.status})`;
+      const errCode =
+        (errObj && typeof errObj.code === "string" && errObj.code) ||
+        (typeof parsed.code === "string" && parsed.code) ||
+        undefined;
       return {
         ok: false,
-        error: String(parsed.error || parsed.message || `Request failed (${res.status})`),
+        error: errMsg,
         status: res.status,
-        code: typeof parsed.code === "string" ? parsed.code : undefined,
+        code: errCode,
       };
     }
     return { ok: true, data: parsed as T };

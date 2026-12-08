@@ -14,7 +14,7 @@ import { requireAdmin } from "../../_lib/adminAuth";
 import { Config, loadConfig } from "../../_lib/env";
 import { HttpError, json, readJsonBody } from "../../_lib/http";
 import { deleteStorageObjects, KYC_PRIVATE_BUCKET } from "../../_lib/storageSigner";
-import { rpc } from "../../_lib/supabase";
+import { rpc, supabaseServiceHeaders } from "../../_lib/supabase";
 import type { PagesContext } from "../../_lib/types";
 import {
   heroSettingsInputSchema,
@@ -37,10 +37,7 @@ async function cleanupStorageUrl(cfg: Config, publicUrl: string): Promise<void> 
 
     await fetch(`${cfg.supabaseUrl}/storage/v1/object/site-media/${objectPath}`, {
       method: "DELETE",
-      headers: {
-        apikey: cfg.serviceRoleKey,
-        Authorization: `Bearer ${cfg.serviceRoleKey}`,
-      },
+      headers: supabaseServiceHeaders(cfg.serviceRoleKey),
     });
   } catch (err) {
     console.error("[storage cleanup] error deleting orphaned image:", err);
