@@ -24,9 +24,12 @@ import {
 import type {
   AdminSourceProductCounts,
   AdminSourceProductItem,
+  CategoryMarketplaceFlag,
+  MarketplaceSettingsData,
   ProductApprovalStatus,
 } from "@/lib/marketplace/types";
 import {
+  adminGetMarketplaceSettings,
   adminListSourceProducts,
   adminReviewSourceProduct,
 } from "@/services/sourceApi";
@@ -39,6 +42,7 @@ interface ProductReviewPanelProps {
 const EMPTY_COUNTS: AdminSourceProductCounts = {
   total: 0,
   pendingReview: 0,
+  contentApproved: 0,
   published: 0,
   revisionRequested: 0,
   rejected: 0,
@@ -54,6 +58,11 @@ function approvalBadge(status: ProductApprovalStatus): {
       return {
         label: "Pending Review",
         cls: "bg-amber-100 text-amber-900 border-amber-300",
+      };
+    case "content_approved":
+      return {
+        label: "Content Approved (Ready to Price)",
+        cls: "bg-indigo-100 text-indigo-900 border-indigo-300",
       };
     case "published":
       return {
@@ -108,6 +117,18 @@ export default function ProductReviewPanel({
   );
   const [reviewNote, setReviewNote] = useState("");
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [categoryRules, setCategoryRules] = useState<CategoryMarketplaceFlag[]>([]);
+  const [mpSettings, setMpSettings] = useState<MarketplaceSettingsData | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      const res = await adminGetMarketplaceSettings();
+      if (res.ok) {
+        setCategoryRules(res.data.result.categories || []);
+        setMpSettings(res.data.result.settings || null);
+      }
+    })();
+  }, []);
 
   const notify = useCallback(
     (msg: string) => {
@@ -146,6 +167,30 @@ export default function ProductReviewPanel({
     [items, selectedId]
   );
 
+  const activeCategoryRule = useMemo(
+    () =>
+      selectedProduct
+        ? categoryRules.find((c) => c.id === selectedProduct.categoryId) ?? null
+        : null,
+    [selectedProduct, categoryRules]
+  );
+
+  const unitOverheadEstimate =
+    Number(mpSettings?.defaultCollectionCost ?? 0) +
+    Number(mpSettings?.defaultPackagingCost ?? 0);
+
+  const computeSuggestedPrice = useCallback(
+    (sourcePrice: number) => {
+      const ruleType = activeCategoryRule?.defaultMarginType ?? "percent";
+      const ruleVal = Number(activeCategoryRule?.defaultMarginValue ?? 20);
+      if (ruleType === "flat") {
+        return roundToNearest5(sourcePrice + ruleVal);
+      }
+      return roundToNearest5(sourcePrice * (1 + ruleVal / 100));
+    },
+    [activeCategoryRule]
+  );
+
   // Sync pricing inputs whenever selected product changes
   useEffect(() => {
     if (!selectedProduct) {
@@ -161,11 +206,11 @@ export default function ProductReviewPanel({
       const initial =
         v.sellingPrice > 0
           ? v.sellingPrice
-          : roundToNearest5((v.sourcePrice || selectedProduct.sourcePrice) * 1.2);
+          : computeSuggestedPrice(v.sourcePrice || selectedProduct.sourcePrice);
       nextPrices[v.id] = String(initial);
     }
     setVariantPrices(nextPrices);
-  }, [selectedProduct]);
+  }, [selectedProduct, computeSuggestedPrice]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -278,13 +323,19 @@ export default function ProductReviewPanel({
   return (
     <div className="space-y-6">
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
         {[
           {
             key: "pending_review" as const,
             label: "Pending Review",
             value: counts.pendingReview,
             tone: "bg-amber-50 border-amber-200 text-amber-900",
+          },
+          {
+            key: "content_approved" as const,
+            label: "Ready to Price",
+            value: counts.contentApproved ?? 0,
+            tone: "bg-indigo-50 border-indigo-200 text-indigo-900",
           },
           {
             key: "published" as const,
@@ -692,6 +743,28 @@ export default function ProductReviewPanel({
                       <Sparkles className="w-3 h-3 text-amber-600" />
                       Quick Markup:
                     </span>
+                    {activeCategoryRule && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!selectedProduct) return;
+                          const next: Record<string, string> = {};
+                          for (const v of selectedProduct.variants || []) {
+                            next[v.id] = String(
+                              computeSuggestedPrice(v.sourcePrice || selectedProduct.sourcePrice)
+                            );
+                          }
+                          setVariantPrices(next);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#0F3D2E] hover:bg-[#165b44] text-amber-300 font-extrabold cursor-pointer"
+                      >
+                        Category Rule (
+                        {activeCategoryRule.defaultMarginType === "flat"
+                          ? `+৳${activeCategoryRule.defaultMarginValue ?? 0}`
+                          : `+${activeCategoryRule.defaultMarginValue ?? 20}%`}
+                        )
+                      </button>
+                    )}
                     {[15, 20, 25, 30].map((pct) => (
                       <button
                         key={pct}
@@ -720,12 +793,16 @@ export default function ProductReviewPanel({
                         <th className="py-2.5 px-3 font-extrabold">
                           Gross Margin
                         </th>
+                        <th className="py-2.5 px-3 font-extrabold">
+                          Est. Net Profit
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-100">
                       {(selectedProduct.variants || []).map((v) => {
                         const sellVal = Number(variantPrices[v.id] || 0);
                         const profit = sellVal - v.sourcePrice;
+                        const estNet = profit - unitOverheadEstimate;
                         const marginPct =
                           sellVal > 0 ? Math.round((profit / sellVal) * 100) : 0;
                         const lowMargin = sellVal <= v.sourcePrice;
@@ -775,6 +852,16 @@ export default function ProductReviewPanel({
                                   +৳{profit} ({marginPct}%)
                                 </span>
                               )}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono font-bold">
+                              <span
+                                className={
+                                  estNet <= 0 ? "text-rose-600" : "text-teal-800"
+                                }
+                                title={`Gross margin minus ৳${unitOverheadEstimate} default collection+packaging overhead`}
+                              >
+                                {estNet >= 0 ? `+৳${estNet}` : `-৳${Math.abs(estNet)}`}
+                              </span>
                             </td>
                           </tr>
                         );
