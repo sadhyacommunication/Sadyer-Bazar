@@ -200,6 +200,21 @@ const actionSchema = z.discriminatedUnion("action", [
     action: z.literal("admin_mark_notifications_read"),
     ids: z.array(z.string().uuid()).max(100).optional(),
   }),
+  z.object({
+    action: z.literal("marketplace_list_source_products"),
+    status: z
+      .enum(["all", "pending_review", "published", "revision_requested", "rejected", "hidden", "out_of_stock"])
+      .optional()
+      .default("all"),
+  }),
+  z.object({
+    action: z.literal("marketplace_review_source_product"),
+    productId: z.string().trim().min(1).max(80),
+    reviewAction: z.enum(["publish", "request_revision", "reject", "hide", "unhide"]),
+    sellingPrice: z.number().positive().max(1_000_000).optional(),
+    variantPrices: z.record(z.number().positive().max(1_000_000)).optional(),
+    note: z.string().trim().max(600).optional().default(""),
+  }),
 ]);
 
 export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
@@ -518,6 +533,191 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
         p_actor: admin.userId,
         p_recipient_type: "admin",
         p_ids: d.ids ?? null,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_list_source_products": {
+      // Strictly Owner-only (S2 & S8: Moderators must NEVER see `source_price`)
+      if ((admin.role || "owner").toLowerCase() !== "owner") {
+        throw new HttpError(403, "forbidden", "Owner Admin privileges required");
+      }
+
+      const prodCols = [
+        "id",
+        "slug",
+        "category_id",
+        "category_name",
+        "category_slug",
+        "title",
+        "title_bn",
+        "short_description",
+        "short_description_bn",
+        "description",
+        "description_bn",
+        "primary_image",
+        "gallery_images",
+        "unit_type",
+        "is_active",
+        "owner_type",
+        "source_id",
+        "approval_status",
+        "source_price",
+        "production_address",
+        "production_address_bn",
+        "quality_notes",
+        "quality_notes_bn",
+        "availability_type",
+        "available_from_date",
+        "product_specs",
+        "admin_review_note",
+        "submitted_at",
+        "approved_at",
+        "created_at",
+        "updated_at",
+      ].join(",");
+
+      const prodRes = await fetch(
+        `${cfg.supabaseUrl}/rest/v1/products?owner_type=eq.source&select=${prodCols}&order=submitted_at.desc.nullslast,updated_at.desc`,
+        {
+          method: "GET",
+          headers: supabaseServiceHeaders(cfg.serviceRoleKey, { Accept: "application/json" }),
+          signal: AbortSignal.timeout(8_000),
+        }
+      );
+      if (!prodRes.ok) {
+        throw new HttpError(502, "upstream_error", "Could not load source products");
+      }
+      const allRows = (await prodRes.json()) as Array<Record<string, unknown>>;
+      const rows = Array.isArray(allRows) ? allRows : [];
+
+      const counts = {
+        total: rows.length,
+        pendingReview: rows.filter((r) => r.approval_status === "pending_review").length,
+        published: rows.filter((r) => r.approval_status === "published").length,
+        revisionRequested: rows.filter((r) => r.approval_status === "revision_requested").length,
+        rejected: rows.filter((r) => r.approval_status === "rejected").length,
+        hidden: rows.filter((r) => r.approval_status === "hidden").length,
+      };
+
+      const filtered =
+        d.status === "all" ? rows : rows.filter((r) => r.approval_status === d.status);
+
+      const productIds = filtered.map((r) => String(r.id)).filter(Boolean);
+      const sourceIds = [...new Set(filtered.map((r) => String(r.source_id || "")).filter(Boolean))];
+
+      const variantsByProd = new Map<string, Array<Record<string, unknown>>>();
+      const sourcesById = new Map<string, Record<string, unknown>>();
+
+      if (productIds.length > 0) {
+        const inList = productIds.map((id) => `"${id.replace(/"/g, "")}"`).join(",");
+        const varRes = await fetch(
+          `${cfg.supabaseUrl}/rest/v1/product_variants?product_id=in.(${encodeURIComponent(inList)})&select=id,product_id,label,label_bn,weight_grams,price,compare_at_price,source_price,stock_qty,is_default&order=is_default.desc,id.asc`,
+          {
+            method: "GET",
+            headers: supabaseServiceHeaders(cfg.serviceRoleKey, { Accept: "application/json" }),
+            signal: AbortSignal.timeout(8_000),
+          }
+        );
+        if (varRes.ok) {
+          const vRows = (await varRes.json()) as Array<Record<string, unknown>>;
+          for (const v of Array.isArray(vRows) ? vRows : []) {
+            const pid = String(v.product_id);
+            const list = variantsByProd.get(pid) ?? [];
+            list.push({
+              id: String(v.id),
+              label: String(v.label ?? ""),
+              labelBn: String(v.label_bn ?? ""),
+              weightGrams: Number(v.weight_grams ?? 1000),
+              sourcePrice: Number(v.source_price ?? 0),
+              sellingPrice: Number(v.price ?? 0),
+              compareAtPrice: v.compare_at_price != null ? Number(v.compare_at_price) : null,
+              stockQty: Number(v.stock_qty ?? 0),
+              isDefault: Boolean(v.is_default),
+            });
+            variantsByProd.set(pid, list);
+          }
+        }
+      }
+
+      if (sourceIds.length > 0) {
+        const inList = sourceIds.join(",");
+        const srcRes = await fetch(
+          `${cfg.supabaseUrl}/rest/v1/sources?id=in.(${encodeURIComponent(inList)})&select=id,slug,status,full_name,full_name_bn,business_name,business_name_bn,village,union_name,upazila,district,mobile_normalized,profile_photo_url`,
+          {
+            method: "GET",
+            headers: supabaseServiceHeaders(cfg.serviceRoleKey, { Accept: "application/json" }),
+            signal: AbortSignal.timeout(8_000),
+          }
+        );
+        if (srcRes.ok) {
+          const sRows = (await srcRes.json()) as Array<Record<string, unknown>>;
+          for (const s of Array.isArray(sRows) ? sRows : []) {
+            sourcesById.set(String(s.id), {
+              id: String(s.id),
+              slug: String(s.slug ?? ""),
+              status: String(s.status ?? ""),
+              fullName: String(s.full_name ?? ""),
+              fullNameBn: String(s.full_name_bn ?? ""),
+              businessName: String(s.business_name ?? ""),
+              businessNameBn: String(s.business_name_bn ?? ""),
+              village: String(s.village ?? ""),
+              unionName: String(s.union_name ?? ""),
+              upazila: String(s.upazila ?? ""),
+              district: String(s.district ?? ""),
+              mobile: String(s.mobile_normalized ?? ""),
+              profilePhotoUrl: String(s.profile_photo_url ?? ""),
+            });
+          }
+        }
+      }
+
+      const products = filtered.map((r) => ({
+        id: String(r.id),
+        slug: String(r.slug ?? ""),
+        categoryId: String(r.category_id ?? ""),
+        categoryName: String(r.category_name ?? ""),
+        categorySlug: String(r.category_slug ?? ""),
+        title: String(r.title ?? ""),
+        titleBn: String(r.title_bn ?? ""),
+        shortDescription: String(r.short_description ?? ""),
+        shortDescriptionBn: String(r.short_description_bn ?? ""),
+        description: String(r.description ?? ""),
+        descriptionBn: String(r.description_bn ?? ""),
+        primaryImage: String(r.primary_image ?? ""),
+        galleryImages: Array.isArray(r.gallery_images) ? r.gallery_images : [],
+        unitType: String(r.unit_type ?? "kg"),
+        isActive: Boolean(r.is_active),
+        approvalStatus: String(r.approval_status ?? "pending_review"),
+        sourcePrice: Number(r.source_price ?? 0),
+        productionAddress: String(r.production_address ?? ""),
+        productionAddressBn: String(r.production_address_bn ?? ""),
+        qualityNotes: String(r.quality_notes ?? ""),
+        qualityNotesBn: String(r.quality_notes_bn ?? ""),
+        availabilityType: String(r.availability_type ?? "ready_now"),
+        availableFromDate: r.available_from_date ? String(r.available_from_date) : null,
+        productSpecs: r.product_specs && typeof r.product_specs === "object" ? r.product_specs : {},
+        adminReviewNote: String(r.admin_review_note ?? ""),
+        submittedAt: r.submitted_at ? String(r.submitted_at) : null,
+        approvedAt: r.approved_at ? String(r.approved_at) : null,
+        updatedAt: String(r.updated_at ?? ""),
+        variants: variantsByProd.get(String(r.id)) ?? [],
+        source: sourcesById.get(String(r.source_id ?? "")) ?? null,
+      }));
+
+      return json({ success: true, result: { products, counts } });
+    }
+    case "marketplace_review_source_product": {
+      // Strictly Owner-only (S8: Moderators NEVER set selling price or publish!)
+      if ((admin.role || "owner").toLowerCase() !== "owner") {
+        throw new HttpError(403, "forbidden", "Only Owner Admin can set selling prices and publish source products");
+      }
+      const result = await rpc(cfg, "admin_publish_source_product", {
+        p_actor: admin.userId,
+        p_product_id: d.productId,
+        p_action: d.reviewAction,
+        p_selling_price: d.sellingPrice ?? null,
+        p_variant_prices: d.variantPrices ?? null,
+        p_note: d.note,
       });
       return json({ success: true, result });
     }

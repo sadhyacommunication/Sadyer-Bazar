@@ -23,11 +23,23 @@ import {
   PUBLIC_MEDIA_BUCKET,
   verifyUploadedImageAndHash,
 } from "../../_lib/storageSigner";
-import { rpc } from "../../_lib/supabase";
+import { rpc, supabaseServiceHeaders } from "../../_lib/supabase";
 import type { PagesContext } from "../../_lib/types";
 
 const MAX_NID_BYTES = 5 * 1024 * 1024;
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
+const MAX_PRODUCT_IMAGE_BYTES = 3 * 1024 * 1024;
+
+const ALLOWED_UNIT_TYPES = ["kg", "liter", "dozen", "hali", "piece", "jar", "pot", "pack"] as const;
+
+const productVariantInputSchema = z.object({
+  id: z.string().trim().max(80).optional(),
+  label: z.string().trim().min(1).max(60),
+  labelBn: z.string().trim().max(60).optional().default(""),
+  weightGrams: z.number().int().min(1).max(100_000).default(1000),
+  sourcePrice: z.number().positive().max(1_000_000),
+  stockQty: z.number().int().min(0).max(100_000).default(10),
+});
 
 const sourceActionSchema = z.discriminatedUnion("action", [
   z.object({
@@ -66,7 +78,62 @@ const sourceActionSchema = z.discriminatedUnion("action", [
     bankName: z.string().trim().max(100).optional().default(""),
     branchName: z.string().trim().max(100).optional().default(""),
   }),
+  z.object({
+    action: z.literal("list_pilot_categories"),
+  }),
+  z.object({
+    action: z.literal("list_my_products"),
+  }),
+  z.object({
+    action: z.literal("upsert_product"),
+    productId: z.string().trim().max(80).optional(),
+    categoryId: z.string().trim().min(1).max(80),
+    title: z.string().trim().min(3, "Product title must be at least 3 characters").max(160),
+    titleBn: z.string().trim().max(160).optional().default(""),
+    shortDescription: z.string().trim().max(260).optional().default(""),
+    shortDescriptionBn: z.string().trim().max(260).optional().default(""),
+    description: z.string().trim().max(4000).optional().default(""),
+    descriptionBn: z.string().trim().max(4000).optional().default(""),
+    productionAddress: z.string().trim().max(300).optional().default(""),
+    productionAddressBn: z.string().trim().max(300).optional().default(""),
+    qualityNotes: z.string().trim().max(1500).optional().default(""),
+    qualityNotesBn: z.string().trim().max(1500).optional().default(""),
+    primaryImage: z.string().trim().min(5).max(500),
+    galleryImages: z.array(z.string().trim().min(5).max(500)).max(5).optional().default([]),
+    sourcePrice: z.number().positive().max(1_000_000).optional(),
+    unitType: z.enum(ALLOWED_UNIT_TYPES).optional().default("kg"),
+    availabilityType: z.enum(["ready_now", "coming_soon"]).optional().default("ready_now"),
+    availableFromDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD date format").nullable().optional(),
+    productSpecs: z.record(z.string().max(200)).optional().default({}),
+    variants: z.array(productVariantInputSchema).min(1, "Add at least one pack/variant").max(12),
+  }),
 ]);
+
+/**
+ * Resolves and validates a source-owned product image reference.
+ * Accepts either:
+ *  - a freshly uploaded scoped storage path (`sources/<userId>/...`) — verifies magic bytes & size
+ *  - an already-saved public URL strictly scoped to this user's own `sources/<userId>/` prefix
+ */
+async function resolveOwnedProductImageUrl(
+  cfg: ReturnType<typeof loadConfig>,
+  userId: string,
+  rawRef: string
+): Promise<string> {
+  const ref = rawRef.trim();
+  const ownedPrefix = `${cfg.supabaseUrl}/storage/v1/object/public/${PUBLIC_MEDIA_BUCKET}/sources/${userId}/`;
+  if (ref.startsWith(ownedPrefix)) {
+    const rest = ref.slice(ownedPrefix.length);
+    if (!rest || rest.includes("..") || rest.includes("\\") || !/^[a-z0-9._/-]+$/i.test(rest)) {
+      throw new HttpError(400, "invalid_image_path", "Invalid product image URL");
+    }
+    return ref;
+  }
+
+  const scopedPath = assertScopedObjectPath(ref, "sources", userId);
+  await verifyUploadedImageAndHash(cfg, PUBLIC_MEDIA_BUCKET, scopedPath, MAX_PRODUCT_IMAGE_BYTES);
+  return `${cfg.supabaseUrl}/storage/v1/object/public/${PUBLIC_MEDIA_BUCKET}/${scopedPath}`;
+}
 
 export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
   const cfg = loadConfig(ctx.env, ctx.request.url);
@@ -171,13 +238,143 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
     return json({ success: true, result: res });
   }
 
-  // Strict `pending` / unapproved lockdown for ALL operational actions
+  // Suspended sources may still read their own historical products (read-only),
+  // while `pending` / `needs_info` / `rejected` remain strictly locked out (403).
+  if (payload.action === "list_my_products") {
+    if (currentStatus !== "approved" && currentStatus !== "suspended") {
+      throw new HttpError(
+        403,
+        "source_not_approved",
+        "Your source account is under review or inactive. Operational actions require approval."
+      );
+    }
+    const baseRes = await rpc<{
+      products: Array<Record<string, unknown>>;
+      hideSellingPrice: boolean;
+    }>(cfg, "source_list_my_products", {
+      p_user_id: user.userId,
+    });
+
+    // Enrich with safe edit fields strictly scoped to this source's own products (never retail price!)
+    const sourceId = String(statusObj.id ?? "");
+    const products = Array.isArray(baseRes?.products) ? baseRes.products : [];
+    if (sourceId && products.length > 0) {
+      const detailRes = await fetch(
+        `${cfg.supabaseUrl}/rest/v1/products?owner_type=eq.source&source_id=eq.${encodeURIComponent(sourceId)}&select=id,short_description,short_description_bn,description,description_bn,gallery_images,production_address,production_address_bn,quality_notes,quality_notes_bn,product_specs`,
+        {
+          method: "GET",
+          headers: supabaseServiceHeaders(cfg.serviceRoleKey, { Accept: "application/json" }),
+          signal: AbortSignal.timeout(6_000),
+        }
+      );
+      if (detailRes.ok) {
+        const rows = (await detailRes.json()) as Array<Record<string, unknown>>;
+        const byId = new Map(rows.map((r) => [String(r.id), r]));
+        for (const p of products) {
+          const d = byId.get(String(p.id));
+          if (d) {
+            p.shortDescription = String(d.short_description ?? "");
+            p.shortDescriptionBn = String(d.short_description_bn ?? "");
+            p.description = String(d.description ?? "");
+            p.descriptionBn = String(d.description_bn ?? "");
+            p.galleryImages = Array.isArray(d.gallery_images) ? d.gallery_images : [];
+            p.productionAddress = String(d.production_address ?? "");
+            p.productionAddressBn = String(d.production_address_bn ?? "");
+            p.qualityNotes = String(d.quality_notes ?? "");
+            p.qualityNotesBn = String(d.quality_notes_bn ?? "");
+            p.productSpecs = d.product_specs && typeof d.product_specs === "object" ? d.product_specs : {};
+          }
+        }
+      }
+    }
+
+    return json({
+      success: true,
+      result: {
+        products,
+        hideSellingPrice: baseRes?.hideSellingPrice ?? true,
+      },
+    });
+  }
+
+  // Strict `pending` / unapproved / suspended lockdown for ALL write & pilot-submission actions
   if (currentStatus !== "approved") {
     throw new HttpError(
       403,
       "source_not_approved",
       "Your source account is under review or inactive. Operational actions require approval."
     );
+  }
+
+  if (payload.action === "list_pilot_categories") {
+    const catRes = await fetch(
+      `${cfg.supabaseUrl}/rest/v1/categories?is_active=eq.true&source_submissions_enabled=eq.true&select=id,name,name_bn,slug,complaint_window_hours&order=sort_order.asc,name.asc`,
+      {
+        method: "GET",
+        headers: supabaseServiceHeaders(cfg.serviceRoleKey, { Accept: "application/json" }),
+        signal: AbortSignal.timeout(6_000),
+      }
+    );
+    if (!catRes.ok) {
+      throw new HttpError(502, "upstream_error", "Could not load enabled pilot categories");
+    }
+    const rows = (await catRes.json()) as Array<Record<string, unknown>>;
+    const categories = (Array.isArray(rows) ? rows : []).map((c) => ({
+      id: String(c.id),
+      name: String(c.name ?? ""),
+      nameBn: String(c.name_bn ?? c.name ?? ""),
+      slug: String(c.slug ?? ""),
+      complaintWindowHours: Number(c.complaint_window_hours ?? 24),
+    }));
+    return json({ success: true, result: { categories } });
+  }
+
+  if (payload.action === "upsert_product") {
+    if (payload.availabilityType === "coming_soon" && !payload.availableFromDate) {
+      throw new HttpError(422, "validation_failed", "Available-from date is required for Coming Soon products");
+    }
+
+    const primaryUrl = await resolveOwnedProductImageUrl(cfg, user.userId, payload.primaryImage);
+    const galleryUrls: string[] = [primaryUrl];
+    for (const imgRef of payload.galleryImages) {
+      const resolved = await resolveOwnedProductImageUrl(cfg, user.userId, imgRef);
+      if (!galleryUrls.includes(resolved)) galleryUrls.push(resolved);
+    }
+
+    const primarySourcePrice = payload.sourcePrice ?? payload.variants[0].sourcePrice;
+    const res = await rpc<Record<string, unknown>>(cfg, "source_upsert_product", {
+      p_user_id: user.userId,
+      p_product_id: payload.productId || null,
+      p_category_id: payload.categoryId,
+      p_title: payload.title,
+      p_title_bn: payload.titleBn,
+      p_short_description: payload.shortDescription,
+      p_short_description_bn: payload.shortDescriptionBn,
+      p_description: payload.description,
+      p_description_bn: payload.descriptionBn,
+      p_production_address: payload.productionAddress,
+      p_production_address_bn: payload.productionAddressBn,
+      p_quality_notes: payload.qualityNotes,
+      p_quality_notes_bn: payload.qualityNotesBn,
+      p_primary_image: primaryUrl,
+      p_gallery_images: galleryUrls,
+      p_source_price: primarySourcePrice,
+      p_unit_type: payload.unitType,
+      p_availability_type: payload.availabilityType,
+      p_available_from_date:
+        payload.availabilityType === "coming_soon" ? payload.availableFromDate ?? null : null,
+      p_product_specs: payload.productSpecs,
+      p_variants: payload.variants.map((v) => ({
+        ...(v.id ? { id: v.id } : {}),
+        label: v.label,
+        labelBn: v.labelBn || v.label,
+        weightGrams: v.weightGrams,
+        sourcePrice: v.sourcePrice,
+        stockQty: v.stockQty,
+      })),
+    });
+
+    return json({ success: true, result: res });
   }
 
   if (payload.action === "update_payout_account") {

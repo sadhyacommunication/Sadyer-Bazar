@@ -23,6 +23,7 @@ import { onRequestPost as sourceActionPost } from "../functions/api/source/actio
 import { onRequestPost as sourceAuthGuardPost } from "../functions/api/source/auth-guard";
 import { maskMobileForLog } from "../functions/_lib/roleAuth";
 import { assertScopedObjectPath, detectImageMagicMime } from "../functions/_lib/storageSigner";
+import { supabaseServiceHeaders } from "../functions/_lib/supabase";
 import { ConfigError } from "../functions/_lib/env";
 import { HttpError } from "../functions/_lib/http";
 import {
@@ -727,6 +728,115 @@ function makeServiceRoleJwt() {
     globalThis.fetch = origFetch;
   }
   console.log("  ✓ Gate 1A: strict pending lockdown & Pre-ATO Google+unverified collision purge passed");
+}
+
+// ---------------------------------------------------------------------------
+// 12. Gate 1B (S2/S8): Source Product Lockdown, Moderator Blocking & sb_secret_ Headers
+// ---------------------------------------------------------------------------
+{
+  // 12a. supabaseServiceHeaders compatibility with sb_secret_* vs legacy JWT
+  const secretHeaders = supabaseServiceHeaders("sb_secret_test_key_123", { Accept: "application/json" });
+  assert.equal(secretHeaders.apikey, "sb_secret_test_key_123");
+  assert.equal("Authorization" in secretHeaders, false, "sb_secret_* must NOT be sent in Authorization: Bearer");
+
+  const jwtKey = makeServiceRoleJwt();
+  const jwtHeaders = supabaseServiceHeaders(jwtKey, { Accept: "application/json" });
+  assert.equal(jwtHeaders.apikey, jwtKey);
+  assert.equal(jwtHeaders.Authorization, `Bearer ${jwtKey}`);
+
+  const devEnv = {
+    APP_ENV: "development",
+    PAYMENT_MODE: "sandbox",
+    NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
+    SUPABASE_SERVICE_ROLE_KEY: jwtKey,
+  };
+
+  const origFetch = globalThis.fetch;
+  try {
+    // 12b. Pending source is strictly blocked (403) on list_my_products, list_pilot_categories & upsert_product
+    const pendingUid = "33333333-3333-4333-8333-333333333333";
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: pendingUid, email: "pending@example.com" }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/admins")) return new Response("[]", { status: 200 });
+      if (url.includes(`/auth/v1/admin/users/${pendingUid}`)) {
+        return new Response(JSON.stringify({ id: pendingUid, app_metadata: { signup_method: "google_verified" }, identities: [{ provider: "google" }] }), { status: 200 });
+      }
+      if (url.endsWith("/rest/v1/rpc/source_get_my_status")) {
+        return new Response(JSON.stringify({ registered: true, id: "44444444-4444-4444-8444-444444444444", status: "pending" }), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    };
+
+    for (const body of [
+      { action: "list_my_products" },
+      { action: "list_pilot_categories" },
+      {
+        action: "upsert_product",
+        categoryId: "cat-ghee-dairy",
+        title: "Village Ghee",
+        primaryImage: `sources/${pendingUid}/product_photo-a.webp`,
+        variants: [{ label: "500g", weightGrams: 500, sourcePrice: 600, stockQty: 5 }],
+      },
+    ]) {
+      await assert.rejects(
+        () =>
+          sourceActionPost({
+            request: new Request("http://localhost:3000/api/source/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: "Bearer pending-jwt" },
+              body: JSON.stringify(body),
+            }),
+            env: devEnv,
+            data: { requestId: "req-1b-pending", ipHash: "ip" },
+            next: async () => new Response(),
+          }),
+        (err) => err instanceof HttpError && err.status === 403,
+        `Pending source must be rejected (403) on ${body.action}`
+      );
+    }
+
+    // 12c. Moderator (non-owner) is strictly blocked (403) from viewing source_price list & publishing
+    const modUid = "55555555-5555-4555-8555-555555555555";
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: modUid, email: "mod@sadhyerbazar.com" }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/admins")) {
+        return new Response(JSON.stringify([{ user_id: modUid, email: "mod@sadhyerbazar.com", role: "moderator" }]), { status: 200 });
+      }
+      return new Response("[]", { status: 200 });
+    };
+
+    for (const adminBody of [
+      { action: "marketplace_list_source_products", status: "all" },
+      { action: "marketplace_review_source_product", productId: "srcprod-abc", reviewAction: "publish", sellingPrice: 1200 },
+    ]) {
+      await assert.rejects(
+        () =>
+          adminActionPost({
+            request: new Request("http://localhost:3000/api/admin/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: "Bearer mod-jwt" },
+              body: JSON.stringify(adminBody),
+            }),
+            env: devEnv,
+            data: { requestId: "req-1b-mod", ipHash: "ip" },
+            next: async () => new Response(),
+          }),
+        (err) => err instanceof HttpError && err.status === 403,
+        `Moderator must receive 403 on ${adminBody.action}`
+      );
+    }
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  console.log("  ✓ Gate 1B (S2/S8): pending product lockdown, Moderator 403 pricing guard & sb_secret_ headers passed");
 }
 
 console.log("All Edge API & Cryptographic Gateway tests passed!");
