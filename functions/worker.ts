@@ -103,6 +103,7 @@ const LEGACY_STOREFRONT_PREFIXES = [
   "/login",
   "/become-a-source",
   "/source",
+  "/sources",
 ];
 
 function isLegacyUnprefixedStorefrontPath(pathname: string): boolean {
@@ -154,6 +155,27 @@ const worker = {
     }
 
     if (env.ASSETS) {
+      if (request.method === "GET" || request.method === "HEAD") {
+        // Dynamic Verified Source Profile shell: /(en|bn)/sources/<slug> -> serve /(en|bn)/sources HTML shell
+        const sourceProfileMatch = /^\/(en|bn)\/sources\/([^/]+)$/.exec(path);
+        if (sourceProfileMatch && !/\.[a-z0-9]+$/i.test(sourceProfileMatch[2])) {
+          const shellUrl = new URL(`/${sourceProfileMatch[1]}/sources${url.search}`, url.origin);
+          return env.ASSETS.fetch(new Request(shellUrl.toString(), request));
+        }
+
+        // Dynamic Product Detail fallback: /(en|bn)/product/<new-source-slug> -> try static pre-rendered first,
+        // fall back to /(en|bn)/product/view shell on 404 so brand-new source products work on direct URLs!
+        const productSlugMatch = /^\/(en|bn)\/product\/([^/]+)$/.exec(path);
+        if (productSlugMatch && !/\.[a-z0-9]+$/i.test(productSlugMatch[2])) {
+          const directRes = await env.ASSETS.fetch(request);
+          if (directRes.status !== 404) {
+            return directRes;
+          }
+          const shellUrl = new URL(`/${productSlugMatch[1]}/product/view${url.search}`, url.origin);
+          return env.ASSETS.fetch(new Request(shellUrl.toString(), request));
+        }
+      }
+
       return env.ASSETS.fetch(request);
     }
 

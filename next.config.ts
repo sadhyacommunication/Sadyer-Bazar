@@ -31,6 +31,10 @@ const nextConfig: NextConfig = {
             "/privacy-policy",
             "/refund-policy",
             "/terms-and-conditions",
+            "/login",
+            "/become-a-source",
+            "/source",
+            "/sources",
           ];
           return [
             {
@@ -41,6 +45,11 @@ const nextConfig: NextConfig = {
             {
               source: "/product/:slug*",
               destination: "/en/product/:slug*",
+              permanent: false,
+            },
+            {
+              source: "/sources/:slug*",
+              destination: "/en/sources/:slug*",
               permanent: false,
             },
             ...legacyRoutes.map((route) => ({
@@ -55,6 +64,10 @@ const nextConfig: NextConfig = {
             {
               source: "/api/:path*",
               destination: `http://127.0.0.1:${devApiPort}/api/:path*`,
+            },
+            {
+              source: "/:locale(en|bn)/sources/:slug",
+              destination: "/:locale/sources?slug=:slug",
             },
           ];
         },

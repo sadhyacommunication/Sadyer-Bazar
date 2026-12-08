@@ -178,6 +178,48 @@ await t("worker i18n routing: legacy unprefixed paths redirect preserving query 
   assert.equal(await r4.text(), "ASSET:/admin");
 });
 
+await t("worker Gate 1B routing: /sources/<slug> shell rewrite & dynamic /product/<slug> fallback", async () => {
+  // Unprefixed /sources/<slug> redirects to locale prefix
+  const rRedir = await worker.fetch(
+    new Request("https://sadhyerbazar.com/sources/rahim-dairy-a1b2c3", { headers: { Cookie: "sb_locale=bn" } }),
+    { ...baseEnv(), ASSETS: mockAssets }
+  );
+  assert.equal(rRedir.status, 302);
+  assert.equal(rRedir.headers.get("location"), "https://sadhyerbazar.com/bn/sources/rahim-dairy-a1b2c3");
+
+  // Prefixed /en/sources/<slug> serves static shell /en/sources (HTTP 200)
+  const rSourceShell = await worker.fetch(
+    new Request("https://sadhyerbazar.com/en/sources/rahim-dairy-a1b2c3"),
+    { ...baseEnv(), ASSETS: mockAssets }
+  );
+  assert.equal(rSourceShell.status, 200);
+  assert.equal(await rSourceShell.text(), "ASSET:/en/sources");
+
+  // Dynamic /en/product/<new-slug> falls back to /en/product/view when static pre-rendered page is 404
+  const dynamicAssets = {
+    fetch: async (req) => {
+      const p = new URL(typeof req === "string" ? req : req.url).pathname;
+      if (p === "/en/product/seeded-ghee" || p === "/en/product/view") {
+        return new Response(`ASSET:${p}`, { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    },
+  };
+  const rSeeded = await worker.fetch(
+    new Request("https://sadhyerbazar.com/en/product/seeded-ghee"),
+    { ...baseEnv(), ASSETS: dynamicAssets }
+  );
+  assert.equal(rSeeded.status, 200);
+  assert.equal(await rSeeded.text(), "ASSET:/en/product/seeded-ghee");
+
+  const rNewSourceProd = await worker.fetch(
+    new Request("https://sadhyerbazar.com/en/product/pabna-village-ghee-x9k2m1"),
+    { ...baseEnv(), ASSETS: dynamicAssets }
+  );
+  assert.equal(rNewSourceProd.status, 200);
+  assert.equal(await rNewSourceProd.text(), "ASSET:/en/product/view");
+});
+
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
 
