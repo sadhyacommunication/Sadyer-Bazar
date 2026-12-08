@@ -13,6 +13,7 @@ import type { PagesContext } from "./_lib/types";
 import { onRequest as apiMiddleware } from "./api/_middleware";
 
 import { onRequestPost as adminActionPost } from "./api/admin/action";
+import { onRequestPost as adminSourceKycUrlPost } from "./api/admin/source-kyc-url";
 import { onRequestPost as ordersCreatePost } from "./api/orders/create";
 import { onRequestPost as ordersQuotePost } from "./api/orders/quote";
 import { onRequestPost as ordersTrackPost } from "./api/orders/track";
@@ -21,6 +22,10 @@ import { onRequestPost as bkashCreatePost } from "./api/payment/bkash/create";
 import { onRequestGet as nagadCallbackGet } from "./api/payment/nagad/callback";
 import { onRequestPost as nagadCreatePost } from "./api/payment/nagad/create";
 import { onRequestPost as reviewsSubmitPost } from "./api/reviews/submit";
+import { onRequestPost as sourceActionPost } from "./api/source/action";
+import { onRequestPost as sourceAuthGuardPost } from "./api/source/auth-guard";
+import { onRequestPost as sourceRegisterPost } from "./api/source/register";
+import { onRequestPost as sourceUploadUrlPost } from "./api/source/upload-url";
 
 export interface WorkerEnv extends Env {
   ASSETS?: {
@@ -40,6 +45,11 @@ const POST_ROUTES: Record<string, RouteHandler> = {
   "/api/orders/track": ordersTrackPost,
   "/api/reviews/submit": reviewsSubmitPost,
   "/api/admin/action": adminActionPost,
+  "/api/admin/source-kyc-url": adminSourceKycUrlPost,
+  "/api/source/register": sourceRegisterPost,
+  "/api/source/auth-guard": sourceAuthGuardPost,
+  "/api/source/upload-url": sourceUploadUrlPost,
+  "/api/source/action": sourceActionPost,
   "/api/payment/bkash/create": bkashCreatePost,
   "/api/payment/nagad/create": nagadCreatePost,
 };
@@ -90,6 +100,9 @@ const LEGACY_STOREFRONT_PREFIXES = [
   "/privacy-policy",
   "/refund-policy",
   "/terms-and-conditions",
+  "/login",
+  "/become-a-source",
+  "/source",
 ];
 
 function isLegacyUnprefixedStorefrontPath(pathname: string): boolean {

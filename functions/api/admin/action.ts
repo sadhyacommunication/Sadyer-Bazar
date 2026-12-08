@@ -13,6 +13,7 @@ import { z } from "zod";
 import { requireAdmin } from "../../_lib/adminAuth";
 import { Config, loadConfig } from "../../_lib/env";
 import { HttpError, json, readJsonBody } from "../../_lib/http";
+import { deleteStorageObjects, KYC_PRIVATE_BUCKET } from "../../_lib/storageSigner";
 import { rpc } from "../../_lib/supabase";
 import type { PagesContext } from "../../_lib/types";
 import {
@@ -158,6 +159,49 @@ const actionSchema = z.discriminatedUnion("action", [
     action: z.literal("section_reset_defaults"),
     targetSection: z.enum(DEPARTMENT_SECTION_KEYS).optional(),
     confirm: z.literal(true),
+  }),
+  z.object({
+    action: z.literal("marketplace_list_sources"),
+    status: z.enum(["all", "pending", "needs_info", "approved", "rejected", "suspended"]).optional().default("all"),
+  }),
+  z.object({
+    action: z.literal("marketplace_review_source"),
+    sourceId: z.string().uuid(),
+    reviewAction: z.enum(["approve", "reject", "needs_info", "suspend", "reinstate", "save_checklist", "clear_collision_flag"]),
+    checklist: z.record(z.unknown()).optional(),
+    reason: z.string().trim().max(600).optional().default(""),
+    adminNote: z.string().trim().max(1000).optional(),
+  }),
+  z.object({
+    action: z.literal("marketplace_purge_source_nid"),
+    sourceId: z.string().uuid(),
+    reason: z.string().trim().max(300).optional().default("Post-verification KYC purge"),
+  }),
+  z.object({
+    action: z.literal("marketplace_get_settings"),
+  }),
+  z.object({
+    action: z.literal("marketplace_update_settings"),
+    settings: z.record(z.unknown()).optional().default({}),
+    categoryFlags: z
+      .array(
+        z.object({
+          id: z.string().trim().min(1).max(80),
+          sourceSubmissionsEnabled: z.boolean().optional(),
+          complaintWindowHours: z.number().int().min(1).max(336).optional(),
+        })
+      )
+      .max(50)
+      .optional()
+      .default([]),
+  }),
+  z.object({
+    action: z.literal("admin_list_notifications"),
+    limit: z.number().int().min(1).max(100).optional().default(30),
+  }),
+  z.object({
+    action: z.literal("admin_mark_notifications_read"),
+    ids: z.array(z.string().uuid()).max(100).optional(),
   }),
 ]);
 
@@ -396,6 +440,88 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
           ctx.waitUntil(cleanupStorageUrl(cfg, url));
         }
       }
+      return json({ success: true, result });
+    }
+    case "marketplace_list_sources": {
+      if ((admin.role || "owner").toLowerCase() !== "owner") {
+        throw new HttpError(403, "forbidden", "Owner Admin privileges required");
+      }
+      const result = await rpc(cfg, "admin_list_sources", {
+        p_actor: admin.userId,
+        p_status: d.status === "all" ? null : d.status,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_review_source": {
+      if ((admin.role || "owner").toLowerCase() !== "owner") {
+        throw new HttpError(403, "forbidden", "Owner Admin privileges required");
+      }
+      const result = await rpc(cfg, "admin_review_source", {
+        p_actor: admin.userId,
+        p_source_id: d.sourceId,
+        p_action: d.reviewAction,
+        p_checklist: d.checklist ?? null,
+        p_reason: d.reason,
+        p_admin_note: d.adminNote ?? null,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_purge_source_nid": {
+      if ((admin.role || "owner").toLowerCase() !== "owner") {
+        throw new HttpError(403, "forbidden", "Owner Admin privileges required");
+      }
+      const result = await rpc<{
+        id: string;
+        purgedFrontPath?: string | null;
+        purgedBackPath?: string | null;
+        purgedAt: string;
+      }>(cfg, "admin_purge_source_nid", {
+        p_actor: admin.userId,
+        p_source_id: d.sourceId,
+        p_reason: d.reason,
+      });
+      const toDelete = [result?.purgedFrontPath, result?.purgedBackPath].filter(
+        (p): p is string => Boolean(p && p.trim())
+      );
+      if (toDelete.length > 0) {
+        await deleteStorageObjects(cfg, KYC_PRIVATE_BUCKET, toDelete);
+      }
+      return json({ success: true, result: { id: result.id, purgedAt: result.purgedAt } });
+    }
+    case "marketplace_get_settings": {
+      if ((admin.role || "owner").toLowerCase() !== "owner") {
+        throw new HttpError(403, "forbidden", "Owner Admin privileges required");
+      }
+      const result = await rpc(cfg, "admin_get_marketplace_settings", {
+        p_actor: admin.userId,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_update_settings": {
+      if ((admin.role || "owner").toLowerCase() !== "owner") {
+        throw new HttpError(403, "forbidden", "Owner Admin privileges required");
+      }
+      const result = await rpc(cfg, "admin_update_marketplace_settings", {
+        p_actor: admin.userId,
+        p_settings: d.settings,
+        p_category_flags: d.categoryFlags,
+      });
+      return json({ success: true, result });
+    }
+    case "admin_list_notifications": {
+      const result = await rpc(cfg, "list_my_notifications", {
+        p_actor: admin.userId,
+        p_recipient_type: "admin",
+        p_limit: d.limit,
+      });
+      return json({ success: true, result });
+    }
+    case "admin_mark_notifications_read": {
+      const result = await rpc(cfg, "mark_notifications_read", {
+        p_actor: admin.userId,
+        p_recipient_type: "admin",
+        p_ids: d.ids ?? null,
+      });
       return json({ success: true, result });
     }
   }

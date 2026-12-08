@@ -17,6 +17,12 @@ import {
 import { onRequestPost as createOrderPost } from "../functions/api/orders/create";
 import { onRequestPost as trackOrderPost } from "../functions/api/orders/track";
 import { onRequestPost as adminActionPost } from "../functions/api/admin/action";
+import { onRequestPost as adminKycUrlPost } from "../functions/api/admin/source-kyc-url";
+import { onRequestPost as sourceUploadUrlPost } from "../functions/api/source/upload-url";
+import { onRequestPost as sourceActionPost } from "../functions/api/source/action";
+import { onRequestPost as sourceAuthGuardPost } from "../functions/api/source/auth-guard";
+import { maskMobileForLog } from "../functions/_lib/roleAuth";
+import { assertScopedObjectPath, detectImageMagicMime } from "../functions/_lib/storageSigner";
 import { ConfigError } from "../functions/_lib/env";
 import { HttpError } from "../functions/_lib/http";
 import {
@@ -491,6 +497,236 @@ function makeServiceRoleJwt() {
   }
 
   console.log("  ✓ Phase 0 (S4): POST /api/orders/track enforces fail-closed per-order-code rate limit");
+}
+
+// ---------------------------------------------------------------------------
+// 9. Gate 1A (S3/S6): Upload Magic-Byte, Path Traversal & Mobile Log Masking
+// ---------------------------------------------------------------------------
+{
+  assert.equal(maskMobileForLog("01713477780"), "01713****80");
+  assert.equal(detectImageMagicMime(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0])), "image/jpeg");
+  assert.equal(detectImageMagicMime(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])), "image/png");
+  assert.equal(detectImageMagicMime(new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'></svg>")), null);
+
+  const uid = "11111111-1111-4111-8111-111111111111";
+  assert.equal(assertScopedObjectPath(`kyc/${uid}/front.webp`, "kyc", uid), `kyc/${uid}/front.webp`);
+  assert.throws(() => assertScopedObjectPath(`kyc/22222222-2222-4222-8222-222222222222/front.webp`, "kyc", uid));
+  assert.throws(() => assertScopedObjectPath(`kyc/${uid}/../evil.webp`, "kyc", uid));
+  assert.throws(() => assertScopedObjectPath(`kyc/${uid}/evil.svg`, "kyc", uid));
+  console.log("  ✓ Gate 1A (S3/S6): magic-byte verifier, path traversal guard & mobile masking passed");
+}
+
+// ---------------------------------------------------------------------------
+// 10. Gate 1A (S3/S8): /api/admin/source-kyc-url blocks unauth (401) & Moderator (403)
+// ---------------------------------------------------------------------------
+{
+  const devEnv = {
+    APP_ENV: "development",
+    PAYMENT_MODE: "sandbox",
+    NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
+    SUPABASE_SERVICE_ROLE_KEY: makeServiceRoleJwt(),
+  };
+
+  // Unauth -> 401
+  let err401 = null;
+  try {
+    await adminKycUrlPost({
+      request: new Request("http://localhost:3000/api/admin/source-kyc-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sourceId: "11111111-1111-4111-8111-111111111111" }),
+      }),
+      env: devEnv,
+      data: { requestId: "req-kyc-401", ipHash: "ip" },
+      next: async () => new Response(),
+    });
+  } catch (e) { err401 = e; }
+  assert.ok(err401 instanceof HttpError && err401.status === 401);
+
+  // Moderator -> 403
+  const origFetch = globalThis.fetch;
+  try {
+    const modUid = "22222222-2222-4222-8222-222222222222";
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: modUid, email: "mod@sadhyerbazar.com" }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/admins")) {
+        return new Response(JSON.stringify([{ user_id: modUid, email: "mod@sadhyerbazar.com", role: "moderator" }]), { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    let err403 = null;
+    try {
+      await adminKycUrlPost({
+        request: new Request("http://localhost:3000/api/admin/source-kyc-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer mod-token" },
+          body: JSON.stringify({ sourceId: "11111111-1111-4111-8111-111111111111" }),
+        }),
+        env: devEnv,
+        data: { requestId: "req-kyc-403", ipHash: "ip" },
+        next: async () => new Response(),
+      });
+    } catch (e) { err403 = e; }
+    assert.ok(err403 instanceof HttpError && err403.status === 403, "Moderator must get 403 on NID vault URL");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+  console.log("  ✓ Gate 1A (S3/S8): POST /api/admin/source-kyc-url enforces Owner-only access (401/403)");
+}
+
+// ---------------------------------------------------------------------------
+// 11. Gate 1A: Strict `pending` lockdown & Pre-ATO Google+Unverified Collision Purge
+// ---------------------------------------------------------------------------
+{
+  const devEnv = {
+    APP_ENV: "development",
+    PAYMENT_MODE: "sandbox",
+    NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
+    SUPABASE_SERVICE_ROLE_KEY: makeServiceRoleJwt(),
+  };
+  const srcUid = "33333333-3333-4333-8333-333333333333";
+
+  const origFetch = globalThis.fetch;
+  try {
+    // 11a. Pending source: `get_my_status` allowed (200), `update_payout_account` blocked (403), `product_photo` upload blocked (403), SVG blocked (415)
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: srcUid, email: "farmer@example.com" }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/admins")) {
+        return new Response("[]", { status: 200 });
+      }
+      if (url.endsWith(`/auth/v1/admin/users/${srcUid}`)) {
+        return new Response(JSON.stringify({ id: srcUid, app_metadata: { signup_method: "email_unverified" }, identities: [{ provider: "email" }] }), { status: 200 });
+      }
+      if (url.endsWith("/rest/v1/rpc/source_get_my_status")) {
+        return new Response(JSON.stringify({ registered: true, status: "pending", fullName: "Karim" }), { status: 200 });
+      }
+      return new Response("null", { status: 200 });
+    };
+
+    // Pending source CAN check own status
+    const stRes = await sourceActionPost({
+      request: new Request("http://localhost:3000/api/source/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer src-jwt" },
+        body: JSON.stringify({ action: "get_my_status" }),
+      }),
+      env: devEnv,
+      data: { requestId: "req-src-st", ipHash: "ip" },
+      next: async () => new Response(),
+    });
+    assert.equal(stRes.status, 200);
+
+    // Pending source CANNOT update payout account (403)
+    let pendingErr = null;
+    try {
+      await sourceActionPost({
+        request: new Request("http://localhost:3000/api/source/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer src-jwt" },
+          body: JSON.stringify({ action: "update_payout_account", channel: "bkash", accountNumber: "01711223344" }),
+        }),
+        env: devEnv,
+        data: { requestId: "req-src-pay", ipHash: "ip" },
+        next: async () => new Response(),
+      });
+    } catch (e) { pendingErr = e; }
+    assert.ok(pendingErr instanceof HttpError && pendingErr.status === 403);
+
+    // SVG upload rejected (415) & pending product_photo upload rejected (403)
+    let svgErr = null;
+    try {
+      await sourceUploadUrlPost({
+        request: new Request("http://localhost:3000/api/source/upload-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer src-jwt" },
+          body: JSON.stringify({ purpose: "nid_front", contentType: "image/svg+xml", sizeBytes: 1024 }),
+        }),
+        env: devEnv,
+        data: { requestId: "req-svg", ipHash: "ip" },
+        next: async () => new Response(),
+      });
+    } catch (e) { svgErr = e; }
+    assert.ok(svgErr instanceof HttpError && svgErr.status === 415);
+
+    let prodPhotoErr = null;
+    try {
+      await sourceUploadUrlPost({
+        request: new Request("http://localhost:3000/api/source/upload-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer src-jwt" },
+          body: JSON.stringify({ purpose: "product_photo", contentType: "image/webp", sizeBytes: 10240 }),
+        }),
+        env: devEnv,
+        data: { requestId: "req-pp", ipHash: "ip" },
+        next: async () => new Response(),
+      });
+    } catch (e) { prodPhotoErr = e; }
+    assert.ok(prodPhotoErr instanceof HttpError && prodPhotoErr.status === 403);
+
+    // 11b. Pre-ATO Collision Guard: Google + email_unverified triggers password rotation & source_handle_auth_collision
+    let passwordRotated = false;
+    let collisionRpcCalled = false;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: srcUid, email: "victim@gmail.com" }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/admins")) {
+        return new Response("[]", { status: 200 });
+      }
+      if (url.endsWith(`/auth/v1/admin/users/${srcUid}`) && method === "GET") {
+        return new Response(JSON.stringify({
+          id: srcUid,
+          app_metadata: { account_role: "source", signup_method: "email_unverified" },
+          identities: [{ id: "id-em", provider: "email" }, { id: "id-gg", provider: "google" }],
+        }), { status: 200 });
+      }
+      if (url.endsWith(`/auth/v1/admin/users/${srcUid}`) && method === "PUT") {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        if (typeof body.password === "string" && body.password.length >= 64 && body.app_metadata?.signup_method === "google_verified") {
+          passwordRotated = true;
+        }
+        return new Response(JSON.stringify({ id: srcUid }), { status: 200 });
+      }
+      if (url.endsWith("/rest/v1/rpc/source_handle_auth_collision")) {
+        collisionRpcCalled = true;
+        return new Response(JSON.stringify({ action: "purged_and_reset_draft" }), { status: 200 });
+      }
+      if (url.endsWith("/rest/v1/rpc/source_get_my_status")) {
+        return new Response(JSON.stringify({ registered: false }), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    };
+
+    const guardRes = await sourceAuthGuardPost({
+      request: new Request("http://localhost:3000/api/source/auth-guard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer google-jwt" },
+        body: "{}",
+      }),
+      env: devEnv,
+      data: { requestId: "req-guard", ipHash: "ip" },
+      next: async () => new Response(),
+    });
+    const guardJson = await guardRes.json();
+    assert.equal(guardRes.status, 200);
+    assert.equal(passwordRotated, true, "Pre-ATO collision must rotate unverified password to 48-byte CSPRNG secret");
+    assert.equal(collisionRpcCalled, true, "Pre-ATO collision must invoke source_handle_auth_collision");
+    assert.equal(guardJson.collisionHandled, true);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+  console.log("  ✓ Gate 1A: strict pending lockdown & Pre-ATO Google+unverified collision purge passed");
 }
 
 console.log("All Edge API & Cryptographic Gateway tests passed!");

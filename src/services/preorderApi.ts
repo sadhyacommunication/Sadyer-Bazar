@@ -238,6 +238,7 @@ export async function syncPreorderProductDatesDirect(
       .from("products")
       .update(updatePayload)
       .eq("is_preorder", true)
+      .eq("owner_type", "admin")
       .select("id");
 
     if (error && /column.*does not exist/i.test(error.message ?? "")) {
@@ -300,11 +301,20 @@ export async function resetPreorderBatchBookedDirect(): Promise<
   }
 
   try {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("products")
       .update({ batch_booked_qty: 0 })
       .eq("is_preorder", true)
+      .eq("owner_type", "admin")
       .select("id");
+
+    if (error && /column.*does not exist/i.test(error.message ?? "")) {
+      ({ data, error } = await supabase
+        .from("products")
+        .update({ batch_booked_qty: 0 })
+        .eq("is_preorder", true)
+        .select("id"));
+    }
 
     if (error) {
       console.warn("[preorderApi] direct resetPreorderBatchBooked error:", error.message);

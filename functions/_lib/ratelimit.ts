@@ -28,6 +28,11 @@ export const RATE_RULES: readonly RateRule[] = [
   { id: "reviews", test: /^\/api\/reviews\//, limit: 10, windowSec: 600, failClosed: true },
   { id: "pay-create", test: /^\/api\/payment\/(bkash|nagad)\/create\/?$/, limit: 10, windowSec: 600, failClosed: true },
   { id: "pay-callback", test: /^\/api\/payment\/(bkash|nagad)\/callback\/?$/, limit: 60, windowSec: 60, failClosed: false },
+  { id: "source-register", test: /^\/api\/source\/register\/?$/, limit: 3, windowSec: 3600, failClosed: true },
+  { id: "source-auth-guard", test: /^\/api\/source\/auth-guard\/?$/, limit: 30, windowSec: 600, failClosed: true },
+  { id: "source-upload-url", test: /^\/api\/source\/upload-url\/?$/, limit: 30, windowSec: 600, failClosed: true },
+  { id: "source-action", test: /^\/api\/source\/action\/?$/, limit: 60, windowSec: 60, failClosed: true },
+  { id: "admin-kyc-url", test: /^\/api\/admin\/source-kyc-url\/?$/, limit: 30, windowSec: 60, failClosed: true },
   { id: "admin", test: /^\/api\/admin\//, limit: 120, windowSec: 60, failClosed: true },
   { id: "api-default", test: /^\/api\//, limit: 120, windowSec: 60, failClosed: false },
 ];
