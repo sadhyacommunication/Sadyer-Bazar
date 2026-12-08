@@ -13,9 +13,10 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test:db": "node tests/db.harness.mjs",
+    "test:marketplace-17a": "node tests/marketplace-17a.test.mjs",
     "test:edge": "tsx tests/middleware.test.mjs",
     "test:api": "tsx tests/api-routes.test.mjs",
-    "test": "npm run test:db && npm run test:edge && npm run test:api"
+    "test": "npm run test:db && npm run test:marketplace-17a && npm run test:edge && npm run test:api"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
