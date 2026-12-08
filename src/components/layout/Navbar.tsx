@@ -147,8 +147,24 @@ export default function Navbar() {
             </span>
           </div>
 
-          {/* Right: Cash on Delivery Indicator + Compact EN | বাংলা Switcher */}
+          {/* Right: Cash on Delivery Indicator + Source Links + Compact EN | বাংলা Switcher */}
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <LocaleLink
+              href="/become-a-source"
+              className="hidden md:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold transition whitespace-nowrap"
+            >
+              <span>{nav.joinAsSource}</span>
+            </LocaleLink>
+
+            <LocaleLink
+              href="/login"
+              className="hidden md:inline-flex items-center text-emerald-50 hover:text-white font-semibold transition whitespace-nowrap"
+            >
+              <span>{nav.sourceSignIn}</span>
+            </LocaleLink>
+
+            <span className="hidden md:block h-3.5 w-px bg-white/25" />
+
             <span className="hidden sm:inline-flex items-center gap-1.5 font-medium text-emerald-50 whitespace-nowrap">
               <span className="w-1.5 h-1.5 rounded-full bg-[#86EFAC] shadow-[0_0_6px_#86EFAC]" />
               <span>{nav.cashOnDelivery}</span>
@@ -411,6 +427,20 @@ export default function Navbar() {
                 className="px-3.5 py-2.5 rounded-xl bg-stone-50 text-stone-800 font-semibold text-sm"
               >
                 {nav.contact}
+              </LocaleLink>
+              <LocaleLink
+                href="/become-a-source"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3.5 py-2.5 rounded-xl bg-emerald-50 text-[#045D41] font-bold text-sm border border-emerald-200"
+              >
+                {nav.joinAsSource}
+              </LocaleLink>
+              <LocaleLink
+                href="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3.5 py-2.5 rounded-xl bg-stone-50 text-stone-800 font-semibold text-sm"
+              >
+                {nav.sourceSignIn}
               </LocaleLink>
               <a
                 href={`https://wa.me/${whatsappDigits}`}

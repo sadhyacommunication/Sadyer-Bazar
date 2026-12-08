@@ -13,6 +13,7 @@ const STATIC_ROUTES: Array<{
   { routePath: "/", changeFrequency: "daily", priority: 1.0 },
   { routePath: "/shop", changeFrequency: "daily", priority: 0.9 },
   { routePath: "/pre-orders", changeFrequency: "hourly", priority: 0.95 },
+  { routePath: "/become-a-source", changeFrequency: "weekly", priority: 0.85 },
   { routePath: "/track-order", changeFrequency: "weekly", priority: 0.7 },
   { routePath: "/contact", changeFrequency: "monthly", priority: 0.8 },
   { routePath: "/about", changeFrequency: "monthly", priority: 0.85 },

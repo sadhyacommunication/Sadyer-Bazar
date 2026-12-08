@@ -246,6 +246,22 @@ export default function Footer() {
               </li>
               <li>
                 <LocaleLink
+                  href="/become-a-source"
+                  className="hover:text-amber-300 transition font-semibold text-emerald-200"
+                >
+                  {dict.common.nav.joinAsSource}
+                </LocaleLink>
+              </li>
+              <li>
+                <LocaleLink
+                  href="/login"
+                  className="hover:text-amber-300 transition text-emerald-100/90"
+                >
+                  {dict.common.nav.sourceSignIn}
+                </LocaleLink>
+              </li>
+              <li>
+                <LocaleLink
                   href="/admin"
                   className="hover:text-amber-300 transition text-emerald-200/70 hover:text-emerald-100"
                 >
