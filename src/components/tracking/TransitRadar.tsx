@@ -53,10 +53,14 @@ export default function TransitRadar({
     switch (status) {
       case "pending":
       case "confirmed":
-        return 0; // Dhunot / Jamuna River Hub
+      case "awaiting_collection":
+        return 0; // Village Source / Dhunot Hub
+      case "collected":
       case "processing":
         return 1; // Packaging & Jamuna Bridge Expressway
       case "shipped":
+      case "delivery_failed":
+      case "returned":
         return 2; // Dhaka Niketan Central Hub to Local Route
       case "delivered":
         return 3; // Doorstep

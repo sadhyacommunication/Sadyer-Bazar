@@ -6,10 +6,14 @@ export const trackingBn: DeepStringRecord<typeof trackingEn> = {
   orderStatuses: {
     pending: "অপেক্ষমাণ",
     confirmed: "নিশ্চিত",
+    awaiting_collection: "সংগ্রহের অপেক্ষায়",
+    collected: "সংগৃহীত",
     processing: "প্রস্তুত হচ্ছে",
     shipped: "ডেলিভারির পথে",
     delivered: "ডেলিভারি সম্পন্ন",
     cancelled: "বাতিল",
+    delivery_failed: "ডেলিভারি ব্যর্থ",
+    returned: "রিটার্ন হয়েছে",
   },
   paymentStatuses: {
     pending: "অপেক্ষমাণ",

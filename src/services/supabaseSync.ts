@@ -486,6 +486,14 @@ export function mapOrderFromRow(row: Record<string, unknown>): Order {
     idempotencyKey: row.idempotency_key
       ? String(row.idempotency_key)
       : undefined,
+    deliveredAt:
+      row.delivered_at || row.deliveredAt
+        ? String(row.delivered_at || row.deliveredAt)
+        : undefined,
+    codCollectedAt:
+      row.cod_collected_at || row.codCollectedAt
+        ? String(row.cod_collected_at || row.codCollectedAt)
+        : undefined,
     items: Array.isArray(row.items)
       ? (row.items as Array<Record<string, unknown>>).map((i, idx) => ({
           id: String(i.id || `item-${idx}`),

@@ -3,10 +3,14 @@ export const trackingEn = {
   orderStatuses: {
     pending: "Pending",
     confirmed: "Confirmed",
+    awaiting_collection: "Awaiting Collection",
+    collected: "Collected",
     processing: "Processing",
     shipped: "Shipped",
     delivered: "Delivered",
     cancelled: "Cancelled",
+    delivery_failed: "Delivery Failed",
+    returned: "Returned",
   },
   paymentStatuses: {
     pending: "Pending",

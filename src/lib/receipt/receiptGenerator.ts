@@ -269,7 +269,7 @@ export async function renderReceiptToCanvas(
   ctx.textAlign = "center";
   ctx.fillStyle = BRAND_CRIMSON_RED;
   ctx.font = '900 18px "JetBrains Mono", monospace';
-  ctx.fillText(order.orderCode, width - 205, cursorY + 54);
+  ctx.fillText(order.orderCode, width - 205, cursorY + 54, 250);
 
   ctx.fillStyle = "#44403C";
   ctx.font = `bold 12px ${sansFont}`;

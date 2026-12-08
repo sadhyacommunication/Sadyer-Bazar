@@ -61,18 +61,19 @@ function rsCompute(data: Uint8Array, eccLen: number): Uint8Array {
   return msg.slice(data.length);
 }
 
-// QR Code Version 4 (33x33), Level M: Total bytes = 100, Data = 64 bytes, ECC = 36 bytes (2 blocks of 18)
-const VERSION = 4;
-const SIZE = 33;
-const TOTAL_DATA_BYTES = 64;
-const ECC_PER_BLOCK = 18;
+// QR Code Version 5 (37x37), Level M: Total bytes = 134, Data = 86 bytes, ECC = 48 bytes (2 blocks of 24)
+// Safe Byte-mode payload capacity: 84 bytes (fits 12-char Order ID tracking URLs cleanly)
+const VERSION = 5;
+const SIZE = 37;
+const TOTAL_DATA_BYTES = 86;
+const ECC_PER_BLOCK = 24;
 const NUM_BLOCKS = 2;
 
 export function generateQrMatrix(text: string): boolean[][] {
   const textBytes = new TextEncoder().encode(text);
-  if (textBytes.length > 60) {
-    // Truncate to maximum safe capacity if URL is unusually long
-    return generateQrMatrix(text.slice(0, 60));
+  if (textBytes.length > 84) {
+    // Truncate to maximum safe V5-M capacity if URL is unusually long
+    return generateQrMatrix(text.slice(0, 84));
   }
 
   // 1. Bit buffer construction (Mode 0100 for Byte, 8-bit count indicator for V4)
@@ -115,8 +116,8 @@ export function generateQrMatrix(text: string): boolean[][] {
     dataBytes[i] = byteVal;
   }
 
-  // Split into 2 blocks of 32 bytes and calculate ECC
-  const blockSize = 32;
+  // Split into 2 blocks of 43 bytes (V5 Level M) and calculate 24 ECC bytes per block
+  const blockSize = TOTAL_DATA_BYTES / NUM_BLOCKS;
   const block1 = dataBytes.slice(0, blockSize);
   const block2 = dataBytes.slice(blockSize);
   const ecc1 = rsCompute(block1, ECC_PER_BLOCK);
@@ -167,7 +168,7 @@ export function generateQrMatrix(text: string): boolean[][] {
   drawFinder(0, SIZE - 7);
   drawFinder(SIZE - 7, 0);
 
-  // Alignment Pattern for V4 at (24, 24)
+  // Alignment Pattern for V5 at (30, 30)
   const drawAlignment = (centerR: number, centerC: number) => {
     for (let r = -2; r <= 2; r++) {
       for (let c = -2; c <= 2; c++) {
@@ -181,7 +182,7 @@ export function generateQrMatrix(text: string): boolean[][] {
       }
     }
   };
-  drawAlignment(24, 24);
+  drawAlignment(30, 30);
 
   // Timing patterns (row 6 and col 6)
   for (let i = 8; i < SIZE - 8; i++) {

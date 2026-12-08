@@ -61,8 +61,8 @@ export const trackOrderQuerySchema = z.object({
     .trim()
     .toUpperCase()
     .regex(
-      /^SB-\d{4}-[A-Z0-9]{5,10}$/,
-      "Invalid Order ID format (Expected: SB-YYMM-XXXXXXXXXX)"
+      /^SB-\d{4}-[A-Z0-9]{5,12}$/,
+      "Invalid Order ID format (Expected: SB-YYMM-XXXXXXXXXXXX)"
     ),
   phoneLast4: z
     .string()

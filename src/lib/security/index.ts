@@ -26,7 +26,7 @@ export function generateSecureRandomHex(byteLength = 6): string {
 
 /**
  * Generates a cryptographically non-guessable, human-readable Order ID.
- * Format: SB-YYMM-XXXXXXXXXX (10 random chars, 32^10 ~ 2^50 combinations)
+ * Format: SB-YYMM-XXXXXXXXXXXX (12 random chars, 32^12 = 2^60 combinations)
  * Excludes ambiguous characters like 0/O and 1/I.
  * Alphabet length 32 divides 256 evenly => zero modulo bias.
  */
@@ -35,10 +35,10 @@ export function generateSecureOrderCode(): string {
   const yy = String(now.getFullYear()).slice(-2);
   const mm = String(now.getMonth() + 1).padStart(2, "0");
   const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-  const randomBytes = secureRandomBytes(10);
+  const randomBytes = secureRandomBytes(12);
 
   let code = "";
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 12; i++) {
     code += alphabet[randomBytes[i] % alphabet.length];
   }
 

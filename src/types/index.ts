@@ -17,10 +17,14 @@ export type PaymentStatus =
 export type OrderStatus =
   | "pending"
   | "confirmed"
+  | "awaiting_collection"
+  | "collected"
   | "processing"
   | "shipped"
   | "delivered"
-  | "cancelled";
+  | "cancelled"
+  | "delivery_failed"
+  | "returned";
 
 export interface SiteSettings {
   id: number;
@@ -245,6 +249,8 @@ export interface Order {
   isPhoneVerified?: boolean;
   verificationMethod?: "manual_call" | "sms_otp" | "payment_gateway" | "unverified";
   idempotencyKey?: string;
+  deliveredAt?: string;
+  codCollectedAt?: string;
   isPendingDbSync?: boolean;
   isResilientCod?: boolean;
   items: OrderItem[];

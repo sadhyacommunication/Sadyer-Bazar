@@ -96,10 +96,14 @@ export const commonBn: DeepStringRecord<typeof commonEn> = {
     order: {
       pending: "পেন্ডিং",
       confirmed: "নিশ্চিত",
+      awaiting_collection: "সংগ্রহের অপেক্ষায়",
+      collected: "সোর্স থেকে সংগৃহীত",
       processing: "প্রস্তুত হচ্ছে",
       shipped: "ডেলিভারির পথে",
       delivered: "ডেলিভারি সম্পন্ন",
       cancelled: "বাতিল",
+      delivery_failed: "ডেলিভারি ব্যর্থ",
+      returned: "রিটার্ন হয়েছে",
     },
     payment: {
       pending: "পেমেন্ট বাকি",

@@ -502,7 +502,7 @@ export default function OrderReceiptModal({
                     <div className="w-20 h-20 p-1.5 bg-white rounded-xl border border-emerald-300 shadow-2xs shrink-0 flex items-center justify-center">
                       {qrSvgPath ? (
                         <svg
-                          viewBox="0 0 116 116"
+                          viewBox="0 0 130 130"
                           className="w-full h-full text-[#045D41] fill-current"
                         >
                           <path d={qrSvgPath} />

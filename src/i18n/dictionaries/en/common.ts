@@ -93,10 +93,14 @@ export const commonEn = {
     order: {
       pending: "Pending",
       confirmed: "Confirmed",
+      awaiting_collection: "Awaiting Collection",
+      collected: "Collected from Source",
       processing: "Processing",
       shipped: "Out for Delivery",
       delivered: "Delivered",
       cancelled: "Cancelled",
+      delivery_failed: "Delivery Failed",
+      returned: "Returned",
     },
     payment: {
       pending: "Payment Pending",

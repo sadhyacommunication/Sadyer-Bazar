@@ -73,10 +73,18 @@ export default function MotionStageViewer({
   const { locale, dict } = useI18n();
   const t = dict.tracking.motion;
 
+  // Map extended marketplace collection/delivery statuses cleanly onto the 5 visual stages
+  const normalizedStageKey: OrderStatus =
+    currentStatus === "awaiting_collection" || currentStatus === "collected"
+      ? "processing"
+      : currentStatus === "delivery_failed" || currentStatus === "returned"
+        ? "shipped"
+        : currentStatus;
+
   // Determine actual current stage index from order status
   const currentActualIndex = Math.max(
     0,
-    STAGE_META.findIndex((s) => s.key === currentStatus)
+    STAGE_META.findIndex((s) => s.key === normalizedStageKey)
   );
 
   // Selected stage for interactive storyboard preview (defaults to current actual status)

@@ -204,7 +204,7 @@ export default function ProductDetailClient({
     setRevError(null);
     const cleanCode = toAsciiDigits(revOrderCode).trim().toUpperCase();
     const cleanLast4 = toAsciiDigits(revPhoneLast4).replace(/\D/g, "").slice(-4);
-    if (!/^SB-\d{4}-[A-Z0-9]{5,10}$/.test(cleanCode)) {
+    if (!/^SB-\d{4}-[A-Z0-9]{5,12}$/.test(cleanCode)) {
       setRevError(pd.errInvalidOrderCode);
       return;
     }

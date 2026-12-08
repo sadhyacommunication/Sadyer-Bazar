@@ -24,7 +24,7 @@ const bodySchema = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^SB-\d{4}-[A-Z0-9]{5,10}$/, "Invalid Order ID format"),
+    .regex(/^SB-\d{4}-[A-Z0-9]{5,12}$/, "Invalid Order ID format"),
 });
 
 interface BeginAttemptResult {

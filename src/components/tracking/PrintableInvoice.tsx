@@ -281,7 +281,7 @@ export default function PrintableInvoice({
             {qrSvgPath && (
               <div className="bg-white p-2 rounded-lg border border-stone-200 shadow-xs shrink-0">
                 <svg
-                  viewBox="0 0 100 100"
+                  viewBox="0 0 112 112"
                   className="w-20 h-20 fill-[#045D41]"
                   shapeRendering="crispEdges"
                 >
