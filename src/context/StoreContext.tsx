@@ -57,6 +57,7 @@ import {
   upsertSettingsToSupabase,
   verifyManualQrPayment,
 } from "@/services/supabaseSync";
+import type { PublicSourceProfile } from "@/lib/marketplace/types";
 import {
   DEFAULT_HERO_SETTINGS,
   DEFAULT_HERO_SLIDES,
@@ -350,6 +351,11 @@ interface StoreContextValue {
   // Refresh Live Storefront Catalog & Settings from Supabase
   refreshLiveStore: () => Promise<void>;
 
+  // Public Verified Village Sources (approved-only safe view) & Coming-Soon Mode
+  sourceProfiles: PublicSourceProfile[];
+  sourceProfilesById: Record<string, PublicSourceProfile>;
+  comingSoonOrderMode: "disabled" | "preorder";
+
   // Secure Admin Record Hydration & Direct Sync
   hydrateAdminRecords: (
     adminOrders: Order[],
@@ -530,6 +536,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [supabaseStatus, setSupabaseStatus] =
     useState<SupabaseConnectionState>("checking");
+  const [sourceProfiles, setSourceProfiles] = useState<PublicSourceProfile[]>([]);
+  const [comingSoonOrderMode, setComingSoonOrderMode] = useState<"disabled" | "preorder">("disabled");
+
+  const sourceProfilesById = useMemo(() => {
+    const map: Record<string, PublicSourceProfile> = {};
+    for (const sp of sourceProfiles) {
+      map[sp.id] = sp;
+    }
+    return map;
+  }, [sourceProfiles]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -692,6 +708,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (live.categories && live.categories.length > 0)
           setCategories(live.categories);
         if (live.reviews && live.reviews.length > 0) setReviews(live.reviews);
+        if (live.sourceProfiles) setSourceProfiles(live.sourceProfiles);
+        if (live.comingSoonOrderMode)
+          setComingSoonOrderMode(live.comingSoonOrderMode);
       }
       void refreshHero();
       void refreshPreorderSettings();
@@ -2522,6 +2541,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         deleteContactMessage,
         procurementSummary,
         refreshLiveStore,
+        sourceProfiles,
+        sourceProfilesById,
+        comingSoonOrderMode,
         hydrateAdminRecords,
         syncResilientOrder,
         heroSlides,

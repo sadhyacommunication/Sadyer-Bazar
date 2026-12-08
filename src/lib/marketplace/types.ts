@@ -130,3 +130,157 @@ export interface InAppNotification {
   readAt: string | null;
   createdAt: string;
 }
+
+export type ProductApprovalStatus =
+  | "pending_review"
+  | "published"
+  | "revision_requested"
+  | "rejected"
+  | "hidden"
+  | "out_of_stock";
+
+export type ProductUnitType =
+  | "kg"
+  | "liter"
+  | "dozen"
+  | "hali"
+  | "piece"
+  | "jar"
+  | "pot"
+  | "pack";
+
+/** Public-safe view (`public.public_source_profiles`, approved sources ONLY — ZERO private fields!). */
+export interface PublicSourceProfile {
+  id: string;
+  slug: string;
+  fullName: string;
+  fullNameBn: string;
+  businessName: string;
+  businessNameBn: string;
+  profilePhotoUrl: string;
+  village: string;
+  unionName: string;
+  upazila: string;
+  district: string;
+  bio: string;
+  bioBn: string;
+  approvedAt: string | null;
+}
+
+export interface PilotCategoryOption {
+  id: string;
+  name: string;
+  nameBn: string;
+  slug: string;
+  complaintWindowHours: number;
+}
+
+export interface SourceProductVariant {
+  id: string;
+  label: string;
+  labelBn: string;
+  weightGrams: number;
+  sourcePrice: number;
+  sellingPrice?: number;
+  stockQty: number;
+  isDefault: boolean;
+}
+
+export interface SourceProductItem {
+  id: string;
+  slug: string;
+  categoryId: string;
+  categoryName: string;
+  title: string;
+  titleBn: string;
+  shortDescription?: string;
+  shortDescriptionBn?: string;
+  description?: string;
+  descriptionBn?: string;
+  productionAddress?: string;
+  productionAddressBn?: string;
+  qualityNotes?: string;
+  qualityNotesBn?: string;
+  primaryImage: string;
+  galleryImages?: string[];
+  approvalStatus: ProductApprovalStatus;
+  isActive: boolean;
+  sourcePrice: number;
+  unitType: ProductUnitType;
+  availabilityType: "ready_now" | "coming_soon";
+  availableFromDate: string | null;
+  productSpecs?: Record<string, string>;
+  adminReviewNote: string;
+  variants: SourceProductVariant[];
+  submittedAt: string | null;
+  approvedAt: string | null;
+  updatedAt: string;
+}
+
+export interface AdminSourceProductVariant {
+  id: string;
+  label: string;
+  labelBn: string;
+  weightGrams: number;
+  sourcePrice: number;
+  sellingPrice: number;
+  compareAtPrice: number | null;
+  stockQty: number;
+  isDefault: boolean;
+}
+
+export interface AdminSourceProductItem {
+  id: string;
+  slug: string;
+  categoryId: string;
+  categoryName: string;
+  categorySlug: string;
+  title: string;
+  titleBn: string;
+  shortDescription: string;
+  shortDescriptionBn: string;
+  description: string;
+  descriptionBn: string;
+  primaryImage: string;
+  galleryImages: string[];
+  unitType: ProductUnitType;
+  isActive: boolean;
+  approvalStatus: ProductApprovalStatus;
+  sourcePrice: number;
+  productionAddress: string;
+  productionAddressBn: string;
+  qualityNotes: string;
+  qualityNotesBn: string;
+  availabilityType: "ready_now" | "coming_soon";
+  availableFromDate: string | null;
+  productSpecs: Record<string, string>;
+  adminReviewNote: string;
+  submittedAt: string | null;
+  approvedAt: string | null;
+  updatedAt: string;
+  variants: AdminSourceProductVariant[];
+  source: {
+    id: string;
+    slug: string;
+    status: SourceStatus;
+    fullName: string;
+    fullNameBn: string;
+    businessName: string;
+    businessNameBn: string;
+    village: string;
+    unionName: string;
+    upazila: string;
+    district: string;
+    mobile: string;
+    profilePhotoUrl: string;
+  } | null;
+}
+
+export interface AdminSourceProductCounts {
+  total: number;
+  pendingReview: number;
+  published: number;
+  revisionRequested: number;
+  rejected: number;
+  hidden: number;
+}

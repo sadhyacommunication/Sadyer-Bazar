@@ -10,14 +10,25 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { DEFAULT_PILOT_DISTRICTS } from "@/lib/marketplace/bdDistricts";
 import type {
   AdminSourceCounts,
+  AdminSourceProductCounts,
+  AdminSourceProductItem,
   AdminSourceRecord,
   CategoryMarketplaceFlag,
   InAppNotification,
   MarketplaceSettingsData,
+  PilotCategoryOption,
+  ProductApprovalStatus,
+  ProductUnitType,
+  PublicSourceProfile,
+  SourceProductItem,
   SourceStatus,
   SourceStatusResponse,
   VerificationChecklist,
 } from "@/lib/marketplace/types";
+import {
+  mapPublicSourceProfileFromRow,
+  PUBLIC_SOURCE_PROFILE_COLUMNS,
+} from "@/services/supabaseSync";
 
 /** Detects Facebook / Messenger / Instagram in-app WebView where Google OAuth is blocked. */
 export function detectInAppWebView(): boolean {
@@ -346,4 +357,121 @@ export async function adminMarkNotificationsRead(ids?: string[]) {
     { action: "admin_mark_notifications_read", ...(ids ? { ids } : {}) },
     true
   );
+}
+
+// ---------------------------------------------------------------------------
+// Gate 1B: Source Product Management, Owner Pricing Review & Public Profiles
+// ---------------------------------------------------------------------------
+
+export async function fetchSourcePilotCategories() {
+  return postJson<{
+    success: boolean;
+    result: { categories: PilotCategoryOption[] };
+  }>("/api/source/action", { action: "list_pilot_categories" }, true);
+}
+
+export async function fetchMySourceProducts() {
+  return postJson<{
+    success: boolean;
+    result: { products: SourceProductItem[]; hideSellingPrice: boolean };
+  }>("/api/source/action", { action: "list_my_products" }, true);
+}
+
+export async function upsertMySourceProduct(input: {
+  productId?: string;
+  categoryId: string;
+  title: string;
+  titleBn?: string;
+  shortDescription?: string;
+  shortDescriptionBn?: string;
+  description?: string;
+  descriptionBn?: string;
+  productionAddress?: string;
+  productionAddressBn?: string;
+  qualityNotes?: string;
+  qualityNotesBn?: string;
+  primaryImage: string;
+  galleryImages?: string[];
+  sourcePrice?: number;
+  unitType: ProductUnitType;
+  availabilityType: "ready_now" | "coming_soon";
+  availableFromDate?: string | null;
+  productSpecs?: Record<string, string>;
+  variants: Array<{
+    id?: string;
+    label: string;
+    labelBn?: string;
+    weightGrams: number;
+    sourcePrice: number;
+    stockQty: number;
+  }>;
+}) {
+  return postJson<{
+    success: boolean;
+    result: { id: string; slug: string; approvalStatus: string; isActive: boolean };
+  }>("/api/source/action", { action: "upsert_product", ...input }, true);
+}
+
+export async function adminListSourceProducts(
+  status: ProductApprovalStatus | "all" = "all"
+) {
+  return postJson<{
+    success: boolean;
+    result: {
+      products: AdminSourceProductItem[];
+      counts: AdminSourceProductCounts;
+    };
+  }>("/api/admin/action", { action: "marketplace_list_source_products", status }, true);
+}
+
+export async function adminReviewSourceProduct(input: {
+  productId: string;
+  reviewAction: "publish" | "request_revision" | "reject" | "hide" | "unhide";
+  sellingPrice?: number;
+  variantPrices?: Record<string, number>;
+  note?: string;
+}) {
+  return postJson<{
+    success: boolean;
+    result: { id: string; approvalStatus: string; isActive: boolean };
+  }>("/api/admin/action", { action: "marketplace_review_source_product", ...input }, true);
+}
+
+/** Public-safe lookup of all approved village sources (`public.public_source_profiles`). */
+export async function fetchPublicSourceProfiles(): Promise<PublicSourceProfile[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase
+      .from("public_source_profiles")
+      .select(PUBLIC_SOURCE_PROFILE_COLUMNS)
+      .order("approved_at", { ascending: false });
+    if (error || !Array.isArray(data)) return [];
+    return data.map((r) =>
+      mapPublicSourceProfileFromRow(r as unknown as Record<string, unknown>)
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** Public-safe single approved source lookup by slug (returns null if pending/suspended/missing). */
+export async function fetchPublicSourceProfileBySlug(
+  slug: string
+): Promise<PublicSourceProfile | null> {
+  const clean = slug.trim().toLowerCase();
+  if (!clean) return null;
+  const supabase = getSupabaseClient();
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase
+      .from("public_source_profiles")
+      .select(PUBLIC_SOURCE_PROFILE_COLUMNS)
+      .eq("slug", clean)
+      .maybeSingle();
+    if (error || !data) return null;
+    return mapPublicSourceProfileFromRow(data as unknown as Record<string, unknown>);
+  } catch {
+    return null;
+  }
 }

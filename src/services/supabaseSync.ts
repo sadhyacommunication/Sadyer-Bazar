@@ -6,6 +6,7 @@ import {
 import type { HeroAdminActionPayload } from "@/lib/hero/schema";
 import type { PreorderAdminActionPayload } from "@/lib/preorder/schema";
 import type { SectionAdminActionPayload } from "@/lib/sections/schema";
+import type { PublicSourceProfile } from "@/lib/marketplace/types";
 import {
   Category,
   ContactMessage,
@@ -56,6 +57,16 @@ export const PUBLIC_PRODUCT_BASE_COLUMNS: string =
 
 export const PUBLIC_PRODUCT_COLUMNS: string =
   `${PUBLIC_PRODUCT_BASE_COLUMNS}, short_description_bn, description_bn, origin_source_bn, expected_delivery_date_bn, cutting_options_bn, nutrition_highlights_bn, seo_title_bn, seo_description_bn`;
+
+/**
+ * Extended public product columns added by Migration 17a.
+ * Strictly EXCLUDES `source_price` and `admin_review_note` (S2 guarantee).
+ */
+export const PUBLIC_PRODUCT_MARKETPLACE_COLUMNS: string =
+  `${PUBLIC_PRODUCT_COLUMNS}, owner_type, source_id, approval_status, production_address, production_address_bn, quality_notes, quality_notes_bn, availability_type, available_from_date, product_specs`;
+
+export const PUBLIC_SOURCE_PROFILE_COLUMNS: string =
+  "id, slug, full_name, full_name_bn, business_name, business_name_bn, profile_photo_url, village, union_name, upazila, district, bio, bio_bn, approved_at";
 
 /**
  * Browser `/admin` reads the same explicit non-secret columns via PostgREST (`authenticated`).
@@ -301,7 +312,51 @@ function mapProductFromRow(row: Record<string, unknown>): Product {
     rating: Number(row.rating ?? 4.95),
     reviewCount: Number(row.review_count ?? 25),
     variants: mappedVariants,
+    ownerType:
+      row.owner_type === "source" ? "source" : "admin",
+    sourceId: row.source_id ? String(row.source_id) : undefined,
+    approvalStatus: row.approval_status ? String(row.approval_status) : "published",
+    productionAddress: row.production_address
+      ? stripInlineBanglaParens(String(row.production_address))
+      : undefined,
+    productionAddressBn:
+      String(row.production_address_bn || "").trim() || undefined,
+    qualityNotes: row.quality_notes
+      ? stripInlineBanglaParens(String(row.quality_notes))
+      : undefined,
+    qualityNotesBn:
+      String(row.quality_notes_bn || "").trim() || undefined,
+    availabilityType:
+      row.availability_type === "coming_soon" ? "coming_soon" : "ready_now",
+    availableFromDate: row.available_from_date
+      ? String(row.available_from_date)
+      : undefined,
+    productSpecs:
+      row.product_specs && typeof row.product_specs === "object"
+        ? (row.product_specs as Record<string, string>)
+        : undefined,
     createdAt: String(row.created_at || new Date().toISOString()),
+  };
+}
+
+export function mapPublicSourceProfileFromRow(
+  row: Record<string, unknown>
+): PublicSourceProfile {
+  return {
+    id: String(row.id ?? ""),
+    slug: String(row.slug ?? ""),
+    fullName: String(row.full_name ?? ""),
+    fullNameBn: String(row.full_name_bn ?? ""),
+    businessName: String(row.business_name ?? ""),
+    businessNameBn: String(row.business_name_bn ?? ""),
+    profilePhotoUrl: String(row.profile_photo_url ?? ""),
+    village: String(row.village ?? ""),
+    unionName: String(row.union_name ?? ""),
+    upazila: String(row.upazila ?? ""),
+    district: String(row.district ?? ""),
+    bio: String(row.bio ?? ""),
+    bioBn: String(row.bio_bn ?? ""),
+    approvedAt: row.approved_at ? String(row.approved_at) : null,
   };
 }
 
@@ -1804,6 +1859,8 @@ export async function fetchLiveStoreFromSupabase(): Promise<{
   products?: Product[];
   categories?: Category[];
   reviews?: ProductReview[];
+  sourceProfiles?: PublicSourceProfile[];
+  comingSoonOrderMode?: "disabled" | "preorder";
 }> {
   const supabase = getSupabaseClient();
   if (!supabase) {
@@ -1840,10 +1897,10 @@ export async function fetchLiveStoreFromSupabase(): Promise<{
       settingsData = baseData as unknown as Record<string, unknown>;
     }
 
-    const [initialProdRes, revRes, catRes] = await Promise.all([
+    const [initialProdRes, revRes, catRes, srcProfilesRes, msRes] = await Promise.all([
       supabase
         .from("products")
-        .select(PUBLIC_PRODUCT_COLUMNS)
+        .select(PUBLIC_PRODUCT_MARKETPLACE_COLUMNS)
         .order("created_at", { ascending: true }),
       supabase
         .from("product_reviews")
@@ -1853,9 +1910,28 @@ export async function fetchLiveStoreFromSupabase(): Promise<{
         .from("categories")
         .select("*")
         .order("sort_order", { ascending: true }),
+      supabase
+        .from("public_source_profiles")
+        .select(PUBLIC_SOURCE_PROFILE_COLUMNS)
+        .order("approved_at", { ascending: false }),
+      supabase
+        .from("marketplace_settings")
+        .select("coming_soon_order_mode")
+        .eq("id", 1)
+        .maybeSingle(),
     ]);
 
     let prodRes = initialProdRes;
+    if (
+      prodRes.error &&
+      /column.*does not exist/i.test(prodRes.error.message ?? "")
+    ) {
+      // Fallback if Migration 17a columns are not yet present
+      prodRes = await supabase
+        .from("products")
+        .select(PUBLIC_PRODUCT_COLUMNS)
+        .order("created_at", { ascending: true });
+    }
     if (
       prodRes.error &&
       /column.*does not exist/i.test(prodRes.error.message ?? "")
@@ -1866,6 +1942,20 @@ export async function fetchLiveStoreFromSupabase(): Promise<{
         .select(PUBLIC_PRODUCT_BASE_COLUMNS)
         .order("created_at", { ascending: true });
     }
+
+    const loadedSourceProfiles: PublicSourceProfile[] =
+      !srcProfilesRes.error && Array.isArray(srcProfilesRes.data)
+        ? srcProfilesRes.data.map((r) =>
+            mapPublicSourceProfileFromRow(r as unknown as Record<string, unknown>)
+          )
+        : [];
+
+    const comingSoonOrderMode: "disabled" | "preorder" =
+      !msRes.error &&
+      msRes.data &&
+      (msRes.data as { coming_soon_order_mode?: string }).coming_soon_order_mode === "preorder"
+        ? "preorder"
+        : "disabled";
 
     const loadedCategories =
       catRes.data && catRes.data.length > 0
@@ -1901,6 +1991,8 @@ export async function fetchLiveStoreFromSupabase(): Promise<{
         revRes.data && revRes.data.length > 0
           ? revRes.data.map((r) => mapReviewFromRow(r as Record<string, unknown>))
           : INITIAL_REVIEWS,
+      sourceProfiles: loadedSourceProfiles,
+      comingSoonOrderMode,
     };
   } catch {
     return { status: "offline" };

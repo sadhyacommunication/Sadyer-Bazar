@@ -108,7 +108,7 @@ export interface Product {
   expectedDeliveryDateBn?: string;
   batchTargetQty: number;
   batchBookedQty: number;
-  unitType: "kg" | "jar" | "dozen" | "pot" | "pack";
+  unitType: "kg" | "liter" | "dozen" | "hali" | "piece" | "jar" | "pot" | "pack";
   cuttingOptions: string[]; // Canonical English keys sent to backend/admin procurement
   cuttingOptionsBn?: string[]; // Positional Bangla labels matching cuttingOptions[]
   nutritionHighlights: string[];
@@ -123,6 +123,17 @@ export interface Product {
   rating: number;
   reviewCount: number;
   variants: ProductVariant[];
+  // Safe public Source Marketplace fields (Migration 17a; NEVER includes source_price!)
+  ownerType?: "admin" | "source";
+  sourceId?: string;
+  approvalStatus?: string;
+  productionAddress?: string;
+  productionAddressBn?: string;
+  qualityNotes?: string;
+  qualityNotesBn?: string;
+  availabilityType?: "ready_now" | "coming_soon";
+  availableFromDate?: string;
+  productSpecs?: Record<string, string>;
   createdAt: string;
 }
 
