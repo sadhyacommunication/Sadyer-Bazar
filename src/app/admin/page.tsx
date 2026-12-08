@@ -42,19 +42,33 @@ import {
   Sliders,
   Sprout,
   Banknote,
+  Activity,
+  BarChart3,
+  AlertTriangle,
+  Users,
+  KeyRound,
+  MapPin,
 } from "lucide-react";
 import { rememberRecentOrderInSession, useStore } from "@/context/StoreContext";
 import { checkRateLimit } from "@/lib/security";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fetchAuthenticatedAdminDataFromSupabase } from "@/services/supabaseSync";
-import { adminMarkCodCollected } from "@/services/sourceApi";
+import { adminGetMyProfile, adminMarkCodCollected } from "@/services/sourceApi";
 import HeroCmsManager from "@/components/admin/HeroCmsManager";
 import PreorderManager from "@/components/admin/PreorderManager";
 import BrandIdentityManager from "@/components/admin/BrandIdentityManager";
 import SectionCmsManager from "@/components/admin/SectionCmsManager";
 import SourceManagementPanel from "@/components/admin/marketplace/SourceManagementPanel";
 import ProductReviewPanel from "@/components/admin/marketplace/ProductReviewPanel";
+import ModeratorPreReviewPanel from "@/components/admin/marketplace/ModeratorPreReviewPanel";
+import ModeratorLogisticsPanel from "@/components/admin/marketplace/ModeratorLogisticsPanel";
 import PayoutsLedgerPanel from "@/components/admin/marketplace/PayoutsLedgerPanel";
+import CollectionListPanel from "@/components/admin/marketplace/CollectionListPanel";
+import ComplaintsPanel from "@/components/admin/marketplace/ComplaintsPanel";
+import ProfitReportsPanel from "@/components/admin/marketplace/ProfitReportsPanel";
+import ActivityLogPanel from "@/components/admin/marketplace/ActivityLogPanel";
+import CustomersCodPanel from "@/components/admin/marketplace/CustomersCodPanel";
+import TeamAndMfaPanel from "@/components/admin/marketplace/TeamAndMfaPanel";
 import OrderSourceBreakdown from "@/components/admin/marketplace/OrderSourceBreakdown";
 import AdminNotificationBell from "@/components/admin/marketplace/AdminNotificationBell";
 import { BilingualFieldTabs } from "@/components/admin/BilingualFieldTabs";
@@ -170,9 +184,15 @@ type AdminTab =
   | "overview"
   | "orders"
   | "procurement"
+  | "collection"
   | "sources"
   | "source_products"
+  | "pre_review"
+  | "logistics_orders"
   | "payouts"
+  | "complaints"
+  | "profit_reports"
+  | "customers_cod"
   | "products"
   | "categories"
   | "hero"
@@ -182,7 +202,9 @@ type AdminTab =
   | "coupons"
   | "payments"
   | "messages"
-  | "settings";
+  | "activity_logs"
+  | "settings"
+  | "team_mfa";
 
 export default function AdminDashboardPage() {
   const {
@@ -241,11 +263,27 @@ export default function AdminDashboardPage() {
   const loadAdminRecords = useCallback(async () => {
     setRefreshingAdminData(true);
     try {
-      const [adminData] = await Promise.all([
+      const [profileRes, adminData] = await Promise.all([
+        adminGetMyProfile(),
         fetchAuthenticatedAdminDataFromSupabase(),
         refreshLiveStore(),
         refreshHero(),
       ]);
+      if (profileRes.ok) {
+        const resolvedRole =
+          profileRes.data.result.role === "moderator" ? "moderator" : "owner";
+        setAdminRole(resolvedRole);
+        if (resolvedRole === "moderator") {
+          setActiveTab((prev) =>
+            prev === "collection" || prev === "pre_review" || prev === "logistics_orders"
+              ? prev
+              : "collection"
+          );
+          return true;
+        }
+      } else if (profileRes.code === "account_deactivated") {
+        return false;
+      }
       if (adminData.authorized) {
         hydrateAdminRecords(
           adminData.orders,
@@ -329,6 +367,7 @@ export default function AdminDashboardPage() {
   }, [loadAdminRecords]);
 
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const [adminRole, setAdminRole] = useState<"owner" | "moderator">("owner");
   useEffect(() => {
     if (typeof window === "undefined") return;
     const param = new URLSearchParams(window.location.search).get("tab");
@@ -336,6 +375,12 @@ export default function AdminDashboardPage() {
       param === "sources" ||
       param === "source_products" ||
       param === "payouts" ||
+      param === "collection" ||
+      param === "complaints" ||
+      param === "profit_reports" ||
+      param === "customers_cod" ||
+      param === "activity_logs" ||
+      param === "team_mfa" ||
       param === "products" ||
       param === "orders"
     ) {
@@ -1262,95 +1307,144 @@ export default function AdminDashboardPage() {
             </button>
           </div>
 
-          {/* Navigation Menu */}
+          {/* Navigation Menu (Role-Aware: Moderators see ONLY Collection, Pre-Review & Logistics!) */}
           <nav className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1.5">
-            {[
-              {
-                id: "overview",
-                label: "Dashboard Overview",
-                icon: LayoutDashboard,
-              },
-              {
-                id: "orders",
-                label: `Orders & Scale (${orders.length})`,
-                icon: ShoppingCart,
-              },
-              {
-                id: "procurement",
-                label: "Batch Buying List",
-                icon: ClipboardList,
-              },
-              {
-                id: "sources",
-                label: "Sources & Pilot",
-                icon: Sprout,
-              },
-              {
-                id: "source_products",
-                label: "Source Products",
-                icon: ShieldCheck,
-              },
-              {
-                id: "payouts",
-                label: "Payouts & Holds",
-                icon: Banknote,
-              },
-              {
-                id: "products",
-                label: `Products (${products.length})`,
-                icon: Package,
-              },
-              {
-                id: "categories",
-                label: `Categories (${categories.length})`,
-                icon: Layers,
-              },
-              {
-                id: "hero",
-                label: `Hero & Slider (${heroSlides.length})`,
-                icon: Sparkles,
-              },
-              {
-                id: "section_sliders",
-                label: `Section Sliders (${sectionSlides.length})`,
-                icon: Sliders,
-              },
-              {
-                id: "preorders",
-                label: "Pre-Order Batches",
-                icon: Flame,
-                badge: preorderSettings.isBatchActive ? "LIVE" : null,
-              },
-              {
-                id: "brand",
-                label: "Logo, Name & Slogan",
-                icon: Palette,
-              },
-              {
-                id: "coupons",
-                label: `Promo Codes (${coupons.length})`,
-                icon: Tag,
-              },
-              {
-                id: "payments",
-                label: "bKash & Nagad Ledger",
-                icon: CreditCard,
-                badge:
-                  paymentAttempts.filter((a) => a.status === "needs_review")
-                    .length || null,
-              },
-              {
-                id: "messages",
-                label: `Messages & Helpdesk (${messages.length})`,
-                icon: MessageSquare,
-                badge: unreadMessageCount > 0 ? unreadMessageCount : null,
-              },
-              {
-                id: "settings",
-                label: "Delivery Fees & Config",
-                icon: Settings,
-              },
-            ].map((item) => {
+            {(adminRole === "moderator"
+              ? [
+                  {
+                    id: "collection",
+                    label: "Collection List",
+                    icon: MapPin,
+                  },
+                  {
+                    id: "pre_review",
+                    label: "Product Pre-Review",
+                    icon: ShieldCheck,
+                  },
+                  {
+                    id: "logistics_orders",
+                    label: "Orders Logistics",
+                    icon: Truck,
+                  },
+                ]
+              : [
+                  {
+                    id: "overview",
+                    label: "Dashboard Overview",
+                    icon: LayoutDashboard,
+                  },
+                  {
+                    id: "orders",
+                    label: `Orders & Scale (${orders.length})`,
+                    icon: ShoppingCart,
+                  },
+                  {
+                    id: "procurement",
+                    label: "Batch Buying List",
+                    icon: ClipboardList,
+                  },
+                  {
+                    id: "collection",
+                    label: "Collection List",
+                    icon: MapPin,
+                  },
+                  {
+                    id: "sources",
+                    label: "Sources & Pilot",
+                    icon: Sprout,
+                  },
+                  {
+                    id: "source_products",
+                    label: "Source Products",
+                    icon: ShieldCheck,
+                  },
+                  {
+                    id: "payouts",
+                    label: "Payouts & Holds",
+                    icon: Banknote,
+                  },
+                  {
+                    id: "complaints",
+                    label: "Quality Complaints",
+                    icon: AlertTriangle,
+                  },
+                  {
+                    id: "profit_reports",
+                    label: "Profit & Margins",
+                    icon: BarChart3,
+                  },
+                  {
+                    id: "customers_cod",
+                    label: "Customers & COD",
+                    icon: Users,
+                  },
+                  {
+                    id: "products",
+                    label: `Products (${products.length})`,
+                    icon: Package,
+                  },
+                  {
+                    id: "categories",
+                    label: `Categories (${categories.length})`,
+                    icon: Layers,
+                  },
+                  {
+                    id: "hero",
+                    label: `Hero & Slider (${heroSlides.length})`,
+                    icon: Sparkles,
+                  },
+                  {
+                    id: "section_sliders",
+                    label: `Section Sliders (${sectionSlides.length})`,
+                    icon: Sliders,
+                  },
+                  {
+                    id: "preorders",
+                    label: "Pre-Order Batches",
+                    icon: Flame,
+                    badge: preorderSettings.isBatchActive ? "LIVE" : null,
+                  },
+                  {
+                    id: "brand",
+                    label: "Logo, Name & Slogan",
+                    icon: Palette,
+                  },
+                  {
+                    id: "coupons",
+                    label: `Promo Codes (${coupons.length})`,
+                    icon: Tag,
+                  },
+                  {
+                    id: "payments",
+                    label: "bKash & Nagad Ledger",
+                    icon: CreditCard,
+                    badge:
+                      paymentAttempts.filter((a) => a.status === "needs_review")
+                        .length || null,
+                  },
+                  {
+                    id: "messages",
+                    label: `Messages & Helpdesk (${messages.length})`,
+                    icon: MessageSquare,
+                    badge: unreadMessageCount > 0 ? unreadMessageCount : null,
+                  },
+                  {
+                    id: "activity_logs",
+                    label: "Activity & Security",
+                    icon: Activity,
+                  },
+                  {
+                    id: "settings",
+                    label: "Delivery Fees & Config",
+                    icon: Settings,
+                  },
+                  {
+                    id: "team_mfa",
+                    label: "Team & Owner 2FA",
+                    icon: KeyRound,
+                  },
+                ]
+            ).map((item: { id: string; label: string; icon: React.ComponentType<{ className?: string }>; badge?: string | number | null }) => {
               const IconComp = item.icon;
               const active = activeTab === item.id;
               return (
@@ -1436,12 +1530,28 @@ export default function AdminDashboardPage() {
                 "Orders, Digital Scale Weight Adjuster & Courier Dispatch"}
               {activeTab === "procurement" &&
                 "Automated Pre-Order Batch Buying / Procurement List"}
+              {activeTab === "collection" &&
+                "Area-Grouped Village Collection List, Trip Manifest & Pickup QC"}
               {activeTab === "sources" &&
                 "Verified Village Sources, Private NID Vault & Pilot Settings"}
               {activeTab === "source_products" &&
                 "Source Product Review Queue, Owner Pricing & Publishing"}
+              {activeTab === "pre_review" &&
+                "Moderator Content Pre-Review Queue (Zero Pricing Exposure)"}
+              {activeTab === "logistics_orders" &&
+                "Moderator Delivery & Fulfillment Logistics"}
               {activeTab === "payouts" &&
                 "Owner Source Payouts Ledger, Dispute Holds & Settlement History"}
+              {activeTab === "complaints" &&
+                "Post-Delivery Customer Quality Complaints & Liability Resolution"}
+              {activeTab === "profit_reports" &&
+                "Owner Profit, Margin & Source/Product Profitability Analytics"}
+              {activeTab === "customers_cod" &&
+                "Customer Order Directory, Refusal Risk & COD Blocklist"}
+              {activeTab === "activity_logs" &&
+                "Immutable Admin Audit, Status Transitions & Security Event Logs"}
+              {activeTab === "team_mfa" &&
+                "Team Moderator RBAC & Optional Owner TOTP 2FA"}
               {activeTab === "products" &&
                 "Product, Variant & Pre-Order Batch Manager"}
               {activeTab === "categories" &&
@@ -1467,7 +1577,19 @@ export default function AdminDashboardPage() {
 
           <div className="flex flex-wrap items-center gap-2.5">
             <AdminNotificationBell
-              onNavigateTab={(tab) => setActiveTab(tab)}
+              onNavigateTab={(tab) => {
+                if (adminRole === "moderator") {
+                  if (tab === "source_products" || tab === "products") {
+                    setActiveTab("pre_review");
+                  } else if (tab === "orders") {
+                    setActiveTab("logistics_orders");
+                  } else {
+                    setActiveTab("collection");
+                  }
+                  return;
+                }
+                setActiveTab(tab);
+              }}
             />
             <button
               onClick={() => void loadAdminRecords()}
@@ -2621,8 +2743,51 @@ export default function AdminDashboardPage() {
         )}
 
         {/* TAB: OWNER SOURCE PAYOUTS LEDGER & DISPUTE HOLDS (Gate 1C) */}
-        {activeTab === "payouts" && (
+        {activeTab === "payouts" && adminRole === "owner" && (
           <PayoutsLedgerPanel onShowToast={showToast} />
+        )}
+
+        {/* TAB: AREA-GROUPED COLLECTION LIST & PICKUP QC (Phase 2 — Owner + Moderator) */}
+        {activeTab === "collection" && (
+          <CollectionListPanel
+            onShowToast={showToast}
+            onUpdated={() => void loadAdminRecords()}
+          />
+        )}
+
+        {/* TAB: MODERATOR SCOPED CONTENT PRE-REVIEW (Phase 2 — Zero Pricing) */}
+        {activeTab === "pre_review" && (
+          <ModeratorPreReviewPanel onShowToast={showToast} />
+        )}
+
+        {/* TAB: MODERATOR SCOPED ORDERS LOGISTICS (Phase 2 — Non-Financial) */}
+        {activeTab === "logistics_orders" && (
+          <ModeratorLogisticsPanel onShowToast={showToast} />
+        )}
+
+        {/* TAB: POST-DELIVERY QUALITY COMPLAINTS (Phase 2 — Owner Only) */}
+        {activeTab === "complaints" && adminRole === "owner" && (
+          <ComplaintsPanel onShowToast={showToast} />
+        )}
+
+        {/* TAB: OWNER PROFIT & MARGIN REPORTS (Phase 2 — Owner Only) */}
+        {activeTab === "profit_reports" && adminRole === "owner" && (
+          <ProfitReportsPanel onShowToast={showToast} />
+        )}
+
+        {/* TAB: CUSTOMERS & COD BLOCKLIST (Phase 2 — Owner Only) */}
+        {activeTab === "customers_cod" && adminRole === "owner" && (
+          <CustomersCodPanel onShowToast={showToast} />
+        )}
+
+        {/* TAB: ACTIVITY & SECURITY LOGS (Phase 2 — Owner Only) */}
+        {activeTab === "activity_logs" && adminRole === "owner" && (
+          <ActivityLogPanel />
+        )}
+
+        {/* TAB: TEAM MODERATORS & OPTIONAL OWNER TOTP 2FA (Phase 2 — Owner Only) */}
+        {activeTab === "team_mfa" && adminRole === "owner" && (
+          <TeamAndMfaPanel onShowToast={showToast} />
         )}
 
         {/* TAB 5: PROMO CODES & COUPON MANAGER (Step 3 Upgrade) */}

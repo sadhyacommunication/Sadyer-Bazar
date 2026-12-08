@@ -470,8 +470,12 @@ export default function SourceManagementPanel({
         sourceSubmissionsEnabled: c.sourceSubmissionsEnabled,
         complaintWindowHours: Math.max(
           1,
-          Math.min(720, Math.round(Number(c.complaintWindowHours) || 6))
+          Math.min(336, Math.round(Number(c.complaintWindowHours) || 6))
         ),
+        isPerishable: Boolean(c.isPerishable),
+        requiresAdvancePayment: Boolean(c.requiresAdvancePayment),
+        defaultMarginType: c.defaultMarginType === "flat" ? "flat" : "percent",
+        defaultMarginValue: Math.max(0, Number(c.defaultMarginValue ?? 20) || 0),
       })),
     });
     setSavingSettings(false);
@@ -1528,6 +1532,12 @@ export default function SourceManagementPanel({
                         <th className="py-2.5 px-4 font-extrabold">
                           Complaint Window (Hours)
                         </th>
+                        <th className="py-2.5 px-4 font-extrabold">
+                          Default Margin Rule (Private)
+                        </th>
+                        <th className="py-2.5 px-4 font-extrabold">
+                          Perishable / Advance Pay
+                        </th>
                         <th className="py-2.5 pl-4 font-extrabold">
                           Effective Payout Wait
                         </th>
@@ -1581,13 +1591,13 @@ export default function SourceManagementPanel({
                                 <input
                                   type="number"
                                   min={1}
-                                  max={720}
+                                  max={336}
                                   value={cat.complaintWindowHours}
                                   onChange={(e) => {
                                     const val = Math.max(
                                       1,
                                       Math.min(
-                                        720,
+                                        336,
                                         parseInt(e.target.value || "6", 10)
                                       )
                                     );
@@ -1602,6 +1612,96 @@ export default function SourceManagementPanel({
                                   className="w-20 px-2.5 py-1.5 rounded-xl bg-stone-50 border border-stone-200 font-mono font-bold text-stone-900"
                                 />
                                 <span className="text-stone-500">hrs</span>
+                              </div>
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-1.5">
+                                <select
+                                  value={cat.defaultMarginType || "percent"}
+                                  onChange={(e) =>
+                                    setCategoryFlags((prev) =>
+                                      prev.map((c) =>
+                                        c.id === cat.id
+                                          ? {
+                                              ...c,
+                                              defaultMarginType:
+                                                e.target.value === "flat"
+                                                  ? "flat"
+                                                  : "percent",
+                                            }
+                                          : c
+                                      )
+                                    )
+                                  }
+                                  className="px-2 py-1.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-bold"
+                                >
+                                  <option value="percent">%</option>
+                                  <option value="flat">৳ Flat</option>
+                                </select>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={cat.defaultMarginValue ?? 20}
+                                  onChange={(e) => {
+                                    const val = Math.max(
+                                      0,
+                                      Number(e.target.value || 0)
+                                    );
+                                    setCategoryFlags((prev) =>
+                                      prev.map((c) =>
+                                        c.id === cat.id
+                                          ? { ...c, defaultMarginValue: val }
+                                          : c
+                                      )
+                                    );
+                                  }}
+                                  className="w-20 px-2.5 py-1.5 rounded-xl bg-stone-50 border border-stone-200 font-mono font-bold text-stone-900"
+                                />
+                              </div>
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex flex-col gap-1 text-[11px]">
+                                <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-stone-700">
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(cat.isPerishable)}
+                                    onChange={(e) =>
+                                      setCategoryFlags((prev) =>
+                                        prev.map((c) =>
+                                          c.id === cat.id
+                                            ? {
+                                                ...c,
+                                                isPerishable: e.target.checked,
+                                              }
+                                            : c
+                                        )
+                                      )
+                                    }
+                                    className="accent-[#0F3D2E]"
+                                  />
+                                  <span>Perishable</span>
+                                </label>
+                                <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-amber-900">
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(cat.requiresAdvancePayment)}
+                                    onChange={(e) =>
+                                      setCategoryFlags((prev) =>
+                                        prev.map((c) =>
+                                          c.id === cat.id
+                                            ? {
+                                                ...c,
+                                                requiresAdvancePayment:
+                                                  e.target.checked,
+                                              }
+                                            : c
+                                        )
+                                      )
+                                    }
+                                    className="accent-amber-600"
+                                  />
+                                  <span>Require Prepaid (No COD)</span>
+                                </label>
                               </div>
                             </td>
                             <td className="py-3 pl-4 font-mono font-bold text-stone-700">
