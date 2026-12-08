@@ -10,6 +10,7 @@ import {
   Package,
   ShoppingCart,
   ShieldAlert,
+  Banknote,
   X,
 } from "lucide-react";
 import {
@@ -19,7 +20,9 @@ import {
 import type { InAppNotification } from "@/lib/marketplace/types";
 
 export interface AdminNotificationBellProps {
-  onNavigateTab: (tab: "sources" | "source_products" | "products" | "orders") => void;
+  onNavigateTab: (
+    tab: "sources" | "source_products" | "payouts" | "products" | "orders"
+  ) => void;
 }
 
 function formatRelativeTime(iso: string): string {
@@ -34,8 +37,11 @@ function formatRelativeTime(iso: string): string {
 
 function resolveTabFromNotification(
   n: InAppNotification
-): "sources" | "source_products" | "products" | "orders" {
+): "sources" | "source_products" | "payouts" | "products" | "orders" {
   const url = (n.actionUrl || "").toLowerCase();
+  if (n.eventKey.startsWith("payout.") || url.includes("tab=payouts")) {
+    return "payouts";
+  }
   if (n.eventKey.startsWith("product.") || url.includes("tab=source_products")) {
     return "source_products";
   }
@@ -51,6 +57,9 @@ function resolveTabFromNotification(
 function EventIcon({ eventKey }: { eventKey: string }) {
   if (eventKey.includes("collision") || eventKey.includes("security")) {
     return <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />;
+  }
+  if (eventKey.startsWith("payout.")) {
+    return <Banknote className="w-4 h-4 text-emerald-700 shrink-0" />;
   }
   if (eventKey.startsWith("product.")) {
     return <Package className="w-4 h-4 text-amber-600 shrink-0" />;

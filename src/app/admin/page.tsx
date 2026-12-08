@@ -41,17 +41,21 @@ import {
   Palette,
   Sliders,
   Sprout,
+  Banknote,
 } from "lucide-react";
 import { rememberRecentOrderInSession, useStore } from "@/context/StoreContext";
 import { checkRateLimit } from "@/lib/security";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fetchAuthenticatedAdminDataFromSupabase } from "@/services/supabaseSync";
+import { adminMarkCodCollected } from "@/services/sourceApi";
 import HeroCmsManager from "@/components/admin/HeroCmsManager";
 import PreorderManager from "@/components/admin/PreorderManager";
 import BrandIdentityManager from "@/components/admin/BrandIdentityManager";
 import SectionCmsManager from "@/components/admin/SectionCmsManager";
 import SourceManagementPanel from "@/components/admin/marketplace/SourceManagementPanel";
 import ProductReviewPanel from "@/components/admin/marketplace/ProductReviewPanel";
+import PayoutsLedgerPanel from "@/components/admin/marketplace/PayoutsLedgerPanel";
+import OrderSourceBreakdown from "@/components/admin/marketplace/OrderSourceBreakdown";
 import AdminNotificationBell from "@/components/admin/marketplace/AdminNotificationBell";
 import { BilingualFieldTabs } from "@/components/admin/BilingualFieldTabs";
 import type { Locale } from "@/i18n/config";
@@ -141,12 +145,20 @@ const getOrderStatusBadgeClass = (status: OrderStatus) => {
       return "bg-amber-100 text-amber-800 border border-amber-200";
     case "confirmed":
       return "bg-emerald-100 text-emerald-800 border border-emerald-200";
+    case "awaiting_collection":
+      return "bg-orange-100 text-orange-800 border border-orange-200";
+    case "collected":
+      return "bg-teal-100 text-teal-800 border border-teal-200";
     case "processing":
       return "bg-indigo-100 text-indigo-800 border border-indigo-200";
     case "shipped":
       return "bg-blue-100 text-blue-800 border border-blue-200";
     case "delivered":
       return "bg-green-100 text-green-800 border border-green-200";
+    case "delivery_failed":
+      return "bg-red-100 text-red-800 border border-red-200";
+    case "returned":
+      return "bg-purple-100 text-purple-800 border border-purple-200";
     case "cancelled":
       return "bg-rose-100 text-rose-800 border border-rose-200";
     default:
@@ -160,6 +172,7 @@ type AdminTab =
   | "procurement"
   | "sources"
   | "source_products"
+  | "payouts"
   | "products"
   | "categories"
   | "hero"
@@ -322,6 +335,7 @@ export default function AdminDashboardPage() {
     if (
       param === "sources" ||
       param === "source_products" ||
+      param === "payouts" ||
       param === "products" ||
       param === "orders"
     ) {
@@ -334,6 +348,7 @@ export default function AdminDashboardPage() {
     useState<Order | null>(null);
   const [selectedProofImage, setSelectedProofImage] = useState<string | null>(null);
   const [verifyingQrOrderId, setVerifyingQrOrderId] = useState<string | null>(null);
+  const [markingCodOrderId, setMarkingCodOrderId] = useState<string | null>(null);
 
   // Messages Inbox State
   const [messageSearch, setMessageSearch] = useState("");
@@ -1030,6 +1045,23 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleMarkCodCollected = async (orderId: string, orderCode: string) => {
+    setMarkingCodOrderId(orderId);
+    try {
+      const res = await adminMarkCodCollected(orderId);
+      if (!res.ok) {
+        showToast(`Could not mark COD cash collected: ${res.error}`);
+        return;
+      }
+      showToast(
+        `COD cash confirmed for ${orderCode} — payout eligibility clock synced automatically.`
+      );
+      await loadAdminRecords();
+    } finally {
+      setMarkingCodOrderId(null);
+    }
+  };
+
   if (checkingSession) {
     return (
       <div className="min-h-screen bg-[#0F3D2E] flex items-center justify-center p-4">
@@ -1259,6 +1291,11 @@ export default function AdminDashboardPage() {
                 icon: ShieldCheck,
               },
               {
+                id: "payouts",
+                label: "Payouts & Holds",
+                icon: Banknote,
+              },
+              {
                 id: "products",
                 label: `Products (${products.length})`,
                 icon: Package,
@@ -1403,6 +1440,8 @@ export default function AdminDashboardPage() {
                 "Verified Village Sources, Private NID Vault & Pilot Settings"}
               {activeTab === "source_products" &&
                 "Source Product Review Queue, Owner Pricing & Publishing"}
+              {activeTab === "payouts" &&
+                "Owner Source Payouts Ledger, Dispute Holds & Settlement History"}
               {activeTab === "products" &&
                 "Product, Variant & Pre-Order Batch Manager"}
               {activeTab === "categories" &&
@@ -1654,9 +1693,13 @@ export default function AdminDashboardPage() {
                             >
                               <option value="pending">Pending</option>
                               <option value="confirmed">Confirmed</option>
+                              <option value="awaiting_collection">Awaiting Collection</option>
+                              <option value="collected">Collected</option>
                               <option value="processing">Processing</option>
                               <option value="shipped">Shipped</option>
                               <option value="delivered">Delivered</option>
+                              <option value="delivery_failed">Delivery Failed</option>
+                              <option value="returned">Returned</option>
                               <option value="cancelled">Cancelled</option>
                             </select>
                           </td>
@@ -1689,9 +1732,14 @@ export default function AdminDashboardPage() {
                       isHighlight: qrPendingCount > 0,
                     },
                     { key: "confirmed", label: "Confirmed" },
+                    { key: "awaiting_collection", label: "Awaiting Collection" },
+                    { key: "collected", label: "Collected" },
                     { key: "processing", label: "Processing" },
                     { key: "shipped", label: "Shipped" },
                     { key: "delivered", label: "Delivered" },
+                    { key: "delivery_failed", label: "Failed" },
+                    { key: "returned", label: "Returned" },
+                    { key: "cancelled", label: "Cancelled" },
                     { key: "suspicious", label: "⚠️ Security & COD Verify" },
                   ].map((st) => (
                     <button
@@ -1817,6 +1865,11 @@ export default function AdminDashboardPage() {
                             {ord.isPhoneVerified
                               ? "✓ COD Phone Verified"
                               : "📞 COD Unverified"}
+                          </span>
+                        )}
+                        {ord.paymentMethod === "cod" && ord.codCollectedAt && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-900 border border-teal-300 text-[10px] font-extrabold">
+                            ✓ COD Cash Collected
                           </span>
                         )}
                         {ord.paymentMethod === "qr_pay" && (
@@ -2062,13 +2115,43 @@ export default function AdminDashboardPage() {
                       >
                         <option value="pending">Status: Pending</option>
                         <option value="confirmed">Status: Confirmed</option>
+                        <option value="awaiting_collection">
+                          Status: Awaiting Collection
+                        </option>
+                        <option value="collected">Status: Collected</option>
                         <option value="processing">
                           Status: Processing / Catch
                         </option>
                         <option value="shipped">Status: Shipped</option>
                         <option value="delivered">Status: Delivered</option>
+                        <option value="delivery_failed">
+                          Status: Delivery Failed
+                        </option>
+                        <option value="returned">Status: Returned</option>
                         <option value="cancelled">Status: Cancelled</option>
                       </select>
+
+                      {ord.paymentMethod === "cod" &&
+                        !ord.codCollectedAt &&
+                        ord.orderStatus !== "cancelled" &&
+                        ord.orderStatus !== "returned" && (
+                          <button
+                            type="button"
+                            disabled={markingCodOrderId === ord.id}
+                            onClick={() =>
+                              void handleMarkCodCollected(ord.id, ord.orderCode)
+                            }
+                            className="px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                            title="Owner-only COD cash receipt confirmation (unlocks source payout hold clock)"
+                          >
+                            {markingCodOrderId === ord.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Banknote className="w-3.5 h-3.5" />
+                            )}
+                            <span>Mark COD Cash Collected</span>
+                          </button>
+                        )}
 
                       {/* Scale Weight Adjust Button (Step 1) */}
                       <button
@@ -2215,6 +2298,14 @@ export default function AdminDashboardPage() {
                       )}
                     </div>
                   </div>
+
+                  {/* Gate 1C: Per-Item Village Source Pickup & QC Controls */}
+                  <OrderSourceBreakdown
+                    orderId={ord.id}
+                    orderCode={ord.orderCode}
+                    onShowToast={showToast}
+                    onUpdated={() => void loadAdminRecords()}
+                  />
                 </div>
               ))}
             </div>
@@ -2527,6 +2618,11 @@ export default function AdminDashboardPage() {
             onShowToast={showToast}
             onCatalogChanged={() => void refreshLiveStore()}
           />
+        )}
+
+        {/* TAB: OWNER SOURCE PAYOUTS LEDGER & DISPUTE HOLDS (Gate 1C) */}
+        {activeTab === "payouts" && (
+          <PayoutsLedgerPanel onShowToast={showToast} />
         )}
 
         {/* TAB 5: PROMO CODES & COUPON MANAGER (Step 3 Upgrade) */}
