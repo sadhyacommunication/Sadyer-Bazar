@@ -17,10 +17,14 @@ import {
   Upload,
   RefreshCw,
   AlertCircle,
+  Package,
+  ExternalLink,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/context";
+import LocaleLink from "@/i18n/LocaleLink";
 import { useStore } from "@/context/StoreContext";
+import SourceProductsTab from "@/components/source/SourceProductsTab";
 import { BD_64_DISTRICTS } from "@/lib/marketplace/bdDistricts";
 import { prepareSafeUploadImage, type PreparedImageResult } from "@/lib/marketplace/imagePrep";
 import type { InAppNotification, SourceStatusResponse } from "@/lib/marketplace/types";
@@ -45,6 +49,7 @@ export default function SourcePortalPage() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"products" | "payout" | "notifications">("products");
 
   // Payout account state (approved sources only)
   const [payChannel, setPayChannel] = useState<"bkash" | "nagad" | "bank">("bkash");
@@ -548,8 +553,8 @@ export default function SourcePortalPage() {
           </div>
         )}
 
-        {/* `approved` GATE 1A DASHBOARD */}
-        {status === "approved" && (
+        {/* `approved` GATE 1B DASHBOARD */}
+        {status === "approved" && profile && (
           <div className="space-y-6">
             <div className="bg-[#045D41] text-white rounded-3xl p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1">
@@ -559,18 +564,27 @@ export default function SourcePortalPage() {
                 </div>
                 <h2 className="text-xl font-extrabold">
                   {isBn
-                    ? "স্বাগতম! আপনার সোর্স অ্যাকাউন্ট সক্রিয় হয়েছে"
-                    : "Welcome! Your Verified Source Account Is Active"}
+                    ? "স্বাগতম! আপনার সোর্স পোর্টাল সক্রিয় হয়েছে"
+                    : "Welcome! Your Verified Source Portal Is Active"}
                 </h2>
                 <p className="text-xs text-emerald-100/90">
                   {isBn
-                    ? "নিচে আপনার পেআউট নম্বর (বিকাশ / নগদ / ব্যাংক) সংরক্ষণ করে রাখুন। পণ্য আপলোড ও অর্ডার মডিউল পরবর্তী ধাপে যুক্ত হবে।"
-                    : "Configure your bKash, Nagad, or Bank payout account below. Product listings and order prep queues roll out in Gates 1B and 1C."}
+                    ? "আপনার পাইলট পণ্য যোগ করুন এবং বিকাশ / নগদ / ব্যাংক পেআউট অ্যাকাউন্ট পরিচালনা করুন।"
+                    : "Upload your pilot products with your source price and manage your payout account below."}
                 </p>
               </div>
+              {profile.slug && (
+                <LocaleLink
+                  href={`/sources/${profile.slug}`}
+                  className="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold inline-flex items-center gap-1.5 transition"
+                >
+                  <span>{isBn ? "আমার পাবলিক প্রোফাইল দেখুন" : "View Public Profile"}</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </LocaleLink>
+              )}
             </div>
 
-            {profile?.authCollisionFlag && (
+            {profile.authCollisionFlag && (
               <div className="rounded-2xl bg-red-50 border border-red-200 p-4 text-xs text-red-900 font-semibold">
                 {isBn
                   ? "নিরাপত্তা সতর্কতা: আপনার অ্যাকাউন্টে লগইন সংঘর্ষ শনাক্ত হয়েছে। অ্যাডমিন পর্যালোচনা না করা পর্যন্ত পেআউট তথ্য পরিবর্তন সাময়িকভাবে বন্ধ আছে।"
@@ -578,7 +592,56 @@ export default function SourcePortalPage() {
               </div>
             )}
 
-            {/* Payout Account Setup Form */}
+            {/* Approved Source Portal Tab Navigation */}
+            <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-emerald-100 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setActiveTab("products")}
+                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${
+                  activeTab === "products"
+                    ? "bg-[#058E63] text-white shadow-xs"
+                    : "text-stone-700 hover:bg-stone-100"
+                }`}
+              >
+                <Package className="w-4 h-4" />
+                <span>{isBn ? "আমার পণ্যসমূহ" : "My Products"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("payout")}
+                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${
+                  activeTab === "payout"
+                    ? "bg-[#058E63] text-white shadow-xs"
+                    : "text-stone-700 hover:bg-stone-100"
+                }`}
+              >
+                <Wallet className="w-4 h-4" />
+                <span>{isBn ? "পেআউট অ্যাকাউন্ট" : "Payout Account"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("notifications")}
+                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${
+                  activeTab === "notifications"
+                    ? "bg-[#058E63] text-white shadow-xs"
+                    : "text-stone-700 hover:bg-stone-100"
+                }`}
+              >
+                <Bell className="w-4 h-4" />
+                <span>{isBn ? "নোটিফিকেশন" : "Notifications"}</span>
+                {unreadCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#D95D24] text-white text-[10px] font-black">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {/* Tab 1: My Products */}
+            {activeTab === "products" && <SourceProductsTab profile={profile} />}
+
+            {/* Tab 2: Payout Account Setup Form */}
+            {activeTab === "payout" && (
             <form
               onSubmit={handleSavePayout}
               className="bg-white rounded-3xl border border-emerald-100 p-6 shadow-xs space-y-4"
@@ -672,10 +735,12 @@ export default function SourcePortalPage() {
                 <span>{isBn ? "পেআউট তথ্য সংরক্ষণ করুন" : "Save Payout Account"}</span>
               </button>
             </form>
+            )}
           </div>
         )}
 
-        {/* In-App Notifications Inbox (visible for all registered source states) */}
+        {/* In-App Notifications Inbox (visible for non-approved states, or Notifications tab when approved) */}
+        {(status !== "approved" || activeTab === "notifications") && (
         <div className="bg-white rounded-3xl border border-emerald-100 p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-extrabold text-stone-900 flex items-center gap-2">
@@ -727,6 +792,7 @@ export default function SourcePortalPage() {
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );
