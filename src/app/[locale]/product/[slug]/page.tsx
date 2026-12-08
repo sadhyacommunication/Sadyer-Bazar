@@ -21,9 +21,13 @@ function resolveCategoryName(locale: Locale, product: (typeof INITIAL_PRODUCTS)[
 }
 
 export function generateStaticParams() {
-  return INITIAL_PRODUCTS.map((product) => ({
-    slug: product.slug,
-  }));
+  return [
+    ...INITIAL_PRODUCTS.map((product) => ({
+      slug: product.slug,
+    })),
+    // Dynamic shell fallback served by Cloudflare Worker when opening newly published Source products
+    { slug: "view" },
+  ];
 }
 
 export async function generateMetadata({
@@ -37,10 +41,18 @@ export async function generateMetadata({
   const product = INITIAL_PRODUCTS.find((p) => p.slug === slug);
 
   if (!product) {
+    const fallbackRoute = `/product/${slug}`;
     return {
       title: isBn
-        ? "পণ্য পাওয়া যায়নি | সাধ্যের বাজার"
-        : "Product Not Found | Sadhyer Bazar",
+        ? "পণ্যের বিবরণ | সাধ্যের বাজার"
+        : "Product Details | Sadhyer Bazar",
+      description: isBn
+        ? "সাধ্যের বাজারে ভেরিফায়েড গ্রামীণ সোর্স ও খাঁটি পণ্যের বিস্তারিত দেখুন।"
+        : "Explore authentic rural products from verified Sadhyer Bazar village sources.",
+      alternates: {
+        canonical: localizedAbsoluteUrl(locale, fallbackRoute),
+        languages: buildLanguageAlternates(fallbackRoute),
+      },
     };
   }
 

@@ -16,6 +16,9 @@ import {
   PhoneCall,
   MessageSquarePlus,
   Clock,
+  Calendar,
+  Loader2,
+  Sprout,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { checkRateLimit, sanitizeText } from "@/lib/security";
@@ -31,10 +34,12 @@ export default function ProductDetailClient({
   slug: string;
 }) {
   const params = useParams<{ slug?: string }>();
-  const slug = params?.slug || initialSlug;
+  const rawSlug = params?.slug || initialSlug;
+  const [resolvedSlug, setResolvedSlug] = useState<string>(rawSlug);
   const router = useRouter();
   const {
     dict,
+    isBn,
     pick,
     pickList,
     formatPrice,
@@ -50,11 +55,28 @@ export default function ProductDetailClient({
     products,
     reviews,
     settings,
+    supabaseStatus,
+    sourceProfilesById,
+    comingSoonOrderMode,
     addToCart,
     addProductReview,
     findOrderByCode,
   } = useStore();
 
+  useEffect(() => {
+    if (rawSlug === "view" && typeof window !== "undefined") {
+      const m = /^\/(?:en|bn)\/product\/([^/?#]+)\/?$/i.exec(
+        window.location.pathname
+      );
+      if (m?.[1] && m[1] !== "view") {
+        setResolvedSlug(decodeURIComponent(m[1]));
+        return;
+      }
+    }
+    setResolvedSlug(rawSlug);
+  }, [rawSlug]);
+
+  const slug = resolvedSlug;
   const product = products.find((p) => p.slug === slug);
 
   const defaultVariant =
@@ -89,6 +111,16 @@ export default function ProductDetailClient({
   const [submittingReview, setSubmittingReview] = useState(false);
 
   if (!product) {
+    if (supabaseStatus === "checking" || (rawSlug === "view" && slug === "view")) {
+      return (
+        <div className="max-w-4xl mx-auto px-4 py-24 flex flex-col items-center justify-center gap-3 text-stone-500">
+          <Loader2 className="w-6 h-6 animate-spin text-[#058E63]" />
+          <p className="text-sm font-semibold">
+            {isBn ? "পণ্যের তথ্য লোড হচ্ছে..." : "Loading product details..."}
+          </p>
+        </div>
+      );
+    }
     return (
       <div className="max-w-4xl mx-auto px-4 py-20 text-center space-y-4">
         <h1 className="text-2xl font-extrabold text-stone-900">
@@ -133,6 +165,18 @@ export default function ProductDetailClient({
     product.expectedDeliveryDate,
     product.expectedDeliveryDateBn
   );
+  const displayQualityNotes = pick(
+    product.qualityNotes || "",
+    product.qualityNotesBn || ""
+  );
+  const verifiedSource =
+    product.ownerType === "source" && product.sourceId
+      ? sourceProfilesById[product.sourceId] || null
+      : null;
+  const isComingSoonBlocked =
+    !product.isPreorder &&
+    product.availabilityType === "coming_soon" &&
+    comingSoonOrderMode === "disabled";
   const displayHighlights = pickList(
     product.nutritionHighlights,
     product.nutritionHighlightsBn
@@ -311,6 +355,69 @@ export default function ProductDetailClient({
             </p>
           </div>
 
+          {/* Verified Rural Source Attribution Card (STRICTLY for owner_type = 'source', NEVER Admin's own products) */}
+          {verifiedSource && (
+            <LocaleLink
+              href={`/sources/${verifiedSource.slug}`}
+              className="group p-3.5 sm:p-4 rounded-2xl bg-emerald-50/70 hover:bg-emerald-50 border border-emerald-200/90 flex items-center justify-between gap-3 transition"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                {verifiedSource.profilePhotoUrl ? (
+                  <img
+                    src={verifiedSource.profilePhotoUrl}
+                    alt={pick(verifiedSource.fullName, verifiedSource.fullNameBn)}
+                    className="w-11 h-11 rounded-xl object-cover border border-emerald-200 shrink-0"
+                  />
+                ) : (
+                  <div className="w-11 h-11 rounded-xl bg-emerald-100 text-[#045D41] font-black text-sm flex items-center justify-center shrink-0">
+                    {(verifiedSource.fullName || "S").slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#046245]">
+                    <Sprout className="w-3 h-3 text-[#058E63]" />
+                    <span>
+                      {isBn ? "ভেরিফায়েড গ্রামীণ সোর্স" : "Verified Rural Source"}
+                    </span>
+                  </span>
+                  <p className="text-xs sm:text-sm font-extrabold text-stone-900 group-hover:text-[#058E63] truncate">
+                    {pick(
+                      verifiedSource.businessName || verifiedSource.fullName,
+                      verifiedSource.businessNameBn || verifiedSource.fullNameBn
+                    )}
+                  </p>
+                  <p className="text-[11px] text-stone-600 truncate">
+                    {[verifiedSource.village, verifiedSource.upazila, verifiedSource.district]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-extrabold text-[#058E63] shrink-0">
+                {isBn ? "প্রোফাইল →" : "Profile →"}
+              </span>
+            </LocaleLink>
+          )}
+
+          {/* Informational Coming Soon Banner (isolated from Admin global Pre-Orders CMS) */}
+          {!product.isPreorder && product.availabilityType === "coming_soon" && (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-amber-950">
+                <Calendar className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>
+                  {isBn
+                    ? `শীঘ্রই আসছে${product.availableFromDate ? ` · সম্ভাব্য তারিখ: ${product.availableFromDate}` : ""}`
+                    : `Coming soon${product.availableFromDate ? ` · Available around ${product.availableFromDate}` : ""}`}
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-900/90">
+                {isBn
+                  ? "তাজা ব্যাচ সংগ্রহের জন্য প্রস্তুত হলেই অর্ডার নেওয়া শুরু হবে।"
+                  : "Ordering will open automatically once this fresh village batch is ready for collection."}
+              </p>
+            </div>
+          )}
+
           {/* Pre-Order Batch Progress Box */}
           {product.isPreorder && (
             <div className="p-4 rounded-2xl bg-[#F6FBF8] border border-emerald-200/80 space-y-2">
@@ -449,7 +556,9 @@ export default function ProductDetailClient({
 
               <button
                 type="button"
+                disabled={isComingSoonBlocked}
                 onClick={() =>
+                  !isComingSoonBlocked &&
                   activeVariant &&
                   addToCart(
                     product,
@@ -459,21 +568,35 @@ export default function ProductDetailClient({
                     true
                   )
                 }
-                className="flex-1 py-3.5 px-5 rounded-xl bg-white hover:bg-[#ECF8F3] border border-[#058E63] text-[#058E63] font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                className="flex-1 py-3.5 px-5 rounded-xl bg-white hover:bg-[#ECF8F3] disabled:opacity-50 disabled:cursor-not-allowed border border-[#058E63] text-[#058E63] font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4" />
-                <span>{pd.addToBasket}</span>
+                <span>
+                  {isComingSoonBlocked
+                    ? isBn
+                      ? "শীঘ্রই আসছে"
+                      : "Coming Soon"
+                    : pd.addToBasket}
+                </span>
               </button>
             </div>
 
             <button
               type="button"
-              onClick={handleDirectOrder}
-              className="w-full py-3.5 px-6 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer"
+              disabled={isComingSoonBlocked}
+              onClick={() => !isComingSoonBlocked && handleDirectOrder()}
+              className="w-full py-3.5 px-6 rounded-xl bg-[#058E63] hover:bg-[#047852] disabled:bg-stone-300 disabled:text-stone-600 disabled:cursor-not-allowed text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer"
             >
               <span>
-                {product.isPreorder ? pd.oneClickPreOrder : pd.oneClickOrder} —{" "}
-                {formatPrice((activeVariant?.price || 0) * quantity)}
+                {isComingSoonBlocked
+                  ? isBn
+                    ? `শীঘ্রই আসছে${product.availableFromDate ? ` (${product.availableFromDate})` : ""}`
+                    : `Coming Soon${product.availableFromDate ? ` (${product.availableFromDate})` : ""}`
+                  : `${
+                      product.isPreorder
+                        ? pd.oneClickPreOrder
+                        : pd.oneClickOrder
+                    } — ${formatPrice((activeVariant?.price || 0) * quantity)}`}
               </span>
             </button>
           </div>
@@ -523,6 +646,14 @@ export default function ProductDetailClient({
             <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
               {displayDesc}
             </p>
+            {displayQualityNotes && (
+              <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/70 text-xs text-emerald-950 space-y-0.5">
+                <span className="font-extrabold block">
+                  {isBn ? "বিশুদ্ধতা ও মানের তথ্য" : "Purity & Preparation Notes"}
+                </span>
+                <p className="leading-relaxed">{displayQualityNotes}</p>
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShoppingBag, Star } from "lucide-react";
+import { Calendar, ShoppingBag, Sprout, Star } from "lucide-react";
 import { Product } from "@/types";
 import { useStore } from "@/context/StoreContext";
 import { useI18n } from "@/i18n/context";
@@ -10,9 +10,18 @@ import LocaleLink from "@/i18n/LocaleLink";
 
 export default function ProductCard({ product }: { product: Product }) {
   const router = useRouter();
-  const { addToCart } = useStore();
-  const { dict, pick, formatPrice, formatPercent, toDigits, href } = useI18n();
+  const { addToCart, sourceProfilesById, comingSoonOrderMode } = useStore();
+  const { dict, isBn, pick, formatPrice, formatPercent, toDigits, href } = useI18n();
   const pc = dict.storefront.productCard;
+
+  const verifiedSource =
+    product.ownerType === "source" && product.sourceId
+      ? sourceProfilesById[product.sourceId] || null
+      : null;
+  const isComingSoon =
+    !product.isPreorder && product.availabilityType === "coming_soon";
+  const isComingSoonBlocked =
+    isComingSoon && comingSoonOrderMode === "disabled";
 
   const defaultVariant =
     product.variants.find((v) => v.isDefault) || product.variants[0];
@@ -69,11 +78,16 @@ export default function ProductCard({ product }: { product: Product }) {
         </LocaleLink>
 
         {/* Minimal Top Corner Badges */}
-        {product.isPreorder && (
+        {product.isPreorder ? (
           <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-white/95 border border-emerald-200/90 text-[#058E63] text-[10px] font-bold shadow-2xs pointer-events-none">
             {pc.preOrderBadge}
           </span>
-        )}
+        ) : isComingSoon ? (
+          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-amber-50/95 border border-amber-300 text-amber-900 text-[10px] font-bold shadow-2xs pointer-events-none inline-flex items-center gap-1">
+            <Calendar className="w-2.5 h-2.5" />
+            <span>{isBn ? "শীঘ্রই আসছে" : "Coming Soon"}</span>
+          </span>
+        ) : null}
 
         {discountPercent > 0 && (
           <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-[#FFF3E8] border border-[#F7D1AE] text-[#D95D24] text-[10px] font-bold pointer-events-none">
@@ -107,6 +121,23 @@ export default function ProductCard({ product }: { product: Product }) {
             {displayTitle}
           </LocaleLink>
 
+          {/* Verified Village Source Pill (STRICTLY for owner_type = 'source', NEVER on Admin's own products) */}
+          {verifiedSource && (
+            <LocaleLink
+              href={`/sources/${verifiedSource.slug}`}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50/80 hover:bg-emerald-100 border border-emerald-200/70 text-[10px] font-bold text-[#046245] max-w-full transition"
+            >
+              <Sprout className="w-3 h-3 text-[#058E63] shrink-0" />
+              <span className="truncate">
+                {pick(
+                  verifiedSource.businessName || verifiedSource.fullName,
+                  verifiedSource.businessNameBn || verifiedSource.fullNameBn
+                )}{" "}
+                · {verifiedSource.district}
+              </span>
+            </LocaleLink>
+          )}
+
           {/* Weight / Pack Variant Selector */}
           {product.variants.length > 0 && (
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-nowrap">
@@ -131,8 +162,8 @@ export default function ProductCard({ product }: { product: Product }) {
             </div>
           )}
 
-          {/* Subtle Pre-Order Batch Line (Below Variants, Never Over Photo) */}
-          {product.isPreorder && (
+          {/* Subtle Pre-Order Batch Line OR Coming Soon Date Line */}
+          {product.isPreorder ? (
             <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#F6FBF8] border border-emerald-100 text-[10px] sm:text-[11px]">
               <span className="text-stone-600 font-medium truncate">
                 {displayDelivery}
@@ -141,7 +172,16 @@ export default function ProductCard({ product }: { product: Product }) {
                 {toDigits(remainingSlots)} {displayUnit} {pc.leftSuffix}
               </span>
             </div>
-          )}
+          ) : isComingSoon && product.availableFromDate ? (
+            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200/80 text-[10px] sm:text-[11px] text-amber-900 font-semibold">
+              <Calendar className="w-3 h-3 shrink-0" />
+              <span className="truncate">
+                {isBn
+                  ? `সম্ভাব্য তারিখ: ${product.availableFromDate}`
+                  : `Available around ${product.availableFromDate}`}
+              </span>
+            </div>
+          ) : null}
         </div>
 
         {/* Price & Action Row */}
@@ -166,27 +206,42 @@ export default function ProductCard({ product }: { product: Product }) {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => activeVariant && addToCart(product, activeVariant, 1)}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-stone-200 bg-white hover:border-[#058E63] hover:bg-[#ECF8F3] text-stone-700 hover:text-[#058E63] transition flex items-center justify-center cursor-pointer"
-              title={pc.addToBasketTitle}
-              aria-label={pc.addToBasketTitle}
-            >
-              <ShoppingBag className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={handleOneClickOrder}
-              className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white font-bold text-[11px] sm:text-xs transition flex items-center justify-center cursor-pointer whitespace-nowrap"
-              title={
-                product.isPreorder
-                  ? pc.oneClickPreOrderTitle
-                  : pc.oneClickOrderTitle
-              }
-            >
-              <span>{product.isPreorder ? pc.preOrderCta : pc.orderCta}</span>
-            </button>
+            {isComingSoonBlocked ? (
+              <LocaleLink
+                href={`/product/${product.slug}`}
+                className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-amber-100 text-amber-900 font-bold text-[10px] sm:text-xs flex items-center justify-center whitespace-nowrap"
+              >
+                {isBn ? "শীঘ্রই আসছে" : "Coming Soon"}
+              </LocaleLink>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    activeVariant && addToCart(product, activeVariant, 1)
+                  }
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-stone-200 bg-white hover:border-[#058E63] hover:bg-[#ECF8F3] text-stone-700 hover:text-[#058E63] transition flex items-center justify-center cursor-pointer"
+                  title={pc.addToBasketTitle}
+                  aria-label={pc.addToBasketTitle}
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOneClickOrder}
+                  className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white font-bold text-[11px] sm:text-xs transition flex items-center justify-center cursor-pointer whitespace-nowrap"
+                  title={
+                    product.isPreorder
+                      ? pc.oneClickPreOrderTitle
+                      : pc.oneClickOrderTitle
+                  }
+                >
+                  <span>
+                    {product.isPreorder ? pc.preOrderCta : pc.orderCta}
+                  </span>
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>
