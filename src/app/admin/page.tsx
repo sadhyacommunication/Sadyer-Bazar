@@ -40,6 +40,7 @@ import {
   Database,
   Palette,
   Sliders,
+  Sprout,
 } from "lucide-react";
 import { rememberRecentOrderInSession, useStore } from "@/context/StoreContext";
 import { checkRateLimit } from "@/lib/security";
@@ -49,6 +50,8 @@ import HeroCmsManager from "@/components/admin/HeroCmsManager";
 import PreorderManager from "@/components/admin/PreorderManager";
 import BrandIdentityManager from "@/components/admin/BrandIdentityManager";
 import SectionCmsManager from "@/components/admin/SectionCmsManager";
+import SourceManagementPanel from "@/components/admin/marketplace/SourceManagementPanel";
+import AdminNotificationBell from "@/components/admin/marketplace/AdminNotificationBell";
 import { BilingualFieldTabs } from "@/components/admin/BilingualFieldTabs";
 import type { Locale } from "@/i18n/config";
 import {
@@ -154,6 +157,7 @@ type AdminTab =
   | "overview"
   | "orders"
   | "procurement"
+  | "sources"
   | "products"
   | "categories"
   | "hero"
@@ -310,6 +314,13 @@ export default function AdminDashboardPage() {
   }, [loadAdminRecords]);
 
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const param = new URLSearchParams(window.location.search).get("tab");
+    if (param === "sources" || param === "products" || param === "orders") {
+      setActiveTab(param);
+    }
+  }, []);
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>("all");
   const [orderSearch, setOrderSearch] = useState("");
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] =
@@ -1231,6 +1242,11 @@ export default function AdminDashboardPage() {
                 icon: ClipboardList,
               },
               {
+                id: "sources",
+                label: "Sources & Pilot",
+                icon: Sprout,
+              },
+              {
                 id: "products",
                 label: `Products (${products.length})`,
                 icon: Package,
@@ -1371,6 +1387,8 @@ export default function AdminDashboardPage() {
                 "Orders, Digital Scale Weight Adjuster & Courier Dispatch"}
               {activeTab === "procurement" &&
                 "Automated Pre-Order Batch Buying / Procurement List"}
+              {activeTab === "sources" &&
+                "Verified Village Sources, Private NID Vault & Pilot Settings"}
               {activeTab === "products" &&
                 "Product, Variant & Pre-Order Batch Manager"}
               {activeTab === "categories" &&
@@ -1395,6 +1413,9 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <AdminNotificationBell
+              onNavigateTab={(tab) => setActiveTab(tab)}
+            />
             <button
               onClick={() => void loadAdminRecords()}
               disabled={refreshingAdminData}
@@ -2480,6 +2501,11 @@ export default function AdminDashboardPage() {
 
         {/* TAB: BRAND IDENTITY, LOGO, NAME & SLOGAN CMS */}
         {activeTab === "brand" && <BrandIdentityManager />}
+
+        {/* TAB: VERIFIED VILLAGE SOURCES & PILOT SETTINGS (Gate 1A) */}
+        {activeTab === "sources" && (
+          <SourceManagementPanel onShowToast={showToast} />
+        )}
 
         {/* TAB 5: PROMO CODES & COUPON MANAGER (Step 3 Upgrade) */}
         {activeTab === "coupons" && (
