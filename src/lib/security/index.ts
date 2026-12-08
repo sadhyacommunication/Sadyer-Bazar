@@ -2,24 +2,40 @@ import { Coupon, Product, SiteSettings } from "@/types";
 import { CreateOrderInput } from "@/lib/validations/schemas";
 
 /**
+ * Fills a byte buffer strictly using Web Crypto CSPRNG (`crypto.getRandomValues`).
+ * Never falls back to non-cryptographic `Math.random()`.
+ */
+function secureRandomBytes(length: number): Uint8Array {
+  if (typeof globalThis.crypto === "undefined" || typeof globalThis.crypto.getRandomValues !== "function") {
+    throw new Error("Cryptographically secure random generator (crypto.getRandomValues) is unavailable.");
+  }
+  const bytes = new Uint8Array(length);
+  globalThis.crypto.getRandomValues(bytes);
+  return bytes;
+}
+
+/**
+ * Generates a lowercase hex token backed strictly by `crypto.getRandomValues`.
+ */
+export function generateSecureRandomHex(byteLength = 6): string {
+  const bytes = secureRandomBytes(byteLength);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
  * Generates a cryptographically non-guessable, human-readable Order ID.
  * Format: SB-YYMM-XXXXXXXXXX (10 random chars, 32^10 ~ 2^50 combinations)
  * Excludes ambiguous characters like 0/O and 1/I.
+ * Alphabet length 32 divides 256 evenly => zero modulo bias.
  */
 export function generateSecureOrderCode(): string {
   const now = new Date();
   const yy = String(now.getFullYear()).slice(-2);
   const mm = String(now.getMonth() + 1).padStart(2, "0");
   const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-  const randomBytes = new Uint8Array(10);
-
-  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
-    crypto.getRandomValues(randomBytes);
-  } else {
-    for (let i = 0; i < 10; i++) {
-      randomBytes[i] = Math.floor(Math.random() * 256);
-    }
-  }
+  const randomBytes = secureRandomBytes(10);
 
   let code = "";
   for (let i = 0; i < 10; i++) {
@@ -325,15 +341,7 @@ export function validateSubmissionVelocity(
  * Generates a unique, non-colliding idempotency key for order submission.
  */
 export function generateIdempotencyKey(prefix = "idemp"): string {
-  const bytes = new Uint8Array(16);
-  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
-  }
-  return `${prefix}_${Array.from(bytes)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("")}`;
+  return `${prefix}_${generateSecureRandomHex(16)}`;
 }
 
 /**

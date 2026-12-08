@@ -32,6 +32,18 @@ export const RATE_RULES: readonly RateRule[] = [
   { id: "api-default", test: /^\/api\//, limit: 120, windowSec: 60, failClosed: false },
 ];
 
+/**
+ * Secondary per-Order-Code rate limit for POST /api/orders/track (Phase 0 / S4).
+ * Blocks distributed IP-rotation brute-force of `phoneLast4` against a leaked receipt/Order ID.
+ */
+export const ORDER_TRACK_CODE_RULE: RateRule = {
+  id: "orders-track-code",
+  test: /^\/api\/orders\/track\/?$/,
+  limit: 10,
+  windowSec: 600,
+  failClosed: true,
+};
+
 export function matchRule(pathname: string): RateRule | undefined {
   return RATE_RULES.find((r) => r.test.test(pathname));
 }

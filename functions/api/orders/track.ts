@@ -6,7 +6,8 @@
  */
 import { z } from "zod";
 import { loadConfig } from "../../_lib/env";
-import { HttpError, json, readJsonBody } from "../../_lib/http";
+import { errorResponse, HttpError, json, readJsonBody } from "../../_lib/http";
+import { consume, ORDER_TRACK_CODE_RULE } from "../../_lib/ratelimit";
 import { rpc } from "../../_lib/supabase";
 import type { PagesContext } from "../../_lib/types";
 
@@ -28,6 +29,17 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
   const parsed = trackSchema.safeParse(raw);
   if (!parsed.success) {
     throw new HttpError(422, "validation_failed", parsed.error.issues[0]?.message ?? "Invalid tracking details");
+  }
+
+  // Secondary fail-closed rate limit keyed by Order Code (complements middleware's per-IP limit)
+  const codeLimit = await consume(cfg, ORDER_TRACK_CODE_RULE, parsed.data.orderCode);
+  if (!codeLimit.allowed) {
+    if (codeLimit.unavailable) {
+      throw new HttpError(503, "service_unavailable", "Service temporarily unavailable");
+    }
+    return errorResponse(429, "rate_limited", "Too many tracking attempts for this order. Please try again later.", {
+      "Retry-After": String(codeLimit.retryAfter),
+    });
   }
 
   const order = await rpc<Record<string, unknown> | null>(cfg, "track_order_server", {

@@ -1,4 +1,8 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
+import {
+  generateSecureOrderCode,
+  generateSecureRandomHex,
+} from "@/lib/security";
 import type { HeroAdminActionPayload } from "@/lib/hero/schema";
 import type { PreorderAdminActionPayload } from "@/lib/preorder/schema";
 import type { SectionAdminActionPayload } from "@/lib/sections/schema";
@@ -889,31 +893,13 @@ export interface CreateOrderEdgeResult {
   error?: string;
 }
 
-export function generateSecureOrderCode(): string {
-  const date = new Date();
-  const yy = String(date.getFullYear()).slice(-2);
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const chars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-  let randomPart = "";
-  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
-    const bytes = new Uint8Array(10);
-    crypto.getRandomValues(bytes);
-    for (let i = 0; i < 10; i++) {
-      randomPart += chars[bytes[i] % chars.length];
-    }
-  } else {
-    for (let i = 0; i < 10; i++) {
-      randomPart += chars[Math.floor(Math.random() * chars.length)];
-    }
-  }
-  return `SB-${yy}${mm}-${randomPart}`;
-}
+export { generateSecureOrderCode };
 
 export function buildResilientCodOrder(
   input: CreateOrderEdgeInput
 ): Order & { payableNow: number } {
   const orderCode = generateSecureOrderCode();
-  const orderId = `order-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const orderId = `order-${Date.now()}-${generateSecureRandomHex(4)}`;
   const now = new Date().toISOString();
 
   let subtotal = 0;
@@ -925,7 +911,7 @@ export function buildResilientCodOrder(
     subtotal += lineTotal;
 
     return {
-      id: `item-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      id: `item-${Date.now()}-${idx}-${generateSecureRandomHex(3)}`,
       orderId,
       productId: item.productId,
       variantId: item.variantId,
@@ -1018,7 +1004,7 @@ export function buildResilientCodOrder(
   try {
     const supabase = getSupabaseClient();
     if (supabase) {
-      const messageId = `msg_cod_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const messageId = `msg_cod_${Date.now()}_${generateSecureRandomHex(4)}`;
       const payload = {
         id: messageId,
         name: order.customerName,
