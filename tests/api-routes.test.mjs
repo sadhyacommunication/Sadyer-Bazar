@@ -16,8 +16,10 @@ import {
 } from "../functions/api/payment/_lib/nagadCrypto";
 import { onRequestPost as createOrderPost } from "../functions/api/orders/create";
 import { onRequestPost as trackOrderPost } from "../functions/api/orders/track";
+import { onRequestPost as orderComplaintPost } from "../functions/api/orders/complaint";
 import { onRequestPost as adminActionPost } from "../functions/api/admin/action";
 import { onRequestPost as adminKycUrlPost } from "../functions/api/admin/source-kyc-url";
+import { onRequestPost as adminPrivateMediaPost } from "../functions/api/admin/private-media-url";
 import { onRequestPost as sourceUploadUrlPost } from "../functions/api/source/upload-url";
 import { onRequestPost as sourceActionPost } from "../functions/api/source/action";
 import { onRequestPost as sourceAuthGuardPost } from "../functions/api/source/auth-guard";
@@ -965,6 +967,186 @@ function makeServiceRoleJwt() {
   }
 
   console.log("  ✓ Gate 1C (S7/S8): 12-char tracking, QR V5 (37x37), pending & Moderator payout/hold locks passed");
+}
+
+// ---------------------------------------------------------------------------
+// 14. Phase 2 (S8): 3D Complaint Rate Limits, Moderator RBAC & Deactivated Staff Lock
+// ---------------------------------------------------------------------------
+{
+  const devEnv = {
+    APP_ENV: "development",
+    PAYMENT_MODE: "sandbox",
+    NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
+    SUPABASE_SERVICE_ROLE_KEY: makeServiceRoleJwt(),
+  };
+  const modUid = "77777777-7777-4777-8777-777777777777";
+  const sampleUuid = "88888888-8888-4888-8888-888888888888";
+
+  const origFetch = globalThis.fetch;
+  try {
+    // 14a. POST /api/orders/complaint enforces Dimension 2 (per-Order-Code) & Dimension 3 (per-Phone) fail-closed rate limits
+    const buckets = [];
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/rest/v1/rpc/rate_limit_hit")) {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        buckets.push(body.p_bucket);
+        if (String(body.p_bucket).startsWith("orders-complaint-phone:")) {
+          return new Response(JSON.stringify({ allowed: false, retryAfter: 1800 }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ allowed: true, retryAfter: 0 }), { status: 200 });
+      }
+      if (url.endsWith("/rest/v1/rpc/customer_verify_complaint_target")) {
+        return new Response(
+          JSON.stringify({
+            orderId: "ord-1",
+            orderCode: "SB-2612-ABCDEF123456",
+            orderItemId: "oi-1",
+            customerPhone: "01812345678",
+            complaintWindowHours: 48,
+            deadlineAt: new Date(Date.now() + 3600_000).toISOString(),
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response("{}", { status: 200 });
+    };
+
+    const phone429 = await orderComplaintPost({
+      request: new Request("http://localhost:3000/api/orders/complaint", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          step: "submit",
+          orderCode: "SB-2612-ABCDEF123456",
+          phoneLast4: "5678",
+          orderItemId: "oi-1",
+          reason: "Leaking jar",
+        }),
+      }),
+      env: devEnv,
+      data: { requestId: "req-p2-comp", ipHash: "ip" },
+      next: async () => new Response(),
+    });
+    assert.equal(phone429.status, 429, "Dimension 3 per-phone complaint limit must return 429");
+    assert.ok(buckets.some((b) => b.startsWith("orders-complaint-code:")), "Dimension 2 per-order-code bucket must be checked");
+    assert.ok(buckets.some((b) => b.startsWith("orders-complaint-phone:")), "Dimension 3 per-phone bucket must be checked");
+
+    // 14b. Active Moderator blocked (403) on ALL Phase 2 Owner-only endpoints + complaint photo view + order cancel
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: modUid, email: "mod@sadhyerbazar.com" }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/admins")) {
+        return new Response(
+          JSON.stringify([{ user_id: modUid, email: "mod@sadhyerbazar.com", role: "moderator", display_name: "Field Mod", is_active: true }]),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/rest/v1/rpc/admin_list_products_for_pre_review")) {
+        return new Response(JSON.stringify({ counts: { total: 1 }, products: [{ id: "p1", title: "Ghee" }] }), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    };
+
+    for (const body of [
+      { action: "set_order_status", orderId: "ord-1", newStatus: "cancelled" },
+      { action: "mark_order_paid", orderId: "ord-1", amount: 500, reference: "REF12345" },
+      { action: "adjust_order_weight", orderId: "ord-1", adjustment: 50, note: "scale" },
+      { action: "verify_manual_qr_payment", orderId: "ord-1", verificationAction: "verify_confirm" },
+      { action: "marketplace_list_complaints", status: "all" },
+      { action: "marketplace_resolve_complaint", complaintId: sampleUuid, status: "dismissed" },
+      { action: "marketplace_get_profit_report" },
+      { action: "marketplace_get_activity_logs", source: "all" },
+      { action: "marketplace_list_customers", search: "" },
+      { action: "marketplace_toggle_cod_block", phone: "01812345678", block: true },
+      { action: "marketplace_list_team" },
+      { action: "marketplace_manage_moderator", teamAction: "deactivate", targetUserId: sampleUuid },
+    ]) {
+      await assert.rejects(
+        () =>
+          adminActionPost({
+            request: new Request("http://localhost:3000/api/admin/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: "Bearer mod-jwt" },
+              body: JSON.stringify(body),
+            }),
+            env: devEnv,
+            data: { requestId: "req-p2-mod403", ipHash: "ip" },
+            next: async () => new Response(),
+          }),
+        (err) => err instanceof HttpError && err.status === 403,
+        `Moderator must receive 403 on ${body.action}`
+      );
+    }
+
+    // Moderator also blocked (403) on private complaint photo view
+    await assert.rejects(
+      () =>
+        adminPrivateMediaPost({
+          request: new Request("http://localhost:3000/api/admin/private-media-url", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer mod-jwt" },
+            body: JSON.stringify({ purpose: "complaint_view", complaintId: sampleUuid }),
+          }),
+          env: devEnv,
+          data: { requestId: "req-p2-comp-view", ipHash: "ip" },
+          next: async () => new Response(),
+        }),
+      (err) => err instanceof HttpError && err.status === 403,
+      "Moderator must receive 403 on complaint_view"
+    );
+
+    // Active Moderator ALLOWED on scoped pre-review queue
+    const preRes = await adminActionPost({
+      request: new Request("http://localhost:3000/api/admin/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer mod-jwt" },
+        body: JSON.stringify({ action: "marketplace_list_pre_review_products", status: "all" }),
+      }),
+      env: devEnv,
+      data: { requestId: "req-p2-mod200", ipHash: "ip" },
+      next: async () => new Response(),
+    });
+    assert.equal(preRes.status, 200, "Active Moderator must be allowed on marketplace_list_pre_review_products");
+
+    // 14c. Deactivated Moderator (`is_active: false`) receives 403 on ALL admin endpoints
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: modUid, email: "mod@sadhyerbazar.com" }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/admins")) {
+        return new Response(
+          JSON.stringify([{ user_id: modUid, email: "mod@sadhyerbazar.com", role: "moderator", is_active: false }]),
+          { status: 200 }
+        );
+      }
+      return new Response("{}", { status: 200 });
+    };
+
+    await assert.rejects(
+      () =>
+        adminActionPost({
+          request: new Request("http://localhost:3000/api/admin/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer mod-jwt" },
+            body: JSON.stringify({ action: "admin_get_my_profile" }),
+          }),
+          env: devEnv,
+          data: { requestId: "req-p2-deact", ipHash: "ip" },
+          next: async () => new Response(),
+        }),
+      (err) => err instanceof HttpError && err.status === 403,
+      "Deactivated Moderator must receive 403 immediately"
+    );
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  console.log("  ✓ Phase 2 (S8): 3D complaint rate limits, Moderator RBAC lockdown & deactivated staff guard passed");
 }
 
 console.log("All Edge API & Cryptographic Gateway tests passed!");

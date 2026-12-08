@@ -10,12 +10,23 @@
  * recording `p_actor = admin.userId` in `admin_audit_log`.
  */
 import { z } from "zod";
-import { requireAdmin } from "../../_lib/adminAuth";
+import { requireAdmin, type VerifiedAdmin } from "../../_lib/adminAuth";
 import { Config, loadConfig } from "../../_lib/env";
 import { HttpError, json, readJsonBody } from "../../_lib/http";
-import { deleteStorageObjects, KYC_PRIVATE_BUCKET } from "../../_lib/storageSigner";
+import {
+  deleteStorageObjects,
+  KYC_PRIVATE_BUCKET,
+  QC_PRIVATE_BUCKET,
+  verifyUploadedImageAndHash,
+} from "../../_lib/storageSigner";
 import { rpc, supabaseServiceHeaders } from "../../_lib/supabase";
 import type { PagesContext } from "../../_lib/types";
+
+function assertOwner(admin: VerifiedAdmin, message = "Owner Admin privileges required"): void {
+  if ((admin.role || "owner").toLowerCase() !== "owner") {
+    throw new HttpError(403, "forbidden", message);
+  }
+}
 import {
   heroSettingsInputSchema,
   heroSlideInputSchema,
@@ -197,6 +208,10 @@ const actionSchema = z.discriminatedUnion("action", [
           id: z.string().trim().min(1).max(80),
           sourceSubmissionsEnabled: z.boolean().optional(),
           complaintWindowHours: z.number().int().min(1).max(336).optional(),
+          isPerishable: z.boolean().optional(),
+          requiresAdvancePayment: z.boolean().optional(),
+          defaultMarginType: z.enum(["percent", "flat"]).optional(),
+          defaultMarginValue: z.number().min(0).max(100_000).optional(),
         })
       )
       .max(50)
@@ -212,11 +227,40 @@ const actionSchema = z.discriminatedUnion("action", [
     ids: z.array(z.string().uuid()).max(100).optional(),
   }),
   z.object({
+    action: z.literal("admin_get_my_profile"),
+  }),
+  z.object({
     action: z.literal("marketplace_list_source_products"),
     status: z
-      .enum(["all", "pending_review", "published", "revision_requested", "rejected", "hidden", "out_of_stock"])
+      .enum([
+        "all",
+        "pending_review",
+        "content_approved",
+        "published",
+        "revision_requested",
+        "rejected",
+        "hidden",
+        "out_of_stock",
+      ])
       .optional()
       .default("all"),
+  }),
+  z.object({
+    action: z.literal("marketplace_list_pre_review_products"),
+    status: z
+      .enum(["all", "pending_review", "content_approved", "revision_requested", "published"])
+      .optional()
+      .default("all"),
+  }),
+  z.object({
+    action: z.literal("marketplace_pre_review_product"),
+    productId: z.string().trim().min(1).max(80),
+    reviewAction: z.enum(["approve_content", "request_revision"]),
+    note: z.string().trim().max(600).optional().default(""),
+  }),
+  z.object({
+    action: z.literal("marketplace_list_logistics_orders"),
+    status: z.string().trim().max(40).optional().default("all"),
   }),
   z.object({
     action: z.literal("marketplace_review_source_product"),
@@ -237,6 +281,7 @@ const actionSchema = z.discriminatedUnion("action", [
     collectionStatus: z.enum(["pending_collection", "collected", "qc_rejected", "source_failed"]),
     actualWeightGrams: z.number().int().positive().max(200_000).optional(),
     qcNote: z.string().trim().max(500).optional().default(""),
+    qcPhotoPath: z.string().trim().max(300).nullable().optional(),
   }),
   z.object({
     action: z.literal("marketplace_get_collection_list"),
@@ -268,6 +313,52 @@ const actionSchema = z.discriminatedUnion("action", [
     transactionRef: z.string().trim().min(4).max(80),
     note: z.string().trim().max(500).optional().default(""),
   }),
+  z.object({
+    action: z.literal("marketplace_list_complaints"),
+    status: z
+      .enum(["all", "open", "under_review", "resolved_refund", "resolved_partial", "dismissed"])
+      .optional()
+      .default("all"),
+  }),
+  z.object({
+    action: z.literal("marketplace_resolve_complaint"),
+    complaintId: z.string().uuid(),
+    status: z.enum(["under_review", "resolved_refund", "resolved_partial", "dismissed"]),
+    compensationAmount: z.number().min(0).max(1_000_000).optional().default(0),
+    liabilityParty: z.enum(["sadhyer_bazar", "source", "shared"]).nullable().optional(),
+    adminNote: z.string().trim().max(1000).optional().default(""),
+    payoutAction: z.enum(["none", "place_hold", "release_hold"]).optional().default("none"),
+  }),
+  z.object({
+    action: z.literal("marketplace_get_profit_report"),
+    fromDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    toDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  }),
+  z.object({
+    action: z.literal("marketplace_get_activity_logs"),
+    source: z.enum(["all", "audit", "transition", "security"]).optional().default("all"),
+    limit: z.number().int().min(1).max(250).optional().default(80),
+  }),
+  z.object({
+    action: z.literal("marketplace_list_customers"),
+    search: z.string().trim().max(100).optional().default(""),
+  }),
+  z.object({
+    action: z.literal("marketplace_toggle_cod_block"),
+    phone: z.string().trim().min(10).max(20),
+    block: z.boolean(),
+    reason: z.string().trim().max(300).optional().default(""),
+  }),
+  z.object({
+    action: z.literal("marketplace_list_team"),
+  }),
+  z.object({
+    action: z.literal("marketplace_manage_moderator"),
+    teamAction: z.enum(["upsert_moderator", "deactivate", "reactivate"]),
+    targetUserId: z.string().uuid().nullable().optional(),
+    email: z.string().trim().email().max(180).nullable().optional(),
+    displayName: z.string().trim().max(100).optional().default(""),
+  }),
 ]);
 
 export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
@@ -283,6 +374,9 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
   const d = parsed.data;
   switch (d.action) {
     case "set_order_status": {
+      if (d.newStatus === "cancelled") {
+        assertOwner(admin, "Only Owner Admin can cancel customer orders");
+      }
       const result = await rpc(cfg, "admin_set_order_status", {
         p_order_id: d.orderId,
         p_new_status: d.newStatus,
@@ -291,6 +385,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "mark_order_paid": {
+      assertOwner(admin, "Owner Admin privileges required to mark payments received");
       const result = await rpc(cfg, "admin_mark_order_paid", {
         p_order_id: d.orderId,
         p_amount: d.amount,
@@ -309,6 +404,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "adjust_order_weight": {
+      assertOwner(admin, "Owner Admin privileges required to adjust order billing");
       const result = await rpc(cfg, "admin_adjust_order_weight", {
         p_order_id: d.orderId,
         p_adjustment: d.adjustment,
@@ -329,6 +425,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "resolve_attempt": {
+      assertOwner(admin, "Owner Admin privileges required to resolve payment attempts");
       await rpc(cfg, "admin_resolve_attempt", {
         p_attempt_id: d.attemptId,
         p_resolution: d.resolution,
@@ -338,6 +435,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true });
     }
     case "verify_manual_qr_payment": {
+      assertOwner(admin, "Owner Admin privileges required to verify QR payments");
       const result = await rpc(cfg, "admin_verify_manual_qr_payment", {
         p_order_id: d.orderId,
         p_action: d.verificationAction,
@@ -347,6 +445,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "sync_resilient_order": {
+      assertOwner(admin, "Owner Admin privileges required to sync resilient orders");
       const result = await rpc(cfg, "admin_sync_resilient_order", {
         p_actor: admin.userId,
         p_order: d.order,
@@ -354,6 +453,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "hero_save_slide": {
+      assertOwner(admin, "Owner Admin privileges required for CMS edits");
       const result = await rpc<{ slide: unknown; orphanedImageUrl?: string | null }>(
         cfg,
         "admin_hero_save_slide",
@@ -368,6 +468,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "hero_delete_slide": {
+      assertOwner(admin, "Owner Admin privileges required for CMS edits");
       const result = await rpc<{ deleted: boolean; orphanedImageUrl?: string | null }>(
         cfg,
         "admin_hero_delete_slide",
@@ -382,6 +483,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "hero_reorder": {
+      assertOwner(admin, "Owner Admin privileges required for CMS edits");
       const result = await rpc(cfg, "admin_hero_reorder", {
         p_actor: admin.userId,
         p_ids: d.ids,
@@ -389,6 +491,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "hero_set_active": {
+      assertOwner(admin, "Owner Admin privileges required for CMS edits");
       const result = await rpc(cfg, "admin_hero_set_active", {
         p_actor: admin.userId,
         p_id: d.id,
@@ -397,6 +500,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "hero_save_settings": {
+      assertOwner(admin, "Owner Admin privileges required for CMS edits");
       const result = await rpc(cfg, "admin_hero_save_settings", {
         p_actor: admin.userId,
         p_settings: d.settings,
@@ -404,6 +508,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "hero_reset_defaults": {
+      assertOwner(admin, "Owner Admin privileges required for CMS edits");
       const result = await rpc<{ reset: boolean; orphanedImageUrls?: string[] }>(
         cfg,
         "admin_hero_reset_defaults",
@@ -419,6 +524,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "preorder_save_settings": {
+      assertOwner(admin, "Owner Admin privileges required for Pre-Order CMS");
       const result = await rpc(cfg, "admin_preorder_save_settings", {
         p_actor: admin.userId,
         p_settings: d.settings,
@@ -426,6 +532,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "preorder_sync_product_dates": {
+      assertOwner(admin, "Owner Admin privileges required for Pre-Order CMS");
       const result = await rpc(cfg, "admin_preorder_sync_product_dates", {
         p_actor: admin.userId,
         p_cutoff: d.cutoffTime,
@@ -435,12 +542,14 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "preorder_reset_batch_booked": {
+      assertOwner(admin, "Owner Admin privileges required for Pre-Order CMS");
       const result = await rpc(cfg, "admin_preorder_reset_batch_booked", {
         p_actor: admin.userId,
       });
       return json({ success: true, result });
     }
     case "section_save_slide": {
+      assertOwner(admin, "Owner Admin privileges required for Section CMS");
       const result = await rpc<{ slide: unknown; orphanedImageUrl?: string | null }>(
         cfg,
         "admin_section_save_slide",
@@ -455,6 +564,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "section_delete_slide": {
+      assertOwner(admin, "Owner Admin privileges required for Section CMS");
       const result = await rpc<{ deleted: boolean; orphanedImageUrl?: string | null }>(
         cfg,
         "admin_section_delete_slide",
@@ -469,6 +579,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "section_reorder": {
+      assertOwner(admin, "Owner Admin privileges required for Section CMS");
       const result = await rpc(cfg, "admin_section_reorder", {
         p_actor: admin.userId,
         p_section_id: d.sectionId,
@@ -477,6 +588,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "section_set_active": {
+      assertOwner(admin, "Owner Admin privileges required for Section CMS");
       const result = await rpc(cfg, "admin_section_set_active", {
         p_actor: admin.userId,
         p_id: d.id,
@@ -485,6 +597,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "section_save_settings": {
+      assertOwner(admin, "Owner Admin privileges required for Section CMS");
       const result = await rpc(cfg, "admin_section_save_settings", {
         p_actor: admin.userId,
         p_settings: d.settings,
@@ -492,6 +605,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "section_reset_defaults": {
+      assertOwner(admin, "Owner Admin privileges required for Section CMS");
       const result = await rpc<{ reset: boolean; orphanedImageUrls?: string[] }>(
         cfg,
         "admin_section_reset_defaults",
@@ -646,6 +760,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       const counts = {
         total: rows.length,
         pendingReview: rows.filter((r) => r.approval_status === "pending_review").length,
+        contentApproved: rows.filter((r) => r.approval_status === "content_approved").length,
         published: rows.filter((r) => r.approval_status === "published").length,
         revisionRequested: rows.filter((r) => r.approval_status === "revision_requested").length,
         rejected: rows.filter((r) => r.approval_status === "rejected").length,
@@ -786,13 +901,137 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "update_item_collection": {
+      let verifiedQcPath: string | null = null;
+      if (d.qcPhotoPath && d.qcPhotoPath.trim()) {
+        const clean = d.qcPhotoPath.trim().replace(/^\/+/, "");
+        if (
+          !clean.startsWith("qc/") ||
+          clean.includes("..") ||
+          clean.includes("\\") ||
+          !/^qc\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/i.test(clean)
+        ) {
+          throw new HttpError(400, "invalid_storage_path", "Invalid QC photo path");
+        }
+        await verifyUploadedImageAndHash(cfg, QC_PRIVATE_BUCKET, clean, 5 * 1024 * 1024);
+        verifiedQcPath = clean;
+      }
       const result = await rpc(cfg, "admin_update_item_collection", {
         p_order_item_id: d.orderItemId,
         p_status: d.collectionStatus,
         p_actor: admin.userId,
         p_actual_weight_grams: d.actualWeightGrams ?? null,
         p_qc_note: d.qcNote,
-        p_qc_photo_path: null,
+        p_qc_photo_path: verifiedQcPath,
+      });
+      return json({ success: true, result });
+    }
+    case "admin_get_my_profile": {
+      return json({
+        success: true,
+        result: {
+          userId: admin.userId,
+          email: admin.email,
+          role: (admin.role || "owner").toLowerCase(),
+          displayName: admin.displayName || "",
+          isActive: admin.isActive !== false,
+        },
+      });
+    }
+    case "marketplace_list_pre_review_products": {
+      const result = await rpc(cfg, "admin_list_products_for_pre_review", {
+        p_actor: admin.userId,
+        p_status: d.status === "all" ? null : d.status,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_pre_review_product": {
+      const result = await rpc(cfg, "admin_pre_review_product", {
+        p_actor: admin.userId,
+        p_product_id: d.productId,
+        p_action: d.reviewAction,
+        p_note: d.note,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_list_logistics_orders": {
+      const result = await rpc(cfg, "admin_list_orders_for_logistics", {
+        p_actor: admin.userId,
+        p_status: d.status === "all" ? null : d.status,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_list_complaints": {
+      assertOwner(admin, "Owner Admin privileges required to view customer complaints");
+      const result = await rpc(cfg, "admin_list_complaints", {
+        p_actor: admin.userId,
+        p_status: d.status === "all" ? null : d.status,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_resolve_complaint": {
+      assertOwner(admin, "Owner Admin privileges required to resolve customer complaints");
+      const result = await rpc(cfg, "admin_resolve_complaint", {
+        p_actor: admin.userId,
+        p_complaint_id: d.complaintId,
+        p_status: d.status,
+        p_compensation_amount: d.compensationAmount,
+        p_liability_party: d.liabilityParty ?? null,
+        p_admin_note: d.adminNote,
+        p_payout_action: d.payoutAction,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_get_profit_report": {
+      assertOwner(admin, "Owner Admin privileges required to view profit reports");
+      const result = await rpc(cfg, "admin_get_profit_report", {
+        p_actor: admin.userId,
+        p_from_date: d.fromDate ?? null,
+        p_to_date: d.toDate ?? null,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_get_activity_logs": {
+      assertOwner(admin, "Owner Admin privileges required to view activity logs");
+      const result = await rpc(cfg, "admin_get_activity_logs", {
+        p_actor: admin.userId,
+        p_source: d.source,
+        p_limit: d.limit,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_list_customers": {
+      assertOwner(admin, "Owner Admin privileges required to view customer COD risk list");
+      const result = await rpc(cfg, "admin_list_customers_cod_risk", {
+        p_actor: admin.userId,
+        p_search: d.search,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_toggle_cod_block": {
+      assertOwner(admin, "Owner Admin privileges required to manage COD blocklist");
+      const result = await rpc(cfg, "admin_toggle_cod_block", {
+        p_actor: admin.userId,
+        p_phone: d.phone,
+        p_block: d.block,
+        p_reason: d.reason,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_list_team": {
+      assertOwner(admin, "Owner Admin privileges required to view team roster");
+      const result = await rpc(cfg, "admin_list_team", {
+        p_actor: admin.userId,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_manage_moderator": {
+      assertOwner(admin, "Owner Admin privileges required to manage team moderators");
+      const result = await rpc(cfg, "admin_manage_moderator", {
+        p_actor: admin.userId,
+        p_action: d.teamAction,
+        p_target_user_id: d.targetUserId ?? null,
+        p_email: d.email ?? null,
+        p_display_name: d.displayName,
       });
       return json({ success: true, result });
     }

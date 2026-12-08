@@ -13,6 +13,8 @@ import { HttpError } from "./http";
 import { supabaseServiceHeaders } from "./supabase";
 
 export const KYC_PRIVATE_BUCKET = "source-kyc-private";
+export const QC_PRIVATE_BUCKET = "order-qc-private";
+export const COMPLAINTS_PRIVATE_BUCKET = "order-complaints-private";
 export const PUBLIC_MEDIA_BUCKET = "site-media";
 
 export const ALLOWED_IMAGE_MIMES = new Set([
@@ -77,10 +79,10 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Validates an object path is strictly scoped to `<prefix>/<userId>/<filename>` without traversal. */
-export function assertScopedObjectPath(path: string, prefix: string, userId: string): string {
+/** Validates an object path is strictly scoped to `<prefix>/<scopeId>/<filename>` without traversal. */
+export function assertScopedObjectPath(path: string, prefix: string, scopeId: string): string {
   const clean = path.trim().replace(/^\/+/, "");
-  const expectedPrefix = `${prefix}/${userId}/`;
+  const expectedPrefix = `${prefix}/${scopeId}/`;
   if (
     !clean.startsWith(expectedPrefix) ||
     clean.includes("..") ||

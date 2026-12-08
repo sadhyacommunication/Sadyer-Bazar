@@ -91,6 +91,11 @@ const sourceActionSchema = z.discriminatedUnion("action", [
     action: z.literal("get_my_earnings"),
   }),
   z.object({
+    action: z.literal("restock_product"),
+    productId: z.string().trim().min(1).max(80),
+    variantStocks: z.record(z.number().int().min(0).max(100_000)),
+  }),
+  z.object({
     action: z.literal("upsert_product"),
     productId: z.string().trim().max(80).optional(),
     categoryId: z.string().trim().min(1).max(80),
@@ -408,6 +413,18 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       })),
     });
 
+    return json({ success: true, result: res });
+  }
+
+  if (payload.action === "restock_product") {
+    if (Object.keys(payload.variantStocks).length === 0) {
+      throw new HttpError(422, "validation_failed", "Provide at least one variant stock quantity");
+    }
+    const res = await rpc<Record<string, unknown>>(cfg, "source_restock_product", {
+      p_user_id: user.userId,
+      p_product_id: payload.productId,
+      p_variant_stocks: payload.variantStocks,
+    });
     return json({ success: true, result: res });
   }
 

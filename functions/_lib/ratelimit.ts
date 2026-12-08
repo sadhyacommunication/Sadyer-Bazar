@@ -24,6 +24,7 @@ export const RATE_RULES: readonly RateRule[] = [
   { id: "orders-create", test: /^\/api\/orders\/create\/?$/, limit: 6, windowSec: 600, failClosed: true },
   { id: "orders-quote", test: /^\/api\/orders\/quote\/?$/, limit: 60, windowSec: 60, failClosed: false },
   { id: "orders-track", test: /^\/api\/orders\/track\/?$/, limit: 20, windowSec: 600, failClosed: true },
+  { id: "orders-complaint", test: /^\/api\/orders\/complaint\/?$/, limit: 6, windowSec: 3600, failClosed: true },
   { id: "coupons", test: /^\/api\/coupons\//, limit: 20, windowSec: 600, failClosed: true },
   { id: "reviews", test: /^\/api\/reviews\//, limit: 10, windowSec: 600, failClosed: true },
   { id: "pay-create", test: /^\/api\/payment\/(bkash|nagad)\/create\/?$/, limit: 10, windowSec: 600, failClosed: true },
@@ -31,8 +32,9 @@ export const RATE_RULES: readonly RateRule[] = [
   { id: "source-register", test: /^\/api\/source\/register\/?$/, limit: 3, windowSec: 3600, failClosed: true },
   { id: "source-auth-guard", test: /^\/api\/source\/auth-guard\/?$/, limit: 30, windowSec: 600, failClosed: true },
   { id: "source-upload-url", test: /^\/api\/source\/upload-url\/?$/, limit: 30, windowSec: 600, failClosed: true },
-  { id: "source-action", test: /^\/api\/source\/action\/?$/, limit: 60, windowSec: 60, failClosed: true },
-  { id: "admin-kyc-url", test: /^\/api\/admin\/source-kyc-url\/?$/, limit: 30, windowSec: 60, failClosed: true },
+  { id: "source-action", test: /^\/api\/source\/action\/?$/, limit: 60, windowSec: 600, failClosed: true },
+  { id: "admin-kyc-url", test: /^\/api\/admin\/source-kyc-url\/?$/, limit: 30, windowSec: 600, failClosed: true },
+  { id: "admin-private-media", test: /^\/api\/admin\/private-media-url\/?$/, limit: 60, windowSec: 600, failClosed: true },
   { id: "admin", test: /^\/api\/admin\//, limit: 120, windowSec: 60, failClosed: true },
   { id: "api-default", test: /^\/api\//, limit: 120, windowSec: 60, failClosed: false },
 ];
@@ -46,6 +48,28 @@ export const ORDER_TRACK_CODE_RULE: RateRule = {
   test: /^\/api\/orders\/track\/?$/,
   limit: 10,
   windowSec: 600,
+  failClosed: true,
+};
+
+/**
+ * 3D fail-closed complaint rate limits (Phase 2):
+ *   1. Per-IP (middleware `orders-complaint`)
+ *   2. Per-Order-Code (`orders-complaint-code`)
+ *   3. Per-Customer-Phone (`orders-complaint-phone`)
+ */
+export const ORDER_COMPLAINT_CODE_RULE: RateRule = {
+  id: "orders-complaint-code",
+  test: /^\/api\/orders\/complaint\/?$/,
+  limit: 5,
+  windowSec: 3600,
+  failClosed: true,
+};
+
+export const ORDER_COMPLAINT_PHONE_RULE: RateRule = {
+  id: "orders-complaint-phone",
+  test: /^\/api\/orders\/complaint\/?$/,
+  limit: 5,
+  windowSec: 3600,
   failClosed: true,
 };
 

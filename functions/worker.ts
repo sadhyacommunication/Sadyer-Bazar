@@ -13,7 +13,9 @@ import type { PagesContext } from "./_lib/types";
 import { onRequest as apiMiddleware } from "./api/_middleware";
 
 import { onRequestPost as adminActionPost } from "./api/admin/action";
+import { onRequestPost as adminPrivateMediaUrlPost } from "./api/admin/private-media-url";
 import { onRequestPost as adminSourceKycUrlPost } from "./api/admin/source-kyc-url";
+import { onRequestPost as ordersComplaintPost } from "./api/orders/complaint";
 import { onRequestPost as ordersCreatePost } from "./api/orders/create";
 import { onRequestPost as ordersQuotePost } from "./api/orders/quote";
 import { onRequestPost as ordersTrackPost } from "./api/orders/track";
@@ -43,9 +45,11 @@ const POST_ROUTES: Record<string, RouteHandler> = {
   "/api/orders/quote": ordersQuotePost,
   "/api/orders/create": ordersCreatePost,
   "/api/orders/track": ordersTrackPost,
+  "/api/orders/complaint": ordersComplaintPost,
   "/api/reviews/submit": reviewsSubmitPost,
   "/api/admin/action": adminActionPost,
   "/api/admin/source-kyc-url": adminSourceKycUrlPost,
+  "/api/admin/private-media-url": adminPrivateMediaUrlPost,
   "/api/source/register": sourceRegisterPost,
   "/api/source/auth-guard": sourceAuthGuardPost,
   "/api/source/upload-url": sourceUploadUrlPost,
