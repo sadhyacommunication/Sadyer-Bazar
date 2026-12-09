@@ -17,9 +17,10 @@
     "test:marketplace-17b": "node tests/marketplace-17b.test.mjs",
     "test:marketplace-17c": "node tests/marketplace-17c.test.mjs",
     "test:marketplace-17d": "node tests/marketplace-17d.test.mjs",
+    "test:marketplace-17e": "node tests/marketplace-17e.test.mjs",
     "test:edge": "tsx tests/middleware.test.mjs",
     "test:api": "tsx tests/api-routes.test.mjs",
-    "test": "npm run test:db && npm run test:marketplace-17a && npm run test:marketplace-17b && npm run test:marketplace-17c && npm run test:marketplace-17d && npm run test:edge && npm run test:api"
+    "test": "npm run test:db && npm run test:marketplace-17a && npm run test:marketplace-17b && npm run test:marketplace-17c && npm run test:marketplace-17d && npm run test:marketplace-17e && npm run test:edge && npm run test:api"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
