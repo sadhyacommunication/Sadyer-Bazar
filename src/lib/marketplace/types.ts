@@ -13,6 +13,17 @@ export interface VerificationChecklist {
   field_visit_notes: string;
 }
 
+export interface AssignedCollectionHub {
+  id: string;
+  name: string;
+  nameBn: string;
+  district: string;
+  upazila: string;
+  address: string;
+  managerName: string;
+  managerPhone: string;
+}
+
 export interface SourceStatusResponse {
   registered: boolean;
   id?: string;
@@ -42,6 +53,9 @@ export interface SourceStatusResponse {
   payoutBranchName?: string;
   payoutAccountUpdatedAt?: string | null;
   authCollisionFlag?: boolean;
+  selfDeliveryEnabled?: boolean;
+  collectionHubId?: string | null;
+  collectionHub?: AssignedCollectionHub | null;
   unreadNotifications?: number;
   approvedAt?: string | null;
   createdAt?: string;
@@ -80,6 +94,10 @@ export interface AdminSourceRecord {
   rejectionReason: string;
   failedFulfillmentCount: number;
   authCollisionFlag: boolean;
+  collectionHubId?: string | null;
+  collectionHubName?: string | null;
+  collectionHubDistrict?: string | null;
+  selfDeliveryEnabled?: boolean;
   termsAcceptedAt: string;
   termsVersion: string;
   reviewedAt: string | null;
@@ -170,6 +188,9 @@ export interface PublicSourceProfile {
   bio: string;
   bioBn: string;
   approvedAt: string | null;
+  avgRating?: number;
+  reviewCount?: number;
+  verifiedDeliveries?: number;
 }
 
 export interface PilotCategoryOption {
@@ -258,6 +279,8 @@ export interface AdminSourceProductItem {
   qualityNotesBn: string;
   availabilityType: "ready_now" | "coming_soon";
   availableFromDate: string | null;
+  sourcePreorderEnabled?: boolean;
+  sourcePreorderAdvancePercent?: number | null;
   productSpecs: Record<string, string>;
   adminReviewNote: string;
   submittedAt: string | null;
@@ -325,6 +348,9 @@ export interface SourceOrderPrepItem {
   collectedAt: string | null;
   qcNote: string;
   estimatedPickupWindow: string;
+  dispatchMode?: "hub_pickup" | "source_self_delivery";
+  sourceDispatchNote?: string;
+  sourceDispatchedAt?: string | null;
 }
 
 export interface SourceEarningsSummary {
@@ -505,6 +531,8 @@ export interface ModeratorPreReviewProduct {
   qualityNotesBn: string;
   availabilityType: "ready_now" | "coming_soon";
   availableFromDate: string | null;
+  sourcePreorderEnabled?: boolean;
+  sourcePreorderAdvancePercent?: number | null;
   productSpecs: Record<string, string>;
   adminReviewNote: string;
   submittedAt: string | null;
@@ -684,4 +712,124 @@ export interface AdminTeamMember {
   displayName: string;
   isActive: boolean;
   createdAt: string;
+}
+
+export interface SourceMonthlyStatement {
+  period: {
+    year: number;
+    month: number;
+    label: string;
+    startAt: string;
+    endAt: string;
+  };
+  source: {
+    id: string;
+    fullName: string;
+    fullNameBn: string;
+    businessName: string;
+    businessNameBn: string;
+    district: string;
+    payoutChannel: "bkash" | "nagad" | "bank" | null;
+    payoutAccountNumber: string;
+    payoutAccountName: string;
+  };
+  summary: {
+    totalOrders: number;
+    totalUnits: number;
+    totalEarned: number;
+    totalPaidInMonth: number;
+    readyForPayout: number;
+    inWindow: number;
+    onHold: number;
+    pendingDelivery: number;
+    voidedAmount: number;
+  };
+  items: Array<{
+    payoutItemId: string;
+    orderCode: string;
+    createdAt: string;
+    deliveredAt: string | null;
+    orderStatus: string;
+    productTitle: string;
+    productTitleBn: string;
+    variantLabel: string;
+    quantity: number;
+    sourceUnitPrice: number;
+    amount: number;
+    status: PayoutItemStatus;
+    effectiveStatus: PayoutItemStatus;
+    eligibleAt: string | null;
+    holdReason: string;
+    payoutTrxRef: string | null;
+    paidAt: string | null;
+  }>;
+  payouts: Array<{
+    id: string;
+    paidAt: string;
+    channel: "bkash" | "nagad" | "bank";
+    accountNumber: string;
+    accountName: string;
+    transactionRef: string;
+    totalAmount: number;
+    note: string;
+    itemCount: number;
+  }>;
+}
+
+export interface CollectionHubRecord {
+  id: string;
+  name: string;
+  nameBn: string;
+  district: string;
+  upazila: string;
+  address: string;
+  managerName: string;
+  managerPhone: string;
+  isActive: boolean;
+  assignedSourceCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CourierProvider = "steadfast" | "pathao" | "redx" | "manual";
+
+export interface CourierProviderCapabilities {
+  steadfast: "live" | "manual_ready";
+  pathao: "live" | "manual_ready";
+  redx: "live" | "manual_ready";
+  manual: "ready";
+}
+
+export interface CourierConsignmentRecord {
+  id: string;
+  orderId: string;
+  orderCode: string;
+  provider: CourierProvider;
+  consignmentId: string;
+  trackingCode: string;
+  status: string;
+  codAmount: number | null;
+  recipientDistrict: string;
+  createdAt: string;
+  mode?: "live" | "manual_ready";
+}
+
+export interface PayoutDisbursementJobRecord {
+  id: string;
+  payoutId: string | null;
+  sourceId: string;
+  sourceName: string;
+  provider: "bkash_b2c" | "nagad_disburse" | "manual";
+  amount: number;
+  accountNumber: string;
+  status: "queued" | "submitted" | "succeeded" | "failed";
+  externalRef: string;
+  errorMessage: string;
+  createdAt: string;
+}
+
+export interface PayoutAutomationCapabilities {
+  bkashB2c: "live" | "manual_mode";
+  nagadDisburse: "live" | "manual_mode";
+  manualLedger: "active";
 }

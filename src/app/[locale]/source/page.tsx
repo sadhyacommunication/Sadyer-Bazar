@@ -587,7 +587,7 @@ export default function SourcePortalPage() {
               </button>
             </div>
 
-            {suspendedView === "earnings" ? <SourceEarningsTab /> : <SourceOrdersTab />}
+            {suspendedView === "earnings" ? <SourceEarningsTab /> : <SourceOrdersTab profile={profile} />}
           </div>
         )}
 
@@ -703,7 +703,7 @@ export default function SourcePortalPage() {
             {activeTab === "products" && <SourceProductsTab profile={profile} />}
 
             {/* Tab 2: Order Prep Queue */}
-            {activeTab === "orders" && <SourceOrdersTab />}
+            {activeTab === "orders" && <SourceOrdersTab profile={profile} />}
 
             {/* Tab 3: Earnings & Payout Ledger */}
             {activeTab === "earnings" && <SourceEarningsTab />}

@@ -137,6 +137,8 @@ export interface Product {
   qualityNotesBn?: string;
   availabilityType?: "ready_now" | "coming_soon";
   availableFromDate?: string;
+  sourcePreorderEnabled?: boolean;
+  sourcePreorderAdvancePercent?: number;
   productSpecs?: Record<string, string>;
   createdAt: string;
 }

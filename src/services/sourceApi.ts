@@ -21,14 +21,20 @@ import type {
   AdminTeamMember,
   AdminUserProfile,
   CategoryMarketplaceFlag,
+  CollectionHubRecord,
   CollectionStatus,
   ComplaintLiabilityParty,
   ComplaintStatus,
+  CourierConsignmentRecord,
+  CourierProvider,
+  CourierProviderCapabilities,
   CustomerCodRiskRow,
   InAppNotification,
   MarketplaceSettingsData,
   ModeratorLogisticsOrder,
   ModeratorPreReviewProduct,
+  PayoutAutomationCapabilities,
+  PayoutDisbursementJobRecord,
   PayoutItemStatus,
   PilotCategoryOption,
   ProductApprovalStatus,
@@ -36,6 +42,7 @@ import type {
   ProfitReportResponse,
   PublicSourceProfile,
   SourceEarningsSummary,
+  SourceMonthlyStatement,
   SourceOrderPrepItem,
   SourceProductItem,
   SourceStatus,
@@ -458,19 +465,41 @@ export async function adminReviewSourceProduct(input: {
   }>("/api/admin/action", { action: "marketplace_review_source_product", ...input }, true);
 }
 
-/** Public-safe lookup of all approved village sources (`public.public_source_profiles`). */
+/** Public-safe lookup of all approved village sources (`public.public_source_profiles` + trust stats). */
 export async function fetchPublicSourceProfiles(): Promise<PublicSourceProfile[]> {
   const supabase = getSupabaseClient();
   if (!supabase) return [];
   try {
-    const { data, error } = await supabase
-      .from("public_source_profiles")
-      .select(PUBLIC_SOURCE_PROFILE_COLUMNS)
-      .order("approved_at", { ascending: false });
-    if (error || !Array.isArray(data)) return [];
-    return data.map((r) =>
-      mapPublicSourceProfileFromRow(r as unknown as Record<string, unknown>)
-    );
+    const [profRes, trustRes] = await Promise.all([
+      supabase
+        .from("public_source_profiles")
+        .select(PUBLIC_SOURCE_PROFILE_COLUMNS)
+        .order("approved_at", { ascending: false }),
+      supabase
+        .from("public_source_trust_stats")
+        .select("source_id, avg_rating, review_count, verified_deliveries"),
+    ]);
+    if (profRes.error || !Array.isArray(profRes.data)) return [];
+    const trustMap = new Map<
+      string,
+      { avgRating: number; reviewCount: number; verifiedDeliveries: number }
+    >();
+    if (!trustRes.error && Array.isArray(trustRes.data)) {
+      for (const row of trustRes.data as Array<Record<string, unknown>>) {
+        const sid = String(row.source_id ?? "");
+        if (!sid) continue;
+        trustMap.set(sid, {
+          avgRating: Number(row.avg_rating ?? 0),
+          reviewCount: Number(row.review_count ?? 0),
+          verifiedDeliveries: Number(row.verified_deliveries ?? 0),
+        });
+      }
+    }
+    return profRes.data.map((r) => {
+      const base = mapPublicSourceProfileFromRow(r as unknown as Record<string, unknown>);
+      const trust = trustMap.get(base.id);
+      return trust ? { ...base, ...trust } : base;
+    });
   } catch {
     return [];
   }
@@ -485,13 +514,32 @@ export async function fetchPublicSourceProfileBySlug(
   const supabase = getSupabaseClient();
   if (!supabase) return null;
   try {
-    const { data, error } = await supabase
-      .from("public_source_profiles")
-      .select(PUBLIC_SOURCE_PROFILE_COLUMNS)
-      .eq("slug", clean)
-      .maybeSingle();
-    if (error || !data) return null;
-    return mapPublicSourceProfileFromRow(data as unknown as Record<string, unknown>);
+    const [profRes, trustRes] = await Promise.all([
+      supabase
+        .from("public_source_profiles")
+        .select(PUBLIC_SOURCE_PROFILE_COLUMNS)
+        .eq("slug", clean)
+        .maybeSingle(),
+      supabase
+        .from("public_source_trust_stats")
+        .select("source_id, avg_rating, review_count, verified_deliveries")
+        .eq("slug", clean)
+        .maybeSingle(),
+    ]);
+    if (profRes.error || !profRes.data) return null;
+    const base = mapPublicSourceProfileFromRow(
+      profRes.data as unknown as Record<string, unknown>
+    );
+    if (!trustRes.error && trustRes.data) {
+      const t = trustRes.data as Record<string, unknown>;
+      return {
+        ...base,
+        avgRating: Number(t.avg_rating ?? 0),
+        reviewCount: Number(t.review_count ?? 0),
+        verifiedDeliveries: Number(t.verified_deliveries ?? 0),
+      };
+    }
+    return base;
   } catch {
     return null;
   }
@@ -851,6 +899,156 @@ export async function adminManageModerator(input: {
   return postJson<{ success: boolean; result: Record<string, unknown> }>(
     "/api/admin/action",
     { action: "marketplace_manage_moderator", ...input },
+    true
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3: Monthly Statements, Self-Delivery, Hubs, Couriers & Source Pre-Orders
+// ---------------------------------------------------------------------------
+
+export async function fetchSourceMonthlyStatement(year?: number, month?: number) {
+  return postJson<{
+    success: boolean;
+    result: SourceMonthlyStatement;
+  }>(
+    "/api/source/action",
+    {
+      action: "get_monthly_statement",
+      ...(year ? { year } : {}),
+      ...(month ? { month } : {}),
+    },
+    true
+  );
+}
+
+export async function sourceMarkSelfDispatched(
+  orderItemId: string,
+  dispatchNote = ""
+) {
+  return postJson<{
+    success: boolean;
+    result: {
+      orderItemId: string;
+      orderCode: string;
+      dispatchMode: "source_self_delivery";
+      sourceDispatchNote: string;
+      sourceDispatchedAt: string;
+    };
+  }>(
+    "/api/source/action",
+    { action: "mark_self_dispatched", orderItemId, dispatchNote },
+    true
+  );
+}
+
+export async function adminToggleSourcePreorder(input: {
+  productId: string;
+  enabled: boolean;
+  advancePercent?: number | null;
+}) {
+  return postJson<{
+    success: boolean;
+    result: {
+      productId: string;
+      sourcePreorderEnabled: boolean;
+      sourcePreorderAdvancePercent: number | null;
+    };
+  }>(
+    "/api/admin/action",
+    { action: "marketplace_toggle_source_preorder", ...input },
+    true
+  );
+}
+
+export async function adminListCollectionHubs() {
+  return postJson<{
+    success: boolean;
+    result: { hubs: CollectionHubRecord[] };
+  }>("/api/admin/action", { action: "marketplace_list_collection_hubs" }, true);
+}
+
+export async function adminUpsertCollectionHub(input: {
+  hubId?: string | null;
+  name: string;
+  nameBn?: string;
+  district: string;
+  upazila?: string;
+  address?: string;
+  managerName?: string;
+  managerPhone?: string;
+  isActive?: boolean;
+}) {
+  return postJson<{
+    success: boolean;
+    result: CollectionHubRecord;
+  }>(
+    "/api/admin/action",
+    { action: "marketplace_upsert_collection_hub", ...input },
+    true
+  );
+}
+
+export async function adminAssignSourceLogistics(input: {
+  sourceId: string;
+  hubId: string | null;
+  selfDeliveryEnabled: boolean;
+}) {
+  return postJson<{
+    success: boolean;
+    result: {
+      sourceId: string;
+      collectionHubId: string | null;
+      collectionHubName: string | null;
+      selfDeliveryEnabled: boolean;
+    };
+  }>(
+    "/api/admin/action",
+    { action: "marketplace_assign_source_logistics", ...input },
+    true
+  );
+}
+
+export async function adminCreateCourierConsignment(input: {
+  orderId: string;
+  provider: CourierProvider;
+  manualTrackingCode?: string;
+  note?: string;
+}) {
+  return postJson<{
+    success: boolean;
+    result: CourierConsignmentRecord;
+  }>(
+    "/api/admin/action",
+    { action: "marketplace_create_consignment", ...input },
+    true
+  );
+}
+
+export async function adminListCourierConsignments(limit = 60) {
+  return postJson<{
+    success: boolean;
+    result: {
+      consignments: CourierConsignmentRecord[];
+      providerCapabilities: CourierProviderCapabilities;
+    };
+  }>(
+    "/api/admin/action",
+    { action: "marketplace_list_consignments", limit },
+    true
+  );
+}
+
+export async function adminListDisbursementJobs(limit = 60) {
+  return postJson<{
+    success: boolean;
+    result: {
+      jobs: PayoutDisbursementJobRecord[];
+      capabilities: PayoutAutomationCapabilities;
+    };
+  }>(
+    "/api/admin/action",
+    { action: "marketplace_list_disbursement_jobs", limit },
     true
   );
 }

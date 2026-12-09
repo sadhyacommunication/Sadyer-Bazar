@@ -65,6 +65,9 @@ export const PUBLIC_PRODUCT_COLUMNS: string =
 export const PUBLIC_PRODUCT_MARKETPLACE_COLUMNS: string =
   `${PUBLIC_PRODUCT_COLUMNS}, owner_type, source_id, approval_status, production_address, production_address_bn, quality_notes, quality_notes_bn, availability_type, available_from_date, product_specs`;
 
+export const PUBLIC_PRODUCT_MARKETPLACE_17E_COLUMNS: string =
+  `${PUBLIC_PRODUCT_MARKETPLACE_COLUMNS}, source_preorder_enabled, source_preorder_advance_percent`;
+
 export const PUBLIC_SOURCE_PROFILE_COLUMNS: string =
   "id, slug, full_name, full_name_bn, business_name, business_name_bn, profile_photo_url, village, union_name, upazila, district, bio, bio_bn, approved_at";
 
@@ -331,6 +334,11 @@ function mapProductFromRow(row: Record<string, unknown>): Product {
     availableFromDate: row.available_from_date
       ? String(row.available_from_date)
       : undefined,
+    sourcePreorderEnabled: Boolean(row.source_preorder_enabled),
+    sourcePreorderAdvancePercent:
+      row.source_preorder_advance_percent != null
+        ? Number(row.source_preorder_advance_percent)
+        : undefined,
     productSpecs:
       row.product_specs && typeof row.product_specs === "object"
         ? (row.product_specs as Record<string, string>)
@@ -1921,10 +1929,10 @@ export async function fetchLiveStoreFromSupabase(): Promise<{
       settingsData = baseData as unknown as Record<string, unknown>;
     }
 
-    const [initialProdRes, revRes, catRes, srcProfilesRes, msRes] = await Promise.all([
+    const [initialProdRes, revRes, catRes, srcProfilesRes, srcTrustRes, msRes] = await Promise.all([
       supabase
         .from("products")
-        .select(PUBLIC_PRODUCT_MARKETPLACE_COLUMNS)
+        .select(PUBLIC_PRODUCT_MARKETPLACE_17E_COLUMNS)
         .order("created_at", { ascending: true }),
       supabase
         .from("product_reviews")
@@ -1939,6 +1947,9 @@ export async function fetchLiveStoreFromSupabase(): Promise<{
         .select(PUBLIC_SOURCE_PROFILE_COLUMNS)
         .order("approved_at", { ascending: false }),
       supabase
+        .from("public_source_trust_stats")
+        .select("source_id, slug, avg_rating, review_count, verified_deliveries"),
+      supabase
         .from("marketplace_settings")
         .select("coming_soon_order_mode")
         .eq("id", 1)
@@ -1946,6 +1957,16 @@ export async function fetchLiveStoreFromSupabase(): Promise<{
     ]);
 
     let prodRes = initialProdRes;
+    if (
+      prodRes.error &&
+      /column.*does not exist/i.test(prodRes.error.message ?? "")
+    ) {
+      // Fallback if Migration 17e columns are not yet present
+      prodRes = await supabase
+        .from("products")
+        .select(PUBLIC_PRODUCT_MARKETPLACE_COLUMNS)
+        .order("created_at", { ascending: true });
+    }
     if (
       prodRes.error &&
       /column.*does not exist/i.test(prodRes.error.message ?? "")
@@ -1967,11 +1988,31 @@ export async function fetchLiveStoreFromSupabase(): Promise<{
         .order("created_at", { ascending: true });
     }
 
+    const trustBySourceId = new Map<
+      string,
+      { avgRating: number; reviewCount: number; verifiedDeliveries: number }
+    >();
+    if (!srcTrustRes.error && Array.isArray(srcTrustRes.data)) {
+      for (const row of srcTrustRes.data as Array<Record<string, unknown>>) {
+        const sid = String(row.source_id ?? "");
+        if (!sid) continue;
+        trustBySourceId.set(sid, {
+          avgRating: Number(row.avg_rating ?? 0),
+          reviewCount: Number(row.review_count ?? 0),
+          verifiedDeliveries: Number(row.verified_deliveries ?? 0),
+        });
+      }
+    }
+
     const loadedSourceProfiles: PublicSourceProfile[] =
       !srcProfilesRes.error && Array.isArray(srcProfilesRes.data)
-        ? srcProfilesRes.data.map((r) =>
-            mapPublicSourceProfileFromRow(r as unknown as Record<string, unknown>)
-          )
+        ? srcProfilesRes.data.map((r) => {
+            const base = mapPublicSourceProfileFromRow(
+              r as unknown as Record<string, unknown>
+            );
+            const trust = trustBySourceId.get(base.id);
+            return trust ? { ...base, ...trust } : base;
+          })
         : [];
 
     const comingSoonOrderMode: "disabled" | "preorder" =

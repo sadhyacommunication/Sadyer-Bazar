@@ -4,19 +4,27 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
+  Building2,
   CheckCircle2,
   ClipboardList,
   Clock,
   Loader2,
+  MapPin,
   Package,
+  Phone,
   RefreshCw,
+  Send,
   ShieldCheck,
   Truck,
   XCircle,
 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
-import type { CollectionStatus, SourceOrderPrepItem } from "@/lib/marketplace/types";
-import { fetchMySourceOrders } from "@/services/sourceApi";
+import type {
+  CollectionStatus,
+  SourceOrderPrepItem,
+  SourceStatusResponse,
+} from "@/lib/marketplace/types";
+import { fetchMySourceOrders, sourceMarkSelfDispatched } from "@/services/sourceApi";
 
 type FilterKey = "all" | "pending_collection" | "collected" | "issues";
 
@@ -77,12 +85,42 @@ function getCollectionMeta(status: CollectionStatus, isBn: boolean) {
   }
 }
 
-export default function SourceOrdersTab() {
+export default function SourceOrdersTab({
+  profile,
+}: {
+  profile?: SourceStatusResponse | null;
+}) {
   const { isBn, pick, formatPrice, formatDate, formatNumber } = useI18n();
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState<SourceOrderPrepItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterKey>("all");
+  const [dispatchNotes, setDispatchNotes] = useState<Record<string, string>>({});
+  const [dispatchBusyId, setDispatchBusyId] = useState<string | null>(null);
+  const [dispatchSuccessMsg, setDispatchSuccessMsg] = useState<string | null>(null);
+
+  const canSelfDispatch =
+    profile?.status === "approved" && Boolean(profile?.selfDeliveryEnabled);
+  const hub = profile?.collectionHub ?? null;
+
+  const handleSelfDispatch = async (orderItemId: string) => {
+    setDispatchBusyId(orderItemId);
+    setError(null);
+    setDispatchSuccessMsg(null);
+    const note = (dispatchNotes[orderItemId] ?? "").trim();
+    const res = await sourceMarkSelfDispatched(orderItemId, note);
+    setDispatchBusyId(null);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setDispatchSuccessMsg(
+      isBn
+        ? "সেলফ-ডেলিভারি ডিসপ্যাচ সফলভাবে নথিভুক্ত হয়েছে এবং অ্যাডমিনকে জানানো হয়েছে।"
+        : "Self-delivery dispatch recorded and Admin notified."
+    );
+    await loadOrders();
+  };
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -170,6 +208,41 @@ export default function SourceOrdersTab() {
           </button>
         </div>
 
+        {/* Assigned Regional Collection Hub Card (if assigned) */}
+        {hub && (
+          <div className="rounded-2xl bg-sky-50/80 border border-sky-200 px-4 py-3 text-xs text-sky-950 flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <Building2 className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-extrabold text-sky-900">
+                  {isBn ? "আপনার নির্ধারিত আঞ্চলিক সংগ্রহ হাব: " : "Assigned Regional Collection Hub: "}
+                  <span>{pick(hub.name, hub.nameBn)}</span>
+                </p>
+                <p className="text-[11px] text-sky-800 inline-flex items-center gap-1">
+                  <MapPin className="w-3 h-3 shrink-0" />
+                  <span>
+                    {[hub.address, hub.upazila, hub.district].filter(Boolean).join(", ")}
+                  </span>
+                </p>
+              </div>
+            </div>
+            {(hub.managerName || hub.managerPhone) && (
+              <div className="text-right text-[11px] font-bold text-sky-900">
+                {hub.managerName && <p>{hub.managerName}</p>}
+                {hub.managerPhone && (
+                  <a
+                    href={`tel:${hub.managerPhone}`}
+                    className="inline-flex items-center gap-1 text-sky-700 hover:underline font-mono"
+                  >
+                    <Phone className="w-3 h-3" />
+                    <span>{hub.managerPhone}</span>
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Privacy & Coordination Trust Strip */}
         <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200/80 px-4 py-3 text-xs text-emerald-950 flex items-start gap-2.5">
           <ShieldCheck className="w-4 h-4 text-[#058E63] shrink-0 mt-0.5" />
@@ -230,6 +303,13 @@ export default function SourceOrdersTab() {
           ))}
         </div>
       </div>
+
+      {dispatchSuccessMsg && (
+        <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs sm:text-sm text-emerald-900 font-semibold flex items-start gap-2.5">
+          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+          <span>{dispatchSuccessMsg}</span>
+        </div>
+      )}
 
       {error && (
         <div className="rounded-2xl bg-red-50 border border-red-200 p-4 text-xs sm:text-sm text-red-800 font-medium flex items-start gap-2.5">
@@ -366,6 +446,59 @@ export default function SourceOrdersTab() {
                     {item.qcNote}
                   </div>
                 )}
+
+                {/* Self-Delivery Dispatch Status / Action (Phase 3) */}
+                {item.dispatchMode === "source_self_delivery" && item.sourceDispatchedAt ? (
+                  <div className="rounded-xl bg-indigo-50 border border-indigo-200 px-3.5 py-2.5 text-xs text-indigo-950 flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-extrabold text-indigo-900">
+                      <Send className="w-3.5 h-3.5 text-indigo-600" />
+                      <span>
+                        {isBn ? "সেলফ-ডেলিভারি পাঠানো হয়েছে" : "Marked Self-Dispatched"}
+                      </span>
+                    </span>
+                    <span className="text-[11px] text-indigo-800">
+                      {formatDate(item.sourceDispatchedAt)}
+                      {item.sourceDispatchNote ? ` · ${item.sourceDispatchNote}` : ""}
+                    </span>
+                  </div>
+                ) : canSelfDispatch &&
+                  item.collectionStatus === "pending_collection" &&
+                  !["cancelled", "delivered", "returned"].includes(item.orderStatus) ? (
+                  <div className="rounded-2xl bg-stone-50 border border-stone-200 p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <input
+                      type="text"
+                      value={dispatchNotes[item.orderItemId] ?? ""}
+                      onChange={(e) =>
+                        setDispatchNotes((prev) => ({
+                          ...prev,
+                          [item.orderItemId]: e.target.value,
+                        }))
+                      }
+                      maxLength={250}
+                      placeholder={
+                        isBn
+                          ? "কুরিয়ার রসিদ / ড্রাইভারের তথ্য লিখুন (ঐচ্ছিক)"
+                          : "Courier slip / driver dispatch note (optional)"
+                      }
+                      className="flex-1 px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs text-stone-800 focus:outline-none focus:border-[#058E63]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleSelfDispatch(item.orderItemId)}
+                      disabled={dispatchBusyId === item.orderItemId}
+                      className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      {dispatchBusyId === item.orderItemId ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {isBn ? "সেলফ-ডিসপ্যাচ নিশ্চিত করুন" : "Mark Self-Dispatched"}
+                      </span>
+                    </button>
+                  </div>
+                ) : null}
               </div>
             );
           })}
