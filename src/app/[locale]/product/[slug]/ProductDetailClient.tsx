@@ -173,10 +173,15 @@ export default function ProductDetailClient({
     product.ownerType === "source" && product.sourceId
       ? sourceProfilesById[product.sourceId] || null
       : null;
+  const isSourcePreorder =
+    !product.isPreorder &&
+    product.ownerType === "source" &&
+    product.availabilityType === "coming_soon" &&
+    (Boolean(product.sourcePreorderEnabled) || comingSoonOrderMode === "preorder");
   const isComingSoonBlocked =
     !product.isPreorder &&
     product.availabilityType === "coming_soon" &&
-    comingSoonOrderMode === "disabled";
+    !isSourcePreorder;
   const displayHighlights = pickList(
     product.nutritionHighlights,
     product.nutritionHighlightsBn
@@ -391,6 +396,29 @@ export default function ProductDetailClient({
                       .filter(Boolean)
                       .join(", ")}
                   </p>
+                  {((verifiedSource.reviewCount ?? 0) > 0 ||
+                    (verifiedSource.verifiedDeliveries ?? 0) > 0) && (
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
+                      {(verifiedSource.reviewCount ?? 0) > 0 && (
+                        <span className="inline-flex items-center gap-0.5 font-extrabold text-amber-800">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                          <span>
+                            {toDigits((verifiedSource.avgRating ?? 0).toFixed(1))} (
+                            {toDigits(verifiedSource.reviewCount ?? 0)})
+                          </span>
+                        </span>
+                      )}
+                      {(verifiedSource.verifiedDeliveries ?? 0) > 0 && (
+                        <span className="inline-flex items-center gap-0.5 font-bold text-[#046245]">
+                          <CheckCircle2 className="w-3 h-3 text-[#058E63]" />
+                          <span>
+                            {toDigits(verifiedSource.verifiedDeliveries ?? 0)}{" "}
+                            {isBn ? "সফল ডেলিভারি" : "verified deliveries"}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
               <span className="text-xs font-extrabold text-[#058E63] shrink-0">
@@ -399,21 +427,47 @@ export default function ProductDetailClient({
             </LocaleLink>
           )}
 
-          {/* Informational Coming Soon Banner (isolated from Admin global Pre-Orders CMS) */}
+          {/* Informational Coming Soon OR Isolated Seasonal Source Pre-Order Banner (§2.8) */}
           {!product.isPreorder && product.availabilityType === "coming_soon" && (
-            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
-              <div className="flex items-center gap-2 text-xs font-extrabold text-amber-950">
-                <Calendar className="w-4 h-4 text-amber-600 shrink-0" />
+            <div
+              className={`p-4 rounded-2xl border space-y-1 ${
+                isSourcePreorder
+                  ? "bg-emerald-50/80 border-emerald-200"
+                  : "bg-amber-50 border-amber-200"
+              }`}
+            >
+              <div
+                className={`flex items-center gap-2 text-xs font-extrabold ${
+                  isSourcePreorder ? "text-[#045D41]" : "text-amber-950"
+                }`}
+              >
+                <Calendar
+                  className={`w-4 h-4 shrink-0 ${
+                    isSourcePreorder ? "text-[#058E63]" : "text-amber-600"
+                  }`}
+                />
                 <span>
-                  {isBn
-                    ? `শীঘ্রই আসছে${product.availableFromDate ? ` · সম্ভাব্য তারিখ: ${product.availableFromDate}` : ""}`
-                    : `Coming soon${product.availableFromDate ? ` · Available around ${product.availableFromDate}` : ""}`}
+                  {isSourcePreorder
+                    ? isBn
+                      ? `মৌসুমি ফসল প্রি-অর্ডার চালু আছে${product.availableFromDate ? ` · সম্ভাব্য সংগ্রহ: ${product.availableFromDate}` : ""}`
+                      : `Seasonal Harvest Pre-Order Open${product.availableFromDate ? ` · Est. Harvest: ${product.availableFromDate}` : ""}`
+                    : isBn
+                      ? `শীঘ্রই আসছে${product.availableFromDate ? ` · সম্ভাব্য তারিখ: ${product.availableFromDate}` : ""}`
+                      : `Coming soon${product.availableFromDate ? ` · Available around ${product.availableFromDate}` : ""}`}
                 </span>
               </div>
-              <p className="text-[11px] text-amber-900/90">
-                {isBn
-                  ? "তাজা ব্যাচ সংগ্রহের জন্য প্রস্তুত হলেই অর্ডার নেওয়া শুরু হবে।"
-                  : "Ordering will open automatically once this fresh village batch is ready for collection."}
+              <p
+                className={`text-[11px] ${
+                  isSourcePreorder ? "text-emerald-900/90" : "text-amber-900/90"
+                }`}
+              >
+                {isSourcePreorder
+                  ? isBn
+                    ? `এখনই অগ্রিম রিজার্ভ করুন${product.sourcePreorderAdvancePercent ? ` (অগ্রিম ${toDigits(product.sourcePreorderAdvancePercent)}%)` : ""} — খামারির ফসল প্রস্তুত হলেই সরাসরি সংগ্রহ ও ডেলিভারি করা হবে।`
+                    : `Reserve now${product.sourcePreorderAdvancePercent ? ` (${product.sourcePreorderAdvancePercent}% advance option)` : ""} — freshly harvested and dispatched directly once the village producer's batch is ready.`
+                  : isBn
+                    ? "তাজা ব্যাচ সংগ্রহের জন্য প্রস্তুত হলেই অর্ডার নেওয়া শুরু হবে।"
+                    : "Ordering will open automatically once this fresh village batch is ready for collection."}
               </p>
             </div>
           )}
@@ -593,7 +647,7 @@ export default function ProductDetailClient({
                     ? `শীঘ্রই আসছে${product.availableFromDate ? ` (${product.availableFromDate})` : ""}`
                     : `Coming Soon${product.availableFromDate ? ` (${product.availableFromDate})` : ""}`
                   : `${
-                      product.isPreorder
+                      product.isPreorder || isSourcePreorder
                         ? pd.oneClickPreOrder
                         : pd.oneClickOrder
                     } — ${formatPrice((activeVariant?.price || 0) * quantity)}`}

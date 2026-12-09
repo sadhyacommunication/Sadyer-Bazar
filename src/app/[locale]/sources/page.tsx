@@ -4,12 +4,15 @@ import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  CheckCircle2,
   Loader2,
   MapPin,
+  MessageSquare,
   Package,
   Search,
   ShieldCheck,
   Sprout,
+  Star,
 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import LocaleLink from "@/i18n/LocaleLink";
@@ -38,8 +41,8 @@ function extractSlugFromLocation(querySlug: string | null): string | null {
 
 function SourcesPageInner() {
   const searchParams = useSearchParams();
-  const { isBn, pick } = useI18n();
-  const { products, sourceProfiles: contextProfiles, supabaseStatus } = useStore();
+  const { isBn, pick, formatDate, formatNumber, toDigits } = useI18n();
+  const { products, reviews, sourceProfiles: contextProfiles, supabaseStatus } = useStore();
 
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
   const [resolvedRoute, setResolvedRoute] = useState(false);
@@ -130,6 +133,20 @@ function SourcesPageInner() {
         p.isActive
     );
   }, [products, singleProfile]);
+
+  const sourceReviews = useMemo(() => {
+    if (!singleProfile || publishedProductsForSource.length === 0) return [];
+    const prodIds = new Set(publishedProductsForSource.map((p) => p.id));
+    return reviews.filter((r) => prodIds.has(r.productId));
+  }, [reviews, singleProfile, publishedProductsForSource]);
+
+  const productTitleById = useMemo(() => {
+    const m: Record<string, { en: string; bn: string }> = {};
+    for (const p of publishedProductsForSource) {
+      m[p.id] = { en: p.title, bn: p.titleBn };
+    }
+    return m;
+  }, [publishedProductsForSource]);
 
   const productCountBySourceId = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -284,6 +301,29 @@ function SourcesPageInner() {
                     {displayBio}
                   </p>
                 )}
+
+                {/* Source Trust Rating & Verified Deliveries Strip */}
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-xs font-extrabold text-amber-950">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    <span>
+                      {(singleProfile.reviewCount ?? 0) > 0
+                        ? `${toDigits((singleProfile.avgRating ?? 0).toFixed(1))} (${formatNumber(singleProfile.reviewCount ?? 0)} ${isBn ? "রিভিউ" : "reviews"})`
+                        : isBn
+                          ? "নতুন ভেরিফায়েড সোর্স"
+                          : "New Verified Source"}
+                    </span>
+                  </span>
+                  {(singleProfile.verifiedDeliveries ?? 0) > 0 && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-extrabold text-[#045D41]">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#058E63]" />
+                      <span>
+                        {formatNumber(singleProfile.verifiedDeliveries ?? 0)}{" "}
+                        {isBn ? "সফল ডেলিভারি" : "verified deliveries"}
+                      </span>
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -318,6 +358,58 @@ function SourcesPageInner() {
               </div>
             )}
           </div>
+
+          {/* Verified Customer Reviews Across This Source's Products */}
+          {sourceReviews.length > 0 && (
+            <div className="space-y-4">
+              <h2 className="text-lg sm:text-xl font-extrabold text-stone-900 flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-[#058E63]" />
+                <span>
+                  {isBn
+                    ? "গ্রাহকদের যাচাইকৃত রিভিউ"
+                    : "Verified Customer Reviews"}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">
+                  {formatNumber(sourceReviews.length)}
+                </span>
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {sourceReviews.slice(0, 8).map((rev) => {
+                  const pTitles = productTitleById[rev.productId];
+                  return (
+                    <div
+                      key={rev.id}
+                      className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-2 shadow-2xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-extrabold text-stone-900">
+                            {pick(rev.customerName, rev.customerNameBn)}
+                          </p>
+                          <p className="text-[11px] text-stone-500">
+                            {pick(rev.customerDistrict, rev.customerDistrictBn)} &bull;{" "}
+                            {formatDate(rev.createdAt)}
+                          </p>
+                        </div>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-xs font-black text-amber-900">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                          <span>{toDigits(rev.rating)}</span>
+                        </span>
+                      </div>
+                      {pTitles && (
+                        <p className="text-[11px] font-bold text-[#058E63]">
+                          {pick(pTitles.en, pTitles.bn)}
+                        </p>
+                      )}
+                      <p className="text-xs text-stone-700 leading-relaxed">
+                        {pick(rev.comment, rev.commentBn)}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -431,6 +523,28 @@ function SourcesPageInner() {
                           {src.upazila}, {src.district}
                         </span>
                       </p>
+                      {((src.reviewCount ?? 0) > 0 ||
+                        (src.verifiedDeliveries ?? 0) > 0) && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                          {(src.reviewCount ?? 0) > 0 && (
+                            <span className="inline-flex items-center gap-0.5 font-extrabold text-amber-800">
+                              <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                              <span>
+                                {toDigits((src.avgRating ?? 0).toFixed(1))} ({formatNumber(src.reviewCount ?? 0)})
+                              </span>
+                            </span>
+                          )}
+                          {(src.verifiedDeliveries ?? 0) > 0 && (
+                            <span className="inline-flex items-center gap-0.5 font-bold text-[#046245]">
+                              <CheckCircle2 className="w-3 h-3 text-[#058E63]" />
+                              <span>
+                                {formatNumber(src.verifiedDeliveries ?? 0)}{" "}
+                                {isBn ? "ডেলিভারি" : "deliveries"}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
 

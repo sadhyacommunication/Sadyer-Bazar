@@ -20,8 +20,11 @@ export default function ProductCard({ product }: { product: Product }) {
       : null;
   const isComingSoon =
     !product.isPreorder && product.availabilityType === "coming_soon";
-  const isComingSoonBlocked =
-    isComingSoon && comingSoonOrderMode === "disabled";
+  const isSourcePreorder =
+    product.ownerType === "source" &&
+    isComingSoon &&
+    (Boolean(product.sourcePreorderEnabled) || comingSoonOrderMode === "preorder");
+  const isComingSoonBlocked = isComingSoon && !isSourcePreorder;
 
   const defaultVariant =
     product.variants.find((v) => v.isDefault) || product.variants[0];
@@ -82,6 +85,11 @@ export default function ProductCard({ product }: { product: Product }) {
           <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-white/95 border border-emerald-200/90 text-[#058E63] text-[10px] font-bold shadow-2xs pointer-events-none">
             {pc.preOrderBadge}
           </span>
+        ) : isSourcePreorder ? (
+          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-emerald-50/95 border border-emerald-300 text-[#045D41] text-[10px] font-bold shadow-2xs pointer-events-none inline-flex items-center gap-1">
+            <Calendar className="w-2.5 h-2.5" />
+            <span>{isBn ? "মৌসুমি প্রি-অর্ডার" : "Harvest Pre-Order"}</span>
+          </span>
         ) : isComingSoon ? (
           <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-amber-50/95 border border-amber-300 text-amber-900 text-[10px] font-bold shadow-2xs pointer-events-none inline-flex items-center gap-1">
             <Calendar className="w-2.5 h-2.5" />
@@ -135,6 +143,12 @@ export default function ProductCard({ product }: { product: Product }) {
                 )}{" "}
                 · {verifiedSource.district}
               </span>
+              {(verifiedSource.reviewCount ?? 0) > 0 && (
+                <span className="inline-flex items-center gap-0.5 pl-1 border-l border-emerald-200 text-amber-800 shrink-0">
+                  <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                  <span>{toDigits((verifiedSource.avgRating ?? 0).toFixed(1))}</span>
+                </span>
+              )}
             </LocaleLink>
           )}
 
@@ -173,12 +187,22 @@ export default function ProductCard({ product }: { product: Product }) {
               </span>
             </div>
           ) : isComingSoon && product.availableFromDate ? (
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200/80 text-[10px] sm:text-[11px] text-amber-900 font-semibold">
+            <div
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] sm:text-[11px] font-semibold border ${
+                isSourcePreorder
+                  ? "bg-emerald-50/80 border-emerald-200 text-[#045D41]"
+                  : "bg-amber-50 border-amber-200/80 text-amber-900"
+              }`}
+            >
               <Calendar className="w-3 h-3 shrink-0" />
               <span className="truncate">
-                {isBn
-                  ? `সম্ভাব্য তারিখ: ${product.availableFromDate}`
-                  : `Available around ${product.availableFromDate}`}
+                {isSourcePreorder
+                  ? isBn
+                    ? `সম্ভাব্য সংগ্রহ: ${product.availableFromDate}`
+                    : `Est. Harvest: ${product.availableFromDate}`
+                  : isBn
+                    ? `সম্ভাব্য তারিখ: ${product.availableFromDate}`
+                    : `Available around ${product.availableFromDate}`}
               </span>
             </div>
           ) : null}
@@ -231,13 +255,15 @@ export default function ProductCard({ product }: { product: Product }) {
                   onClick={handleOneClickOrder}
                   className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white font-bold text-[11px] sm:text-xs transition flex items-center justify-center cursor-pointer whitespace-nowrap"
                   title={
-                    product.isPreorder
+                    product.isPreorder || isSourcePreorder
                       ? pc.oneClickPreOrderTitle
                       : pc.oneClickOrderTitle
                   }
                 >
                   <span>
-                    {product.isPreorder ? pc.preOrderCta : pc.orderCta}
+                    {product.isPreorder || isSourcePreorder
+                      ? pc.preOrderCta
+                      : pc.orderCta}
                   </span>
                 </button>
               </>
