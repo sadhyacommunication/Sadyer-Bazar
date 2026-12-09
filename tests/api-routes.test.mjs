@@ -14,6 +14,7 @@ import {
   encryptAes128,
   decryptAes128,
 } from "../functions/api/payment/_lib/nagadCrypto";
+import { onRequestGet as healthGet } from "../functions/api/health";
 import { onRequestPost as createOrderPost } from "../functions/api/orders/create";
 import { onRequestPost as trackOrderPost } from "../functions/api/orders/track";
 import { onRequestPost as orderComplaintPost } from "../functions/api/orders/complaint";
@@ -1147,6 +1148,174 @@ function makeServiceRoleJwt() {
   }
 
   console.log("  ✓ Phase 2 (S8): 3D complaint rate limits, Moderator RBAC lockdown & deactivated staff guard passed");
+}
+
+// ---------------------------------------------------------------------------
+// 15. Phase 3: Health Contract, Partner Adapters, Source Lockdown & Moderator RBAC
+// ---------------------------------------------------------------------------
+{
+  const devEnv = {
+    APP_ENV: "development",
+    PAYMENT_MODE: "sandbox",
+    NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
+    SUPABASE_SERVICE_ROLE_KEY: makeServiceRoleJwt(),
+  };
+  const modUid = "77777777-7777-4777-8777-777777777777";
+  const srcUid = "99999999-9999-4999-8999-999999999999";
+  const sampleUuid = "88888888-8888-4888-8888-888888888888";
+
+  // 15a. GET /api/health returns stable v1 capability contract with ZERO secrets
+  const healthRes = await healthGet({
+    request: new Request("http://localhost:3000/api/health", { method: "GET" }),
+    env: devEnv,
+    params: {},
+    data: { requestId: "req-health" },
+    next: async () => new Response(),
+  });
+  assert.equal(healthRes.status, 200);
+  const healthBody = await healthRes.json();
+  assert.equal(healthBody.ok, true);
+  assert.equal(healthBody.apiVersion, "v1");
+  assert.equal(healthBody.capabilities.isolatedSourcePreorders, true);
+  assert.equal(healthBody.capabilities.courierProviders.steadfast, "manual_ready");
+  assert.equal(healthBody.capabilities.payoutAutomation.manualLedger, "active");
+  assert.ok(!JSON.stringify(healthBody).includes("service_role"), "Health payload must never leak secrets");
+
+  const origFetch = globalThis.fetch;
+  try {
+    // 15b. Pending source receives 403 on get_monthly_statement and mark_self_dispatched
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: srcUid, email: "pending@example.com" }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/admins")) {
+        return new Response("[]", { status: 200 });
+      }
+      if (url.includes("/rest/v1/sources")) {
+        return new Response(
+          JSON.stringify([{ id: sampleUuid, status: "pending", auth_collision_flag: false }]),
+          { status: 200 }
+        );
+      }
+      return new Response("{}", { status: 200 });
+    };
+
+    for (const body of [
+      { action: "get_monthly_statement", year: 2026, month: 12 },
+      { action: "mark_self_dispatched", orderItemId: "oi-1", dispatchNote: "sent" },
+    ]) {
+      await assert.rejects(
+        () =>
+          sourceActionPost({
+            request: new Request("http://localhost:3000/api/source/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: "Bearer src-jwt" },
+              body: JSON.stringify(body),
+            }),
+            env: devEnv,
+            params: {},
+            data: { requestId: "req-p3-pend", ipHash: "ip" },
+            next: async () => new Response(),
+          }),
+        (err) => err instanceof HttpError && err.status === 403,
+        `Pending source must receive 403 on ${body.action}`
+      );
+    }
+
+    // 15c. Active Moderator blocked (403) on Owner-only Phase 3 actions, ALLOWED on courier consignment
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: modUid, email: "mod@sadhyerbazar.com" }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/admins")) {
+        return new Response(
+          JSON.stringify([{ user_id: modUid, email: "mod@sadhyerbazar.com", role: "moderator", is_active: true }]),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/rest/v1/orders?")) {
+        return new Response(
+          JSON.stringify([{
+            id: "ord-1",
+            order_code: "SB-2612-ABCDEF123456",
+            order_status: "confirmed",
+            customer_name: "Tariq",
+            customer_phone: "01715556677",
+            customer_address: "Road 12",
+            customer_district: "Dhaka",
+            due_amount: 900,
+          }]),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/rest/v1/rpc/admin_record_courier_consignment")) {
+        return new Response(
+          JSON.stringify({
+            id: sampleUuid,
+            orderId: "ord-1",
+            orderCode: "SB-2612-ABCDEF123456",
+            provider: "steadfast",
+            trackingCode: "SF-123456-ABCDEF",
+            status: "created",
+            codAmount: null,
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response("{}", { status: 200 });
+    };
+
+    for (const body of [
+      { action: "marketplace_toggle_source_preorder", productId: "p1", enabled: true, advancePercent: 30 },
+      { action: "marketplace_upsert_collection_hub", name: "Jashore Hub", district: "Jashore" },
+      { action: "marketplace_assign_source_logistics", sourceId: sampleUuid, hubId: null, selfDeliveryEnabled: true },
+      { action: "marketplace_list_disbursement_jobs", limit: 20 },
+    ]) {
+      await assert.rejects(
+        () =>
+          adminActionPost({
+            request: new Request("http://localhost:3000/api/admin/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: "Bearer mod-jwt" },
+              body: JSON.stringify(body),
+            }),
+            env: devEnv,
+            params: {},
+            data: { requestId: "req-p3-mod403", ipHash: "ip" },
+            next: async () => new Response(),
+          }),
+        (err) => err instanceof HttpError && err.status === 403,
+        `Moderator must receive 403 on ${body.action}`
+      );
+    }
+
+    const consRes = await adminActionPost({
+      request: new Request("http://localhost:3000/api/admin/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer mod-jwt" },
+        body: JSON.stringify({
+          action: "marketplace_create_consignment",
+          orderId: "ord-1",
+          provider: "steadfast",
+        }),
+      }),
+      env: devEnv,
+      params: {},
+      data: { requestId: "req-p3-mod-cons", ipHash: "ip" },
+      next: async () => new Response(),
+    });
+    assert.equal(consRes.status, 200, "Active Moderator must be allowed to create courier consignments");
+    const consJson = await consRes.json();
+    assert.equal(consJson.result.mode, "manual_ready");
+    assert.equal(consJson.result.codAmount, null);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  console.log("  ✓ Phase 3: /api/health contract, courier adapter fallback, pending source & Moderator S8 locks passed");
 }
 
 console.log("All Edge API & Cryptographic Gateway tests passed!");

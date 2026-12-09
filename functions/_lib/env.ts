@@ -32,6 +32,14 @@ export interface Env {
   NAGAD_MERCHANT_ID?: string;
   NAGAD_PUBLIC_KEY?: string;
   NAGAD_PRIVATE_KEY?: string;
+  // Phase 3 optional partner integrations (gracefully run in manual_ready mode when absent)
+  STEADFAST_API_KEY?: string;
+  STEADFAST_SECRET_KEY?: string;
+  PATHAO_ACCESS_TOKEN?: string;
+  PATHAO_STORE_ID?: string;
+  REDX_API_TOKEN?: string;
+  BKASH_B2C_APP_KEY?: string;
+  NAGAD_DISBURSE_MERCHANT_ID?: string;
 }
 
 export type AppEnv = "production" | "preview" | "development";

@@ -91,6 +91,16 @@ const sourceActionSchema = z.discriminatedUnion("action", [
     action: z.literal("get_my_earnings"),
   }),
   z.object({
+    action: z.literal("get_monthly_statement"),
+    year: z.number().int().min(2024).max(2100).optional(),
+    month: z.number().int().min(1).max(12).optional(),
+  }),
+  z.object({
+    action: z.literal("mark_self_dispatched"),
+    orderItemId: z.string().trim().min(1).max(80),
+    dispatchNote: z.string().trim().max(300).optional().default(""),
+  }),
+  z.object({
     action: z.literal("restock_product"),
     productId: z.string().trim().min(1).max(80),
     variantStocks: z.record(z.number().int().min(0).max(100_000)),
@@ -336,6 +346,22 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
     return json({ success: true, result: res });
   }
 
+  if (payload.action === "get_monthly_statement") {
+    if (currentStatus !== "approved" && currentStatus !== "suspended") {
+      throw new HttpError(
+        403,
+        "source_not_approved",
+        "Your source account is under review or inactive. Operational actions require approval."
+      );
+    }
+    const res = await rpc<Record<string, unknown>>(cfg, "source_get_monthly_statement", {
+      p_user_id: user.userId,
+      p_year: payload.year ?? null,
+      p_month: payload.month ?? null,
+    });
+    return json({ success: true, result: res });
+  }
+
   // Strict `pending` / unapproved / suspended lockdown for ALL write & pilot-submission actions
   if (currentStatus !== "approved") {
     throw new HttpError(
@@ -424,6 +450,15 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       p_user_id: user.userId,
       p_product_id: payload.productId,
       p_variant_stocks: payload.variantStocks,
+    });
+    return json({ success: true, result: res });
+  }
+
+  if (payload.action === "mark_self_dispatched") {
+    const res = await rpc<Record<string, unknown>>(cfg, "source_mark_self_dispatched", {
+      p_user_id: user.userId,
+      p_order_item_id: payload.orderItemId,
+      p_dispatch_note: payload.dispatchNote,
     });
     return json({ success: true, result: res });
   }

@@ -15,6 +15,7 @@ import { onRequest as apiMiddleware } from "./api/_middleware";
 import { onRequestPost as adminActionPost } from "./api/admin/action";
 import { onRequestPost as adminPrivateMediaUrlPost } from "./api/admin/private-media-url";
 import { onRequestPost as adminSourceKycUrlPost } from "./api/admin/source-kyc-url";
+import { onRequestGet as healthGet } from "./api/health";
 import { onRequestPost as ordersComplaintPost } from "./api/orders/complaint";
 import { onRequestPost as ordersCreatePost } from "./api/orders/create";
 import { onRequestPost as ordersQuotePost } from "./api/orders/quote";
@@ -59,6 +60,7 @@ const POST_ROUTES: Record<string, RouteHandler> = {
 };
 
 const GET_ROUTES: Record<string, RouteHandler> = {
+  "/api/health": healthGet,
   "/api/payment/bkash/callback": bkashCallbackGet,
   "/api/payment/nagad/callback": nagadCallbackGet,
 };

@@ -11,8 +11,13 @@
  */
 import { z } from "zod";
 import { requireAdmin, type VerifiedAdmin } from "../../_lib/adminAuth";
+import {
+  dispatchCourierConsignment,
+  getCourierProviderCapabilities,
+} from "../../_lib/courierAdapters";
 import { Config, loadConfig } from "../../_lib/env";
 import { HttpError, json, readJsonBody } from "../../_lib/http";
+import { getPayoutAutomationCapabilities } from "../../_lib/payoutAdapters";
 import {
   deleteStorageObjects,
   KYC_PRIVATE_BUCKET,
@@ -358,6 +363,48 @@ const actionSchema = z.discriminatedUnion("action", [
     targetUserId: z.string().uuid().nullable().optional(),
     email: z.string().trim().email().max(180).nullable().optional(),
     displayName: z.string().trim().max(100).optional().default(""),
+  }),
+  z.object({
+    action: z.literal("marketplace_toggle_source_preorder"),
+    productId: z.string().trim().min(1).max(80),
+    enabled: z.boolean(),
+    advancePercent: z.number().int().min(10).max(100).nullable().optional(),
+  }),
+  z.object({
+    action: z.literal("marketplace_list_collection_hubs"),
+  }),
+  z.object({
+    action: z.literal("marketplace_upsert_collection_hub"),
+    hubId: z.string().uuid().nullable().optional(),
+    name: z.string().trim().min(2).max(120),
+    nameBn: z.string().trim().max(120).optional().default(""),
+    district: z.string().trim().min(2).max(80),
+    upazila: z.string().trim().max(80).optional().default(""),
+    address: z.string().trim().max(300).optional().default(""),
+    managerName: z.string().trim().max(100).optional().default(""),
+    managerPhone: z.string().trim().max(30).optional().default(""),
+    isActive: z.boolean().optional().default(true),
+  }),
+  z.object({
+    action: z.literal("marketplace_assign_source_logistics"),
+    sourceId: z.string().uuid(),
+    hubId: z.string().uuid().nullable().optional(),
+    selfDeliveryEnabled: z.boolean().optional().default(false),
+  }),
+  z.object({
+    action: z.literal("marketplace_create_consignment"),
+    orderId: z.string().trim().min(1).max(80),
+    provider: z.enum(["steadfast", "pathao", "redx", "manual"]),
+    manualTrackingCode: z.string().trim().max(100).optional().default(""),
+    note: z.string().trim().max(240).optional().default(""),
+  }),
+  z.object({
+    action: z.literal("marketplace_list_consignments"),
+    limit: z.number().int().min(1).max(200).optional().default(60),
+  }),
+  z.object({
+    action: z.literal("marketplace_list_disbursement_jobs"),
+    limit: z.number().int().min(1).max(200).optional().default(60),
   }),
 ]);
 
@@ -709,7 +756,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
         throw new HttpError(403, "forbidden", "Owner Admin privileges required");
       }
 
-      const prodCols = [
+      const prodBaseCols = [
         "id",
         "slug",
         "category_id",
@@ -741,16 +788,31 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
         "approved_at",
         "created_at",
         "updated_at",
+      ];
+      const prodColsWith17e = [
+        ...prodBaseCols,
+        "source_preorder_enabled",
+        "source_preorder_advance_percent",
       ].join(",");
 
-      const prodRes = await fetch(
-        `${cfg.supabaseUrl}/rest/v1/products?owner_type=eq.source&select=${prodCols}&order=submitted_at.desc.nullslast,updated_at.desc`,
+      let prodRes = await fetch(
+        `${cfg.supabaseUrl}/rest/v1/products?owner_type=eq.source&select=${prodColsWith17e}&order=submitted_at.desc.nullslast,updated_at.desc`,
         {
           method: "GET",
           headers: supabaseServiceHeaders(cfg.serviceRoleKey, { Accept: "application/json" }),
           signal: AbortSignal.timeout(8_000),
         }
       );
+      if (!prodRes.ok) {
+        prodRes = await fetch(
+          `${cfg.supabaseUrl}/rest/v1/products?owner_type=eq.source&select=${prodBaseCols.join(",")}&order=submitted_at.desc.nullslast,updated_at.desc`,
+          {
+            method: "GET",
+            headers: supabaseServiceHeaders(cfg.serviceRoleKey, { Accept: "application/json" }),
+            signal: AbortSignal.timeout(8_000),
+          }
+        );
+      }
       if (!prodRes.ok) {
         throw new HttpError(502, "upstream_error", "Could not load source products");
       }
@@ -863,6 +925,11 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
         qualityNotesBn: String(r.quality_notes_bn ?? ""),
         availabilityType: String(r.availability_type ?? "ready_now"),
         availableFromDate: r.available_from_date ? String(r.available_from_date) : null,
+        sourcePreorderEnabled: Boolean(r.source_preorder_enabled),
+        sourcePreorderAdvancePercent:
+          r.source_preorder_advance_percent != null
+            ? Number(r.source_preorder_advance_percent)
+            : null,
         productSpecs: r.product_specs && typeof r.product_specs === "object" ? r.product_specs : {},
         adminReviewNote: String(r.admin_review_note ?? ""),
         submittedAt: r.submitted_at ? String(r.submitted_at) : null,
@@ -1088,6 +1155,130 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
         p_note: d.note,
       });
       return json({ success: true, result });
+    }
+    case "marketplace_toggle_source_preorder": {
+      assertOwner(admin, "Owner Admin privileges required to toggle source pre-orders");
+      const result = await rpc(cfg, "admin_toggle_source_preorder", {
+        p_actor: admin.userId,
+        p_product_id: d.productId,
+        p_enabled: d.enabled,
+        p_advance_percent: d.advancePercent ?? null,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_list_collection_hubs": {
+      const result = await rpc(cfg, "admin_list_collection_hubs", {
+        p_actor: admin.userId,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_upsert_collection_hub": {
+      assertOwner(admin, "Owner Admin privileges required to manage collection hubs");
+      const result = await rpc(cfg, "admin_upsert_collection_hub", {
+        p_actor: admin.userId,
+        p_hub_id: d.hubId ?? null,
+        p_name: d.name,
+        p_name_bn: d.nameBn,
+        p_district: d.district,
+        p_upazila: d.upazila,
+        p_address: d.address,
+        p_manager_name: d.managerName,
+        p_manager_phone: d.managerPhone,
+        p_is_active: d.isActive,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_assign_source_logistics": {
+      assertOwner(admin, "Owner Admin privileges required to update source logistics");
+      const result = await rpc(cfg, "admin_assign_source_logistics", {
+        p_actor: admin.userId,
+        p_source_id: d.sourceId,
+        p_hub_id: d.hubId ?? null,
+        p_self_delivery_enabled: d.selfDeliveryEnabled,
+      });
+      return json({ success: true, result });
+    }
+    case "marketplace_create_consignment": {
+      const ordRes = await fetch(
+        `${cfg.supabaseUrl}/rest/v1/orders?id=eq.${encodeURIComponent(d.orderId)}&select=id,order_code,order_status,customer_name,customer_phone,customer_address,customer_district,due_amount`,
+        {
+          method: "GET",
+          headers: supabaseServiceHeaders(cfg.serviceRoleKey, { Accept: "application/json" }),
+          signal: AbortSignal.timeout(8_000),
+        }
+      );
+      if (!ordRes.ok) {
+        throw new HttpError(502, "upstream_error", "Could not look up order for consignment");
+      }
+      const ordRows = (await ordRes.json()) as Array<Record<string, unknown>>;
+      const ord = Array.isArray(ordRows) ? ordRows[0] : null;
+      if (!ord) {
+        throw new HttpError(404, "not_found", "Order not found");
+      }
+      if (String(ord.order_status ?? "") === "cancelled") {
+        throw new HttpError(400, "invalid_state", "Cannot dispatch courier consignment for a cancelled order");
+      }
+
+      const dispatch = await dispatchCourierConsignment(
+        ctx.env,
+        {
+          orderId: String(ord.id),
+          orderCode: String(ord.order_code ?? ""),
+          customerName: String(ord.customer_name ?? ""),
+          customerPhone: String(ord.customer_phone ?? ""),
+          customerAddress: String(ord.customer_address ?? ""),
+          customerDistrict: String(ord.customer_district ?? ""),
+          codAmount: Math.max(0, Number(ord.due_amount ?? 0)),
+          note: d.note,
+        },
+        d.provider,
+        d.manualTrackingCode
+      );
+
+      const recorded = await rpc<Record<string, unknown>>(cfg, "admin_record_courier_consignment", {
+        p_actor: admin.userId,
+        p_order_id: d.orderId,
+        p_provider: dispatch.provider,
+        p_consignment_id: dispatch.consignmentId,
+        p_tracking_code: dispatch.trackingCode,
+        p_status: dispatch.status,
+        p_raw_response: dispatch.rawResponse,
+      });
+
+      return json({
+        success: true,
+        result: {
+          ...recorded,
+          mode: dispatch.mode,
+        },
+      });
+    }
+    case "marketplace_list_consignments": {
+      const data = await rpc<Record<string, unknown>>(cfg, "admin_list_courier_consignments", {
+        p_actor: admin.userId,
+        p_limit: d.limit,
+      });
+      return json({
+        success: true,
+        result: {
+          ...data,
+          providerCapabilities: getCourierProviderCapabilities(ctx.env),
+        },
+      });
+    }
+    case "marketplace_list_disbursement_jobs": {
+      assertOwner(admin, "Owner Admin privileges required to view payout disbursement jobs");
+      const data = await rpc<Record<string, unknown>>(cfg, "admin_list_disbursement_jobs", {
+        p_actor: admin.userId,
+        p_limit: d.limit,
+      });
+      return json({
+        success: true,
+        result: {
+          ...data,
+          capabilities: getPayoutAutomationCapabilities(ctx.env),
+        },
+      });
     }
   }
   throw new HttpError(400, "unknown_action", "Unknown action");
