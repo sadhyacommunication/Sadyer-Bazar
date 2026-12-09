@@ -32,6 +32,7 @@ import {
   adminGetMarketplaceSettings,
   adminListSourceProducts,
   adminReviewSourceProduct,
+  adminToggleSourcePreorder,
 } from "@/services/sourceApi";
 
 interface ProductReviewPanelProps {
@@ -117,6 +118,8 @@ export default function ProductReviewPanel({
   );
   const [reviewNote, setReviewNote] = useState("");
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [preorderAdvInput, setPreorderAdvInput] = useState("");
+  const [preorderBusy, setPreorderBusy] = useState(false);
   const [categoryRules, setCategoryRules] = useState<CategoryMarketplaceFlag[]>([]);
   const [mpSettings, setMpSettings] = useState<MarketplaceSettingsData | null>(null);
 
@@ -201,6 +204,11 @@ export default function ProductReviewPanel({
     }
     setActivePhoto(selectedProduct.primaryImage || "");
     setReviewNote(selectedProduct.adminReviewNote || "");
+    setPreorderAdvInput(
+      selectedProduct.sourcePreorderAdvancePercent != null
+        ? String(selectedProduct.sourcePreorderAdvancePercent)
+        : ""
+    );
     const nextPrices: Record<string, string> = {};
     for (const v of selectedProduct.variants || []) {
       const initial =
@@ -978,6 +986,93 @@ export default function ProductReviewPanel({
                   )}
                 </div>
               </div>
+
+              {/* Isolated Seasonal Source Pre-Order Control (§2.8 — coming_soon items only) */}
+              {selectedProduct.availabilityType === "coming_soon" && (
+                <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-extrabold text-[#045D41] flex items-center gap-1.5">
+                        <Calendar className="w-4 h-4 text-[#058E63]" />
+                        <span>Isolated Seasonal Source Pre-Order (§2.8)</span>
+                      </h4>
+                      <p className="text-[11px] text-emerald-900/80 mt-0.5">
+                        Keeps <code>is_preorder = false</code> so Admin&apos;s global Pre-Orders
+                        Batch CMS never overwrites this farmer&apos;s harvest date (
+                        {selectedProduct.availableFromDate || "date set by source"}).
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                        selectedProduct.sourcePreorderEnabled
+                          ? "bg-emerald-600 text-white border-emerald-700"
+                          : "bg-amber-100 text-amber-900 border-amber-300"
+                      }`}
+                    >
+                      {selectedProduct.sourcePreorderEnabled
+                        ? "Pre-Orders Open"
+                        : "Coming Soon Only (Ordering Locked)"}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                    <label className="inline-flex items-center gap-1.5 font-bold text-stone-700">
+                      <span>Advance % (10-100, optional):</span>
+                      <input
+                        type="number"
+                        min={10}
+                        max={100}
+                        value={preorderAdvInput}
+                        onChange={(e) => setPreorderAdvInput(e.target.value)}
+                        placeholder="Default 25%"
+                        className="w-24 px-2.5 py-1.5 rounded-xl bg-white border border-stone-200 font-mono text-xs"
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      disabled={preorderBusy}
+                      onClick={async () => {
+                        setPreorderBusy(true);
+                        const nextEnabled = !selectedProduct.sourcePreorderEnabled;
+                        const parsedPct =
+                          preorderAdvInput.trim() !== ""
+                            ? Math.min(100, Math.max(10, Math.round(Number(preorderAdvInput))))
+                            : null;
+                        const res = await adminToggleSourcePreorder({
+                          productId: selectedProduct.id,
+                          enabled: nextEnabled,
+                          advancePercent: nextEnabled ? parsedPct : null,
+                        });
+                        setPreorderBusy(false);
+                        if (!res.ok) {
+                          setError(res.error);
+                          return;
+                        }
+                        notify(
+                          nextEnabled
+                            ? "Seasonal source pre-orders enabled (isolated from Admin CMS)"
+                            : "Seasonal source pre-orders disabled"
+                        );
+                        await loadProducts(statusFilter);
+                        onCatalogChanged?.();
+                      }}
+                      className={`px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                        selectedProduct.sourcePreorderEnabled
+                          ? "bg-amber-600 hover:bg-amber-700 text-white"
+                          : "bg-[#0F3D2E] hover:bg-[#165b44] text-white"
+                      }`}
+                    >
+                      {preorderBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>
+                        {selectedProduct.sourcePreorderEnabled
+                          ? "Disable Seasonal Pre-Orders"
+                          : "Enable Seasonal Pre-Orders"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>

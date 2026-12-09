@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  Building2,
   Check,
   CheckCircle2,
   Clock,
@@ -35,8 +36,10 @@ import {
   DEFAULT_PILOT_DISTRICTS,
 } from "@/lib/marketplace/bdDistricts";
 import {
+  adminAssignSourceLogistics,
   adminFetchSourceKycUrls,
   adminGetMarketplaceSettings,
+  adminListCollectionHubs,
   adminListSources,
   adminPurgeSourceNid,
   adminReviewSource,
@@ -46,6 +49,7 @@ import type {
   AdminSourceCounts,
   AdminSourceRecord,
   CategoryMarketplaceFlag,
+  CollectionHubRecord,
   MarketplaceSettingsData,
   SourceStatus,
   VerificationChecklist,
@@ -262,6 +266,19 @@ export default function SourceManagementPanel({
     [sources, selectedId]
   );
 
+  // Regional Collection Hubs & Source Self-Delivery state (Phase 3)
+  const [hubs, setHubs] = useState<CollectionHubRecord[]>([]);
+  const [assignedHubId, setAssignedHubId] = useState<string>("");
+  const [selfDeliveryFlag, setSelfDeliveryFlag] = useState<boolean>(false);
+  const [savingLogistics, setSavingLogistics] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      const res = await adminListCollectionHubs();
+      if (res.ok) setHubs(res.data.result.hubs || []);
+    })();
+  }, []);
+
   // Sync editor state & ALWAYS clear sensitive signed NID URLs whenever selection changes
   useEffect(() => {
     clearKycVault();
@@ -269,12 +286,33 @@ export default function SourceManagementPanel({
       setChecklist(normalizeChecklist(selectedSource.verificationChecklist));
       setAdminNote(selectedSource.adminNote || "");
       setDecisionReason(selectedSource.rejectionReason || "");
+      setAssignedHubId(selectedSource.collectionHubId || "");
+      setSelfDeliveryFlag(Boolean(selectedSource.selfDeliveryEnabled));
     } else {
       setChecklist(DEFAULT_CHECKLIST);
       setAdminNote("");
       setDecisionReason("");
+      setAssignedHubId("");
+      setSelfDeliveryFlag(false);
     }
   }, [selectedSource, clearKycVault]);
+
+  const handleSaveSourceLogistics = async () => {
+    if (!selectedSource) return;
+    setSavingLogistics(true);
+    const res = await adminAssignSourceLogistics({
+      sourceId: selectedSource.id,
+      hubId: assignedHubId || null,
+      selfDeliveryEnabled: selfDeliveryFlag,
+    });
+    setSavingLogistics(false);
+    if (!res.ok) {
+      setSourcesError(res.error);
+      return;
+    }
+    notify("Source collection hub & self-delivery settings saved");
+    await loadSources(statusFilter);
+  };
 
   // Live 60-second signed NID URL auto-expiry timer
   useEffect(() => {
@@ -1474,6 +1512,72 @@ export default function SourceManagementPanel({
                         </button>
                       )}
                     </div>
+                  </div>
+
+                  {/* Regional Collection Hub & Self-Delivery Dispatch Assignment (Phase 3) */}
+                  <div className="p-4 rounded-2xl bg-sky-50/70 border border-sky-200/80 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-sky-950 flex items-center gap-1.5">
+                        <Building2 className="w-4 h-4 text-sky-700" />
+                        <span>Regional Collection Hub &amp; Self-Delivery Mode</span>
+                      </h3>
+                      {selectedSource.collectionHubName && (
+                        <span className="px-2 py-0.5 rounded-full bg-white border border-sky-200 text-[10px] font-bold text-sky-900">
+                          Current: {selectedSource.collectionHubName}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center text-xs">
+                      <div>
+                        <label className="block font-bold text-stone-700 mb-1">
+                          Assigned Regional Collection Hub
+                        </label>
+                        <select
+                          value={assignedHubId}
+                          onChange={(e) => setAssignedHubId(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs font-semibold text-stone-800"
+                        >
+                          <option value="">None (Direct District Pickup)</option>
+                          {hubs.map((h) => (
+                            <option key={h.id} value={h.id}>
+                              {h.name} ({h.district}){h.isActive ? "" : " [Inactive]"}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <label className="flex items-start gap-2.5 pt-4 sm:pt-5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selfDeliveryFlag}
+                          onChange={(e) => setSelfDeliveryFlag(e.target.checked)}
+                          className="mt-0.5 rounded border-stone-300 text-[#0F3D2E]"
+                        />
+                        <span className="leading-snug">
+                          <strong className="block text-stone-900">
+                            Allow Source Self-Delivery Dispatch
+                          </strong>
+                          <span className="text-[11px] text-stone-500">
+                            Lets this verified source mark items dispatched directly from their portal.
+                          </span>
+                        </span>
+                      </label>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveSourceLogistics()}
+                      disabled={savingLogistics}
+                      className="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {savingLogistics ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Save className="w-3.5 h-3.5" />
+                      )}
+                      <span>Save Logistics Assignment</span>
+                    </button>
                   </div>
                 </>
               )}

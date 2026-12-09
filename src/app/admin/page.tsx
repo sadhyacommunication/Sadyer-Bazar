@@ -48,6 +48,7 @@ import {
   Users,
   KeyRound,
   MapPin,
+  Building2,
 } from "lucide-react";
 import { rememberRecentOrderInSession, useStore } from "@/context/StoreContext";
 import { checkRateLimit } from "@/lib/security";
@@ -69,6 +70,7 @@ import ProfitReportsPanel from "@/components/admin/marketplace/ProfitReportsPane
 import ActivityLogPanel from "@/components/admin/marketplace/ActivityLogPanel";
 import CustomersCodPanel from "@/components/admin/marketplace/CustomersCodPanel";
 import TeamAndMfaPanel from "@/components/admin/marketplace/TeamAndMfaPanel";
+import HubsAndLogisticsPanel from "@/components/admin/marketplace/HubsAndLogisticsPanel";
 import OrderSourceBreakdown from "@/components/admin/marketplace/OrderSourceBreakdown";
 import AdminNotificationBell from "@/components/admin/marketplace/AdminNotificationBell";
 import { BilingualFieldTabs } from "@/components/admin/BilingualFieldTabs";
@@ -189,6 +191,7 @@ type AdminTab =
   | "source_products"
   | "pre_review"
   | "logistics_orders"
+  | "hubs_logistics"
   | "payouts"
   | "complaints"
   | "profit_reports"
@@ -275,7 +278,10 @@ export default function AdminDashboardPage() {
         setAdminRole(resolvedRole);
         if (resolvedRole === "moderator") {
           setActiveTab((prev) =>
-            prev === "collection" || prev === "pre_review" || prev === "logistics_orders"
+            prev === "collection" ||
+            prev === "pre_review" ||
+            prev === "logistics_orders" ||
+            prev === "hubs_logistics"
               ? prev
               : "collection"
           );
@@ -1326,6 +1332,11 @@ export default function AdminDashboardPage() {
                     label: "Orders Logistics",
                     icon: Truck,
                   },
+                  {
+                    id: "hubs_logistics",
+                    label: "Hubs & Couriers",
+                    icon: Building2,
+                  },
                 ]
               : [
                   {
@@ -1347,6 +1358,11 @@ export default function AdminDashboardPage() {
                     id: "collection",
                     label: "Collection List",
                     icon: MapPin,
+                  },
+                  {
+                    id: "hubs_logistics",
+                    label: "Hubs & Couriers",
+                    icon: Building2,
                   },
                   {
                     id: "sources",
@@ -1540,6 +1556,8 @@ export default function AdminDashboardPage() {
                 "Moderator Content Pre-Review Queue (Zero Pricing Exposure)"}
               {activeTab === "logistics_orders" &&
                 "Moderator Delivery & Fulfillment Logistics"}
+              {activeTab === "hubs_logistics" &&
+                "Regional Collection Hubs, Courier Partner Consignments & Disbursement API"}
               {activeTab === "payouts" &&
                 "Owner Source Payouts Ledger, Dispute Holds & Settlement History"}
               {activeTab === "complaints" &&
@@ -2788,6 +2806,21 @@ export default function AdminDashboardPage() {
         {/* TAB: TEAM MODERATORS & OPTIONAL OWNER TOTP 2FA (Phase 2 — Owner Only) */}
         {activeTab === "team_mfa" && adminRole === "owner" && (
           <TeamAndMfaPanel onShowToast={showToast} />
+        )}
+
+        {/* TAB: REGIONAL HUBS, COURIER PARTNER CONSIGNMENTS & DISBURSEMENTS (Phase 3 — Owner + Moderator) */}
+        {activeTab === "hubs_logistics" && (
+          <HubsAndLogisticsPanel
+            adminRole={adminRole}
+            orders={orders.map((o) => ({
+              id: o.id,
+              orderCode: o.orderCode,
+              customerDistrict: o.customerDistrict,
+              orderStatus: o.orderStatus,
+            }))}
+            onShowToast={showToast}
+            onOrderUpdated={() => void loadAdminRecords()}
+          />
         )}
 
         {/* TAB 5: PROMO CODES & COUPON MANAGER (Step 3 Upgrade) */}
