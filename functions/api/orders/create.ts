@@ -30,7 +30,17 @@ const createOrderBodySchema = z.object({
   manualPayChannel: z.enum(["bkash", "nagad", "card_bank", "upay", "other"]).optional().nullable(),
   manualPaySender: z.string().trim().max(60).optional().nullable(),
   manualPayTrxId: z.string().trim().max(60).optional().nullable(),
-  manualPayProofUrl: z.string().trim().max(1000000).optional().nullable(),
+  // Screenshots must be uploaded via POST /api/orders/qr-proof (signed private storage), never base64 in JSON body.
+  manualPayProofUrl: z
+    .string()
+    .trim()
+    .max(500, "Use /api/orders/qr-proof for payment screenshots")
+    .refine(
+      (v) => !v || /^https:\/\//i.test(v) || /^qr-proofs\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/i.test(v),
+      "Invalid payment proof URL format"
+    )
+    .optional()
+    .nullable(),
   items: z
     .array(
       z.object({
@@ -58,7 +68,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
   const d = parsed.data;
   await verifyTurnstile(cfg, ctx.env, d.turnstileToken, getClientIp(ctx.request));
 
-  const order = await rpc(cfg, "create_order_server", {
+  const order = await rpc<Record<string, unknown>>(cfg, "create_order_server", {
     p_customer_name: d.customerName,
     p_customer_phone: d.customerPhone,
     p_delivery_zone: d.deliveryZone,
@@ -73,9 +83,14 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
     p_client_ip_hash: ctx.data.ipHash ?? null,
   });
 
-  if (d.paymentMethod === "qr_pay" && (d.manualPayTrxId || d.manualPaySender)) {
-    const orderId = (order as any)?.id || (order as any)?.orderId;
-    const orderCode = (order as any)?.orderCode;
+  // Never mutate an existing order when create_order_server returns an idempotent replay!
+  const isIdempotentReplay = Boolean(order?.idempotent);
+  let proofSaved: boolean | undefined;
+  let proofError: string | undefined;
+
+  if (!isIdempotentReplay && d.paymentMethod === "qr_pay" && (d.manualPayTrxId || d.manualPaySender)) {
+    const orderId = String(order?.id || order?.orderId || "");
+    const orderCode = String(order?.orderCode || "");
     if (orderId && orderCode) {
       try {
         await rpc(cfg, "submit_manual_qr_payment_proof", {
@@ -86,14 +101,26 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
           p_trx_id: d.manualPayTrxId || "",
           p_proof_url: d.manualPayProofUrl || null,
         });
-        (order as any).paymentStatus = "review_pending";
-        (order as any).manualPayTrxId = d.manualPayTrxId;
-        (order as any).manualPayChannel = d.manualPayChannel;
-      } catch (proofErr) {
-        console.error("submit_manual_qr_payment_proof warning:", proofErr);
+        order.paymentStatus = "review_pending";
+        order.manualPayTrxId = d.manualPayTrxId;
+        order.manualPayChannel = d.manualPayChannel;
+        proofSaved = true;
+      } catch (err) {
+        proofSaved = false;
+        proofError =
+          err instanceof Error ? err.message : "Could not attach QR payment proof automatically";
+        console.error("[orders/create] submit_manual_qr_payment_proof failed:", proofError);
       }
     }
   }
 
-  return json({ success: true, order }, 201);
+  return json(
+    {
+      success: true,
+      order,
+      ...(proofSaved !== undefined ? { proofSaved } : {}),
+      ...(proofError ? { proofError } : {}),
+    },
+    isIdempotentReplay ? 200 : 201
+  );
 };

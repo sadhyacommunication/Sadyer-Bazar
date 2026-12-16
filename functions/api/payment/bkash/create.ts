@@ -15,7 +15,7 @@
 import { z } from "zod";
 import { loadConfig } from "../../../_lib/env";
 import { HttpError, json, readJsonBody } from "../../../_lib/http";
-import { rpc } from "../../../_lib/supabase";
+import { rpc, supabaseServiceHeaders } from "../../../_lib/supabase";
 import type { PagesContext } from "../../../_lib/types";
 import { createBkashPayment, requireBkashCredentials } from "../_lib/bkashClient";
 
@@ -25,6 +25,10 @@ const bodySchema = z.object({
     .trim()
     .toUpperCase()
     .regex(/^SB-\d{4}-[A-Z0-9]{5,12}$/, "Invalid Order ID format"),
+  phoneLast4: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, "Please provide the last 4 digits of the mobile number used for this order"),
 });
 
 interface BeginAttemptResult {
@@ -44,6 +48,25 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
     throw new HttpError(422, "validation_failed", parsed.error.issues[0]?.message ?? "Invalid Order ID");
+  }
+
+  // Verify Order ID + phoneLast4 ownership BEFORE burning a payment attempt slot
+  const ordRes = await fetch(
+    `${cfg.supabaseUrl}/rest/v1/orders?order_code=eq.${encodeURIComponent(parsed.data.orderCode)}&select=id,customer_phone&limit=1`,
+    {
+      method: "GET",
+      headers: supabaseServiceHeaders(cfg.serviceRoleKey, { Accept: "application/json" }),
+      signal: AbortSignal.timeout(8_000),
+    }
+  );
+  if (!ordRes.ok) {
+    throw new HttpError(502, "upstream_error", "Could not verify order ownership");
+  }
+  const ordRows = (await ordRes.json()) as Array<{ id?: string; customer_phone?: string }>;
+  const ord = Array.isArray(ordRows) ? ordRows[0] : null;
+  const digits = String(ord?.customer_phone ?? "").replace(/\D/g, "");
+  if (!ord || digits.length < 4 || digits.slice(-4) !== parsed.data.phoneLast4) {
+    throw new HttpError(404, "order_not_found", "No order found matching that Order ID and mobile number");
   }
 
   const attempt = await rpc<BeginAttemptResult>(cfg, "begin_payment_attempt", {

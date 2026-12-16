@@ -25,6 +25,7 @@ export const RATE_RULES: readonly RateRule[] = [
   { id: "orders-quote", test: /^\/api\/orders\/quote\/?$/, limit: 60, windowSec: 60, failClosed: false },
   { id: "orders-track", test: /^\/api\/orders\/track\/?$/, limit: 20, windowSec: 600, failClosed: true },
   { id: "orders-complaint", test: /^\/api\/orders\/complaint\/?$/, limit: 6, windowSec: 3600, failClosed: true },
+  { id: "orders-qr-proof", test: /^\/api\/orders\/qr-proof\/?$/, limit: 15, windowSec: 600, failClosed: true },
   { id: "coupons", test: /^\/api\/coupons\//, limit: 20, windowSec: 600, failClosed: true },
   { id: "reviews", test: /^\/api\/reviews\//, limit: 10, windowSec: 600, failClosed: true },
   { id: "pay-create", test: /^\/api\/payment\/(bkash|nagad)\/create\/?$/, limit: 10, windowSec: 600, failClosed: true },
@@ -81,6 +82,18 @@ export const REVIEW_ORDER_CODE_RULE: RateRule = {
   id: "reviews-submit-code",
   test: /^\/api\/reviews\/submit\/?$/,
   limit: 5,
+  windowSec: 600,
+  failClosed: true,
+};
+
+/**
+ * Secondary per-Order-Code rate limit for POST /api/orders/qr-proof.
+ * Blocks brute-force probing of `phoneLast4` or spam uploads on a single Order ID.
+ */
+export const ORDER_QR_PROOF_CODE_RULE: RateRule = {
+  id: "orders-qr-proof-code",
+  test: /^\/api\/orders\/qr-proof\/?$/,
+  limit: 10,
   windowSec: 600,
   failClosed: true,
 };

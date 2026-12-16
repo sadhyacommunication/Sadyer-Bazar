@@ -19,6 +19,7 @@ import { onRequestPost as adminSourceKycUrlPost } from "./api/admin/source-kyc-u
 import { onRequestGet as healthGet } from "./api/health";
 import { onRequestPost as ordersComplaintPost } from "./api/orders/complaint";
 import { onRequestPost as ordersCreatePost } from "./api/orders/create";
+import { onRequestPost as ordersQrProofPost } from "./api/orders/qr-proof";
 import { onRequestPost as ordersQuotePost } from "./api/orders/quote";
 import { onRequestPost as ordersTrackPost } from "./api/orders/track";
 import { onRequestGet as bkashCallbackGet } from "./api/payment/bkash/callback";
@@ -48,6 +49,7 @@ const POST_ROUTES: Record<string, RouteHandler> = {
   "/api/orders/create": ordersCreatePost,
   "/api/orders/track": ordersTrackPost,
   "/api/orders/complaint": ordersComplaintPost,
+  "/api/orders/qr-proof": ordersQrProofPost,
   "/api/reviews/submit": reviewsSubmitPost,
   "/api/admin/action": adminActionPost,
   "/api/admin/source-kyc-url": adminSourceKycUrlPost,

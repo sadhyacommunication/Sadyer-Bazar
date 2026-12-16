@@ -11,6 +11,7 @@
  */
 import { requirePaymentMode, type Config, type Env, type PaymentMode } from "../../../_lib/env";
 import { HttpError } from "../../../_lib/http";
+import { supabaseServiceHeaders } from "../../../_lib/supabase";
 
 export interface BkashCredentials {
   appKey: string;
@@ -27,8 +28,8 @@ interface CachedToken {
   mode: PaymentMode;
 }
 
+// Plain value cache (never share Promises across Cloudflare Worker requests!)
 let memTokenCache: CachedToken | null = null;
-let inFlightTokenPromise: Promise<string> | null = null;
 
 export function getBkashBaseUrl(mode: PaymentMode): string {
   return mode === "live"
@@ -71,7 +72,6 @@ export function requireBkashCredentials(cfg: Config, env: Env): BkashCredentials
 
 export function clearBkashMemoryCache(): void {
   memTokenCache = null;
-  inFlightTokenPromise = null;
 }
 
 async function fetchCachedTokenFromDb(
@@ -82,11 +82,9 @@ async function fetchCachedTokenFromDb(
     const res = await fetch(
       `${cfg.supabaseUrl}/rest/v1/payment_gateway_tokens?gateway=eq.${encodeURIComponent(gatewayKey)}&select=token,refresh_token,expires_at`,
       {
-        headers: {
-          apikey: cfg.serviceRoleKey,
-          Authorization: `Bearer ${cfg.serviceRoleKey}`,
+        headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
           Accept: "application/json",
-        },
+        }),
         signal: AbortSignal.timeout(4_000),
       }
     );
@@ -112,12 +110,10 @@ async function persistTokenToDb(
   try {
     await fetch(`${cfg.supabaseUrl}/rest/v1/payment_gateway_tokens`, {
       method: "POST",
-      headers: {
-        apikey: cfg.serviceRoleKey,
-        Authorization: `Bearer ${cfg.serviceRoleKey}`,
+      headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
         "Content-Type": "application/json",
         Prefer: "resolution=merge-duplicates",
-      },
+      }),
       body: JSON.stringify({
         gateway: gatewayKey,
         token,
@@ -153,81 +149,33 @@ export async function getValidBkashToken(
     return memTokenCache.token;
   }
 
-  if (inFlightTokenPromise && !forceRefresh) {
-    return inFlightTokenPromise;
+  let existingRefreshToken: string | null = memTokenCache?.mode === creds.mode ? memTokenCache.refreshToken : null;
+
+  if (!forceRefresh) {
+    const dbRow = await fetchCachedTokenFromDb(cfg, gatewayKey);
+    if (dbRow) {
+      const expMs = new Date(dbRow.expires_at).getTime();
+      if (Number.isFinite(expMs) && expMs > now + safetyBufferMs && dbRow.token) {
+        memTokenCache = {
+          token: dbRow.token,
+          refreshToken: dbRow.refresh_token,
+          expiresAt: expMs,
+          mode: creds.mode,
+        };
+        return dbRow.token;
+      }
+      if (dbRow.refresh_token) {
+        existingRefreshToken = dbRow.refresh_token;
+      }
+    }
   }
 
-  const acquire = async (): Promise<string> => {
-    let existingRefreshToken: string | null = memTokenCache?.mode === creds.mode ? memTokenCache.refreshToken : null;
+  const baseUrl = getBkashBaseUrl(creds.mode);
 
-    if (!forceRefresh) {
-      const dbRow = await fetchCachedTokenFromDb(cfg, gatewayKey);
-      if (dbRow) {
-        const expMs = new Date(dbRow.expires_at).getTime();
-        if (Number.isFinite(expMs) && expMs > now + safetyBufferMs && dbRow.token) {
-          memTokenCache = {
-            token: dbRow.token,
-            refreshToken: dbRow.refresh_token,
-            expiresAt: expMs,
-            mode: creds.mode,
-          };
-          return dbRow.token;
-        }
-        if (dbRow.refresh_token) {
-          existingRefreshToken = dbRow.refresh_token;
-        }
-      }
-    }
-
-    const baseUrl = getBkashBaseUrl(creds.mode);
-
-    // Try token/refresh first if we have a refresh_token
-    if (existingRefreshToken) {
-      try {
-        const refreshRes = await fetch(`${baseUrl}/tokenized/checkout/token/refresh`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            username: creds.username,
-            password: creds.password,
-          },
-          body: JSON.stringify({
-            app_key: creds.appKey,
-            app_secret: creds.appSecret,
-            refresh_token: existingRefreshToken,
-          }),
-          signal: AbortSignal.timeout(10_000),
-        });
-        if (refreshRes.ok) {
-          const refreshData = (await refreshRes.json()) as {
-            statusCode?: string;
-            id_token?: string;
-            refresh_token?: string;
-            expires_in?: number;
-          };
-          if (refreshData.statusCode === "0000" && refreshData.id_token) {
-            const expiresAtMs = Date.now() + (refreshData.expires_in || 3600) * 1000;
-            const nextRefresh = refreshData.refresh_token || existingRefreshToken;
-            memTokenCache = {
-              token: refreshData.id_token,
-              refreshToken: nextRefresh,
-              expiresAt: expiresAtMs,
-              mode: creds.mode,
-            };
-            await persistTokenToDb(cfg, gatewayKey, refreshData.id_token, nextRefresh, expiresAtMs);
-            return refreshData.id_token;
-          }
-        }
-      } catch {
-        // Fall through to full token/grant
-      }
-    }
-
-    // Full token/grant
-    let grantRes: Response;
+  // Try token/refresh first if we have a refresh_token
+  if (existingRefreshToken) {
     try {
-      grantRes = await fetch(`${baseUrl}/tokenized/checkout/token/grant`, {
+      const refreshRes = await fetch(`${baseUrl}/tokenized/checkout/token/refresh`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -238,49 +186,85 @@ export async function getValidBkashToken(
         body: JSON.stringify({
           app_key: creds.appKey,
           app_secret: creds.appSecret,
+          refresh_token: existingRefreshToken,
         }),
         signal: AbortSignal.timeout(10_000),
       });
-    } catch (err) {
-      console.error("[bkash] token/grant network error:", err instanceof Error ? err.message : err);
-      throw new HttpError(502, "gateway_unreachable", "Could not connect to bKash gateway. Please try again.");
+      if (refreshRes.ok) {
+        const refreshData = (await refreshRes.json()) as {
+          statusCode?: string;
+          id_token?: string;
+          refresh_token?: string;
+          expires_in?: number;
+        };
+        if (refreshData.statusCode === "0000" && refreshData.id_token) {
+          const expiresAtMs = Date.now() + (refreshData.expires_in || 3600) * 1000;
+          const nextRefresh = refreshData.refresh_token || existingRefreshToken;
+          memTokenCache = {
+            token: refreshData.id_token,
+            refreshToken: nextRefresh,
+            expiresAt: expiresAtMs,
+            mode: creds.mode,
+          };
+          await persistTokenToDb(cfg, gatewayKey, refreshData.id_token, nextRefresh, expiresAtMs);
+          return refreshData.id_token;
+        }
+      }
+    } catch {
+      // Fall through to full token/grant
     }
+  }
 
-    const grantData = (await grantRes.json().catch(() => ({}))) as {
-      statusCode?: string;
-      statusMessage?: string;
-      id_token?: string;
-      refresh_token?: string;
-      expires_in?: number;
-    };
+  // Full token/grant
+  let grantRes: Response;
+  try {
+    grantRes = await fetch(`${baseUrl}/tokenized/checkout/token/grant`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        username: creds.username,
+        password: creds.password,
+      },
+      body: JSON.stringify({
+        app_key: creds.appKey,
+        app_secret: creds.appSecret,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (err) {
+    console.error("[bkash] token/grant network error:", err instanceof Error ? err.message : err);
+    throw new HttpError(502, "gateway_unreachable", "Could not connect to bKash gateway. Please try again.");
+  }
 
-    if (!grantRes.ok || grantData.statusCode !== "0000" || !grantData.id_token) {
-      console.error(
-        `[bkash] token/grant failed: http=${grantRes.status} code=${grantData.statusCode ?? "?"} msg=${grantData.statusMessage ?? "?"}`
-      );
-      throw new HttpError(502, "gateway_auth_failed", "bKash payment service could not be initialized. Please try again.");
-    }
-
-    const idToken = grantData.id_token;
-    const expiresAtMs = Date.now() + (grantData.expires_in || 3600) * 1000;
-    const refreshToken = grantData.refresh_token || null;
-
-    memTokenCache = {
-      token: idToken,
-      refreshToken,
-      expiresAt: expiresAtMs,
-      mode: creds.mode,
-    };
-
-    await persistTokenToDb(cfg, gatewayKey, idToken, refreshToken, expiresAtMs);
-    return idToken;
+  const grantData = (await grantRes.json().catch(() => ({}))) as {
+    statusCode?: string;
+    statusMessage?: string;
+    id_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
   };
 
-  inFlightTokenPromise = acquire().finally(() => {
-    inFlightTokenPromise = null;
-  });
+  if (!grantRes.ok || grantData.statusCode !== "0000" || !grantData.id_token) {
+    console.error(
+      `[bkash] token/grant failed: http=${grantRes.status} code=${grantData.statusCode ?? "?"} msg=${grantData.statusMessage ?? "?"}`
+    );
+    throw new HttpError(502, "gateway_auth_failed", "bKash payment service could not be initialized. Please try again.");
+  }
 
-  return inFlightTokenPromise;
+  const idToken = grantData.id_token;
+  const expiresAtMs = Date.now() + (grantData.expires_in || 3600) * 1000;
+  const refreshToken = grantData.refresh_token || null;
+
+  memTokenCache = {
+    token: idToken,
+    refreshToken,
+    expiresAt: expiresAtMs,
+    mode: creds.mode,
+  };
+
+  await persistTokenToDb(cfg, gatewayKey, idToken, refreshToken, expiresAtMs);
+  return idToken;
 }
 
 function isTokenExpiredResponse(httpStatus: number, statusCode?: string, message?: string): boolean {

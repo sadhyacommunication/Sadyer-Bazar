@@ -108,20 +108,8 @@ export const onRequestGet = async (ctx: PagesContext): Promise<Response> => {
 
   const attempt = claim.attempt!;
 
-  if (statusParam === "aborted" || statusParam === "cancelled" || statusParam === "cancel") {
-    await rpc(cfg, "fail_payment_attempt", {
-      p_attempt_id: attempt.id,
-      p_status: "cancelled",
-      p_reason: `Nagad callback status=${statusParam}`,
-      p_payload: { callbackStatus: statusParam },
-    });
-    return redirectTo(cfg.siteUrl, trackOrderPath, {
-      code: attempt.orderCode,
-      payment: "cancelled",
-      gateway: "nagad",
-    });
-  }
-
+  // Always verify server-to-server with Nagad BEFORE marking cancelled/failed so a
+  // spoofed ?status=aborted callback URL can never drop a completed payment!
   const baseUrl = getNagadBaseUrl(creds.mode);
   const rawIp = getClientIp(ctx.request);
   const clientIp = rawIp !== "unknown" ? rawIp : "103.100.100.1";
@@ -153,15 +141,29 @@ export const onRequestGet = async (ctx: PagesContext): Promise<Response> => {
 
   const verifyStatus = (verifyData.status ?? "").trim();
   const verifyCode = (verifyData.statusCode ?? "").trim();
+  const verifyMerchantId = (verifyData.merchantId ?? "").trim();
+  const verifyPaymentRefId = (verifyData.paymentRefId ?? "").trim();
 
-  if (!verifyRes.ok || verifyStatus !== "Success" || (verifyCode && verifyCode !== "000")) {
-    const isCancelled = /cancel|abort/i.test(verifyStatus);
+  // Strictly require status === "Success", statusCode === "000", matching merchantId, and matching paymentRefId
+  const verifiedBinding =
+    verifyRes.ok &&
+    verifyStatus === "Success" &&
+    verifyCode === "000" &&
+    verifyMerchantId === creds.merchantId &&
+    verifyPaymentRefId === paymentRefId;
+
+  if (!verifiedBinding) {
+    const isCancelled =
+      /cancel|abort/i.test(verifyStatus) ||
+      statusParam === "aborted" ||
+      statusParam === "cancelled" ||
+      statusParam === "cancel";
     const failStatus = isCancelled ? "cancelled" : "failed";
     await rpc(cfg, "fail_payment_attempt", {
       p_attempt_id: attempt.id,
       p_status: failStatus,
       p_reason: `[${verifyCode || "ERR"}] ${verifyData.message || verifyStatus || "Nagad verification failed"}`,
-      p_payload: verifyData,
+      p_payload: { ...verifyData, callbackStatus: statusParam },
     });
     return redirectTo(cfg.siteUrl, trackOrderPath, {
       code: attempt.orderCode,

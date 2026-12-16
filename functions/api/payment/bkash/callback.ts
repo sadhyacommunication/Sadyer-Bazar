@@ -15,7 +15,7 @@ import { loadConfig } from "../../../_lib/env";
 import { redirectTo, resolveLocaleFromRequest } from "../../../_lib/http";
 import { rpc } from "../../../_lib/supabase";
 import type { PagesContext } from "../../../_lib/types";
-import { requireBkashCredentials, settleBkashPayment } from "../_lib/bkashClient";
+import { queryBkashPayment, requireBkashCredentials, settleBkashPayment } from "../_lib/bkashClient";
 
 interface ClaimResult {
   state: "claimed" | "already_succeeded" | "in_progress" | "terminal" | "not_found";
@@ -86,13 +86,58 @@ export const onRequestGet = async (ctx: PagesContext): Promise<Response> => {
 
   const attempt = claim.attempt!;
 
-  // Customer cancelled or gateway reported failure before execution
+  // Never trust an unauthenticated query param (?status=cancel|failure) to mark an attempt
+  // terminal without first querying bKash server-to-server — prevents spoofed cancel DoS!
   if (status === "cancel" || status === "failure") {
+    try {
+      const qRes = await queryBkashPayment(cfg, ctx.env, paymentID);
+      const qData = qRes.data;
+      if (
+        qData &&
+        qData.statusCode === "0000" &&
+        qData.transactionStatus === "Completed" &&
+        typeof qData.trxID === "string" &&
+        qData.trxID.trim() !== ""
+      ) {
+        const finalized = await rpc<FinalizeResult>(cfg, "finalize_payment_attempt", {
+          p_attempt_id: attempt.id,
+          p_trx_id: qData.trxID.trim(),
+          p_amount: Number(qData.amount) || 0,
+          p_currency: String(qData.currency || "BDT"),
+          p_merchant_ref: qData.merchantInvoiceNumber ? String(qData.merchantInvoiceNumber) : "",
+          p_payload: { source: "query_on_cancel_callback", callbackStatus: status, query: qData },
+          p_sender_phone: qData.customerMsisdn ? String(qData.customerMsisdn) : null,
+        });
+        return redirectTo(cfg.siteUrl, trackOrderPath, {
+          code: attempt.orderCode,
+          payment: finalized.ok ? "success" : "review",
+          gateway: "bkash",
+        });
+      }
+      if (qData?.transactionStatus === "Initiated" || qData?.transactionStatus === "Authorized") {
+        // Still pending at gateway; release lock instead of permanently failing
+        await rpc(cfg, "release_payment_attempt", { p_attempt_id: attempt.id });
+        return redirectTo(cfg.siteUrl, trackOrderPath, {
+          code: attempt.orderCode,
+          payment: status === "cancel" ? "cancelled" : "processing",
+          gateway: "bkash",
+        });
+      }
+    } catch (err) {
+      console.error("[bkash/callback] query on cancel/failure failed:", err instanceof Error ? err.message : err);
+      await rpc(cfg, "release_payment_attempt", { p_attempt_id: attempt.id });
+      return redirectTo(cfg.siteUrl, trackOrderPath, {
+        code: attempt.orderCode,
+        payment: "processing",
+        gateway: "bkash",
+      });
+    }
+
     const failStatus = status === "cancel" ? "cancelled" : "failed";
     await rpc(cfg, "fail_payment_attempt", {
       p_attempt_id: attempt.id,
       p_status: failStatus,
-      p_reason: `bKash callback status=${status}`,
+      p_reason: `bKash callback status=${status} (verified not completed)`,
       p_payload: { callbackStatus: status },
     });
     return redirectTo(cfg.siteUrl, trackOrderPath, {

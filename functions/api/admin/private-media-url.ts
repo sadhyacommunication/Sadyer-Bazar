@@ -15,8 +15,9 @@ import {
   createSignedUploadUrl,
   extensionForMime,
   QC_PRIVATE_BUCKET,
+  QR_PROOFS_PRIVATE_BUCKET,
 } from "../../_lib/storageSigner";
-import { rpc } from "../../_lib/supabase";
+import { rpc, supabaseServiceHeaders } from "../../_lib/supabase";
 import type { PagesContext } from "../../_lib/types";
 
 const MAX_QC_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -35,6 +36,10 @@ const bodySchema = z.discriminatedUnion("purpose", [
   z.object({
     purpose: z.literal("complaint_view"),
     complaintId: z.string().uuid(),
+  }),
+  z.object({
+    purpose: z.literal("qr_proof_view"),
+    orderId: z.string().trim().min(1).max(120),
   }),
 ]);
 
@@ -100,6 +105,60 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       200,
       { "Cache-Control": "no-store" }
     );
+  }
+
+  if (d.purpose === "qr_proof_view") {
+    if ((admin.role ?? "").trim().toLowerCase() !== "owner") {
+      throw new HttpError(
+        403,
+        "forbidden",
+        "Owner Admin privileges are required to view manual QR payment proofs"
+      );
+    }
+
+    const ordRes = await fetch(
+      `${cfg.supabaseUrl}/rest/v1/orders?id=eq.${encodeURIComponent(d.orderId)}&select=id,order_code,manual_pay_proof_url&limit=1`,
+      {
+        method: "GET",
+        headers: supabaseServiceHeaders(cfg.serviceRoleKey, { Accept: "application/json" }),
+        signal: AbortSignal.timeout(8_000),
+      }
+    );
+    if (!ordRes.ok) {
+      throw new HttpError(502, "upstream_error", "Could not look up order payment proof");
+    }
+    const rows = (await ordRes.json()) as Array<{
+      id?: string;
+      order_code?: string;
+      manual_pay_proof_url?: string | null;
+    }>;
+    const ord = Array.isArray(rows) ? rows[0] : null;
+    const rawProof = (ord?.manual_pay_proof_url ?? "").trim();
+    if (!ord || !rawProof) {
+      throw new HttpError(404, "not_found", "No QR payment proof screenshot found for this order");
+    }
+
+    if (rawProof.startsWith("qr-proofs/")) {
+      if (rawProof.includes("..") || rawProof.includes("\\") || !/^qr-proofs\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/i.test(rawProof)) {
+        throw new HttpError(400, "invalid_storage_path", "Invalid stored QR proof path");
+      }
+      const url = await createSignedDownloadUrl(cfg, QR_PROOFS_PRIVATE_BUCKET, rawProof, 60);
+      return json(
+        { success: true, url, expiresInSeconds: 60 },
+        200,
+        { "Cache-Control": "no-store" }
+      );
+    }
+
+    if (/^https:\/\//i.test(rawProof)) {
+      return json(
+        { success: true, url: rawProof, expiresInSeconds: 60 },
+        200,
+        { "Cache-Control": "no-store" }
+      );
+    }
+
+    throw new HttpError(400, "unsupported_proof_format", "Unsupported payment proof format");
   }
 
   // purpose === "complaint_view" -> STRICTLY OWNER-ONLY (S8!)
