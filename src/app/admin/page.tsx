@@ -54,7 +54,11 @@ import { rememberRecentOrderInSession, useStore } from "@/context/StoreContext";
 import { checkRateLimit } from "@/lib/security";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fetchAuthenticatedAdminDataFromSupabase } from "@/services/supabaseSync";
-import { adminGetMyProfile, adminMarkCodCollected } from "@/services/sourceApi";
+import {
+  adminFetchQrProofUrl,
+  adminGetMyProfile,
+  adminMarkCodCollected,
+} from "@/services/sourceApi";
 import HeroCmsManager from "@/components/admin/HeroCmsManager";
 import PreorderManager from "@/components/admin/PreorderManager";
 import BrandIdentityManager from "@/components/admin/BrandIdentityManager";
@@ -252,7 +256,7 @@ export default function AdminDashboardPage() {
     preorderSettings,
   } = useStore();
 
-  // Supabase Auth + public.admins Allow-List Gate
+  // Supabase Auth + public.admins Allow-List + Owner TOTP 2FA (AAL2) Gate
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [adminEmail, setAdminEmail] = useState("");
@@ -261,35 +265,62 @@ export default function AdminDashboardPage() {
   const [loginLoading, setLoginLoading] = useState(false);
   const [refreshingAdminData, setRefreshingAdminData] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
+  const [unauthorizedPortalEmail, setUnauthorizedPortalEmail] = useState<string | null>(null);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaVerifying, setMfaVerifying] = useState(false);
   const [resolveTrxInput, setResolveTrxInput] = useState<Record<string, string>>({});
+  const [loadingProofOrderId, setLoadingProofOrderId] = useState<string | null>(null);
+
+  const checkMfaChallengeNeeded = useCallback(async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return { needed: false as const };
+    try {
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+        const { data: factors } = await supabase.auth.mfa.listFactors();
+        const totp = factors?.totp?.find((f) => f.status === "verified");
+        if (totp) {
+          return { needed: true as const, factorId: totp.id };
+        }
+      }
+    } catch {
+      // If MFA query is unavailable, do not block non-MFA accounts
+    }
+    return { needed: false as const };
+  }, []);
 
   const loadAdminRecords = useCallback(async () => {
     setRefreshingAdminData(true);
     try {
-      const [profileRes, adminData] = await Promise.all([
-        adminGetMyProfile(),
+      const profileRes = await adminGetMyProfile();
+      if (!profileRes.ok) {
+        return { ok: false as const, code: profileRes.code };
+      }
+
+      const resolvedRole =
+        profileRes.data.result.role === "owner" ? "owner" : "moderator";
+      setAdminRole(resolvedRole);
+
+      if (resolvedRole === "moderator") {
+        await Promise.all([refreshLiveStore(), refreshHero()]);
+        setActiveTab((prev) =>
+          prev === "collection" ||
+          prev === "pre_review" ||
+          prev === "logistics_orders" ||
+          prev === "hubs_logistics"
+            ? prev
+            : "collection"
+        );
+        return { ok: true as const, role: resolvedRole };
+      }
+
+      const [adminData] = await Promise.all([
         fetchAuthenticatedAdminDataFromSupabase(),
         refreshLiveStore(),
         refreshHero(),
       ]);
-      if (profileRes.ok) {
-        const resolvedRole =
-          profileRes.data.result.role === "moderator" ? "moderator" : "owner";
-        setAdminRole(resolvedRole);
-        if (resolvedRole === "moderator") {
-          setActiveTab((prev) =>
-            prev === "collection" ||
-            prev === "pre_review" ||
-            prev === "logistics_orders" ||
-            prev === "hubs_logistics"
-              ? prev
-              : "collection"
-          );
-          return true;
-        }
-      } else if (profileRes.code === "account_deactivated") {
-        return false;
-      }
       if (adminData.authorized) {
         hydrateAdminRecords(
           adminData.orders,
@@ -298,9 +329,9 @@ export default function AdminDashboardPage() {
           adminData.paymentAttempts,
           adminData.coupons
         );
-        return true;
+        return { ok: true as const, role: resolvedRole };
       }
-      return false;
+      return { ok: false as const, code: "not_authorized" };
     } finally {
       setRefreshingAdminData(false);
     }
@@ -309,12 +340,11 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     let active = true;
 
-    // Safety timeout: Never leave user stuck on verifying session screen for > 5 seconds
     const timeoutTimer = setTimeout(() => {
       if (active) {
         setCheckingSession(false);
       }
-    }, 5000);
+    }, 8000);
 
     const checkSession = async () => {
       try {
@@ -339,21 +369,28 @@ export default function AdminDashboardPage() {
           return;
         }
 
-        // If local session exists, unlock immediately so the dashboard renders instantly
-        if (active) {
-          setIsUnlocked(true);
+        // 1. Enforce Owner TOTP 2FA (AAL2) BEFORE unlocking or loading admin records
+        const mfaCheck = await checkMfaChallengeNeeded();
+        if (active && mfaCheck.needed) {
           setLoggedInEmail(session.user.email || "Authorized Admin");
+          setMfaFactorId(mfaCheck.factorId);
+          setMfaRequired(true);
           setCheckingSession(false);
+          return;
         }
 
-        // Verify public.admins membership and load fresh records in background
-        const ok = await loadAdminRecords();
-        if (active && !ok) {
-          await supabase.auth.signOut();
+        // 2. Verify active public.admins membership server-side BEFORE unlocking UI (closes auth race!)
+        const verify = await loadAdminRecords();
+        if (!active) return;
+
+        if (verify.ok) {
+          setLoggedInEmail(session.user.email || "Authorized Admin");
+          setUnauthorizedPortalEmail(null);
+          setIsUnlocked(true);
+        } else {
+          // Do NOT sign out non-admin users (e.g. Verified Sources) on passive visit — show non-destructive gate!
           setIsUnlocked(false);
-          setPinError(
-            "Your account is not listed in public.admins. Please add your User ID to public.admins in Supabase."
-          );
+          setUnauthorizedPortalEmail(session.user.email || "Current signed-in account");
         }
       } catch (err) {
         console.error("Admin session verification error:", err);
@@ -370,29 +407,35 @@ export default function AdminDashboardPage() {
       active = false;
       clearTimeout(timeoutTimer);
     };
-  }, [loadAdminRecords]);
+  }, [checkMfaChallengeNeeded, loadAdminRecords]);
 
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
-  const [adminRole, setAdminRole] = useState<"owner" | "moderator">("owner");
+  const [adminRole, setAdminRole] = useState<"owner" | "moderator">("moderator");
   useEffect(() => {
     if (typeof window === "undefined") return;
     const param = new URLSearchParams(window.location.search).get("tab");
-    if (
+    const moderatorAllowed =
+      param === "collection" ||
+      param === "pre_review" ||
+      param === "logistics_orders" ||
+      param === "hubs_logistics";
+    const ownerAllowed =
       param === "sources" ||
       param === "source_products" ||
       param === "payouts" ||
-      param === "collection" ||
       param === "complaints" ||
       param === "profit_reports" ||
       param === "customers_cod" ||
       param === "activity_logs" ||
       param === "team_mfa" ||
       param === "products" ||
-      param === "orders"
-    ) {
+      param === "orders";
+    if (moderatorAllowed) {
+      setActiveTab(param);
+    } else if (ownerAllowed && adminRole === "owner") {
       setActiveTab(param);
     }
-  }, []);
+  }, [adminRole]);
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>("all");
   const [orderSearch, setOrderSearch] = useState("");
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] =
@@ -605,13 +648,19 @@ export default function AdminDashboardPage() {
     });
   }, [messages, messageStatusFilter, messageSearch]);
 
-  // Step 6: 1-Click CSV Export Helper (Courier Bulk Upload & Accounting)
+  // Step 6: 1-Click CSV Export Helper (Courier Bulk Upload & Accounting, formula-injection safe)
   const downloadCsv = (filename: string, rows: string[][]) => {
     const csvContent = rows
       .map((r) =>
-        r.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")
+        r
+          .map((cell) => {
+            const raw = String(cell ?? "");
+            const safe = /^[\s]*[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+            return `"${safe.replace(/"/g, '""')}"`;
+          })
+          .join(",")
       )
-      .join("\n");
+      .join("\r\n");
     const blob = new Blob(["\uFEFF" + csvContent], {
       type: "text/csv;charset=utf-8;",
     });
@@ -621,6 +670,30 @@ export default function AdminDashboardPage() {
     a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleOpenQrProof = async (ord: Order) => {
+    const rawProof = (ord.manualPayProofUrl || "").trim();
+    if (!rawProof) return;
+    if (rawProof.startsWith("qr-proofs/")) {
+      setLoadingProofOrderId(ord.id);
+      try {
+        const res = await adminFetchQrProofUrl(ord.id);
+        if (!res.ok) {
+          showToast(res.error || "Could not load private payment proof");
+          return;
+        }
+        setSelectedProofImage(res.data.url);
+      } finally {
+        setLoadingProofOrderId(null);
+      }
+      return;
+    }
+    if (/^https:\/\//i.test(rawProof)) {
+      setSelectedProofImage(rawProof);
+      return;
+    }
+    showToast("Unsupported payment proof format");
   };
 
   const handleExportOrdersCsv = () => {
@@ -1142,131 +1215,286 @@ export default function AdminDashboardPage() {
               <Lock className="w-7 h-7" />
             </div>
             <h1 className="text-2xl font-extrabold text-stone-900">
-              Sadhyer Bazar Admin Security Gate
+              {mfaRequired
+                ? "Two-Factor Verification Required"
+                : "Sadhyer Bazar Admin Security Gate"}
             </h1>
             <p className="text-xs text-stone-500">
-              Supabase Auth + <code className="font-mono">public.admins</code>{" "}
-              Allow-List Verification
+              {mfaRequired
+                ? "Enter the 6-digit code from your Authenticator app to unlock the Owner Portal."
+                : "Restricted access for authorized Sadhyer Bazar staff."}
             </p>
           </div>
 
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setPinError(null);
-
-              const rl = checkRateLimit("admin_login_gate", 5, 60_000);
-              if (!rl.allowed) {
-                setPinError("Rate limit reached. Please wait 60 seconds.");
-                return;
-              }
-
-              const supabase = getSupabaseBrowserClient();
-              if (!supabase) {
-                setPinError(
-                  "Supabase client is not configured. Check NEXT_PUBLIC_SUPABASE_URL & NEXT_PUBLIC_SUPABASE_ANON_KEY."
-                );
-                return;
-              }
-
-              setLoginLoading(true);
-              try {
-                const { data, error } = await supabase.auth.signInWithPassword({
-                  email: adminEmail.trim(),
-                  password: adminPassword,
-                });
-
-                if (error || !data.session) {
-                  setPinError(
-                    error?.message || "Invalid admin email or password."
-                  );
-                  return;
-                }
-
-                const isAllowedAdmin = await loadAdminRecords();
-                if (!isAllowedAdmin) {
-                  await supabase.auth.signOut();
-                  setPinError(
-                    `Authenticated as ${data.user?.email}, but user ID (${data.user?.id}) is not in public.admins. Run: INSERT INTO public.admins (user_id, email) VALUES ('${data.user?.id}', '${data.user?.email}');`
-                  );
-                  return;
-                }
-
-                setLoggedInEmail(data.user?.email || adminEmail.trim());
-                setIsUnlocked(true);
-                setAdminPassword("");
-                showToast("Welcome back! Admin session verified via Supabase Auth.");
-              } catch (err) {
-                setPinError(
-                  err instanceof Error
-                    ? err.message
-                    : "Failed to authenticate with Supabase."
-                );
-              } finally {
-                setLoginLoading(false);
-              }
-            }}
-            className="space-y-4"
-          >
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">
-                Admin Email Address *
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  required
-                  value={adminEmail}
-                  onChange={(e) => setAdminEmail(e.target.value)}
-                  placeholder="admin@sadyerbazar.com"
-                  autoFocus
-                  className="w-full pl-10 pr-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-[#0F3D2E]"
-                />
+          {unauthorizedPortalEmail && !mfaRequired ? (
+            <div className="space-y-4">
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-1.5">
+                <p className="font-extrabold">
+                  Signed in as {unauthorizedPortalEmail}
+                </p>
+                <p className="leading-relaxed">
+                  This account does not have Administrator access. If you are a
+                  Verified Village Source, continue to the Source Portal without
+                  signing out.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2.5">
+                <Link
+                  href="/en/source"
+                  className="w-full py-3 rounded-2xl bg-[#0F3D2E] hover:bg-[#15533f] text-white text-center font-bold text-sm transition"
+                >
+                  Go to Source Portal →
+                </Link>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const supabase = getSupabaseBrowserClient();
+                    if (supabase) await supabase.auth.signOut();
+                    setUnauthorizedPortalEmail(null);
+                    setPinError(null);
+                  }}
+                  className="w-full py-2.5 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs transition cursor-pointer"
+                >
+                  Sign Out &amp; Sign In with Admin Account
+                </button>
               </div>
             </div>
-
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">
-                Password *
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  required
-                  value={adminPassword}
-                  onChange={(e) => setAdminPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full pl-10 pr-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-[#0F3D2E]"
-                />
-              </div>
-            </div>
-
-            {pinError && (
-              <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold break-words">
-                {pinError}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loginLoading}
-              className="w-full py-3.5 rounded-2xl bg-[#0F3D2E] hover:bg-[#15533f] disabled:opacity-60 text-white font-bold text-sm transition cursor-pointer flex items-center justify-center gap-2"
+          ) : mfaRequired && mfaFactorId ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPinError(null);
+                const code = mfaCode.replace(/\D/g, "").slice(0, 6);
+                if (code.length !== 6) {
+                  setPinError("Please enter a valid 6-digit authenticator code.");
+                  return;
+                }
+                const supabase = getSupabaseBrowserClient();
+                if (!supabase) return;
+                setMfaVerifying(true);
+                try {
+                  const { error: mfaErr } =
+                    await supabase.auth.mfa.challengeAndVerify({
+                      factorId: mfaFactorId,
+                      code,
+                    });
+                  if (mfaErr) {
+                    setPinError(
+                      mfaErr.message || "Invalid verification code. Please try again."
+                    );
+                    return;
+                  }
+                  const verify = await loadAdminRecords();
+                  if (!verify.ok) {
+                    await supabase.auth.signOut();
+                    setMfaRequired(false);
+                    setMfaFactorId(null);
+                    setPinError(
+                      "Access denied. This account does not have active administrator privileges."
+                    );
+                    return;
+                  }
+                  setMfaRequired(false);
+                  setMfaCode("");
+                  setIsUnlocked(true);
+                  showToast("2FA verified. Welcome to the Merchant Portal.");
+                } catch (err) {
+                  setPinError(
+                    err instanceof Error ? err.message : "2FA verification failed."
+                  );
+                } finally {
+                  setMfaVerifying(false);
+                }
+              }}
+              className="space-y-4"
             >
-              {loginLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Verifying Admin Credentials...</span>
-                </>
-              ) : (
-                <>
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Sign In to Merchant Portal</span>
-                </>
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">
+                  6-Digit Authenticator Code *
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  maxLength={6}
+                  autoFocus
+                  value={mfaCode}
+                  onChange={(e) =>
+                    setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                  }
+                  placeholder="000000"
+                  className="w-full px-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-center font-mono text-xl tracking-[0.4em] font-black focus:outline-none focus:border-[#0F3D2E]"
+                />
+              </div>
+
+              {pinError && (
+                <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold break-words">
+                  {pinError}
+                </div>
               )}
-            </button>
-          </form>
+
+              <button
+                type="submit"
+                disabled={mfaVerifying}
+                className="w-full py-3.5 rounded-2xl bg-[#0F3D2E] hover:bg-[#15533f] disabled:opacity-60 text-white font-bold text-sm transition cursor-pointer flex items-center justify-center gap-2"
+              >
+                {mfaVerifying ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Verifying 2FA Code...</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Verify &amp; Unlock Portal</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  const supabase = getSupabaseBrowserClient();
+                  if (supabase) await supabase.auth.signOut();
+                  setMfaRequired(false);
+                  setMfaFactorId(null);
+                  setMfaCode("");
+                  setPinError(null);
+                }}
+                className="w-full py-2 rounded-xl text-xs font-bold text-stone-500 hover:text-stone-800 cursor-pointer"
+              >
+                Cancel &amp; Sign Out
+              </button>
+            </form>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPinError(null);
+
+                const rl = checkRateLimit("admin_login_gate", 5, 60_000);
+                if (!rl.allowed) {
+                  setPinError("Rate limit reached. Please wait 60 seconds.");
+                  return;
+                }
+
+                const supabase = getSupabaseBrowserClient();
+                if (!supabase) {
+                  setPinError("Authentication service is not configured.");
+                  return;
+                }
+
+                setLoginLoading(true);
+                try {
+                  const { data, error } = await supabase.auth.signInWithPassword({
+                    email: adminEmail.trim(),
+                    password: adminPassword,
+                  });
+
+                  if (error || !data.session) {
+                    setPinError(
+                      error?.message || "Invalid admin email or password."
+                    );
+                    return;
+                  }
+
+                  setAdminPassword("");
+
+                  // Check if TOTP 2FA (AAL2) is enrolled on this account before unlocking
+                  const mfaCheck = await checkMfaChallengeNeeded();
+                  if (mfaCheck.needed) {
+                    setLoggedInEmail(data.user?.email || adminEmail.trim());
+                    setMfaFactorId(mfaCheck.factorId);
+                    setMfaRequired(true);
+                    return;
+                  }
+
+                  const verify = await loadAdminRecords();
+                  if (!verify.ok) {
+                    await supabase.auth.signOut();
+                    setPinError(
+                      verify.code === "account_deactivated"
+                        ? "This staff account has been deactivated."
+                        : "Access denied. This account does not have administrator privileges."
+                    );
+                    return;
+                  }
+
+                  setLoggedInEmail(data.user?.email || adminEmail.trim());
+                  setIsUnlocked(true);
+                  showToast("Welcome back! Admin session verified.");
+                } catch (err) {
+                  setPinError(
+                    err instanceof Error
+                      ? err.message
+                      : "Failed to authenticate."
+                  );
+                } finally {
+                  setLoginLoading(false);
+                }
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">
+                  Admin Email Address *
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    required
+                    value={adminEmail}
+                    onChange={(e) => setAdminEmail(e.target.value)}
+                    placeholder="admin@sadyerbazar.com"
+                    autoFocus
+                    className="w-full pl-10 pr-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-[#0F3D2E]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">
+                  Password *
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="password"
+                    required
+                    value={adminPassword}
+                    onChange={(e) => setAdminPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    className="w-full pl-10 pr-4 py-3 rounded-2xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-[#0F3D2E]"
+                  />
+                </div>
+              </div>
+
+              {pinError && (
+                <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold break-words">
+                  {pinError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loginLoading}
+                className="w-full py-3.5 rounded-2xl bg-[#0F3D2E] hover:bg-[#15533f] disabled:opacity-60 text-white font-bold text-sm transition cursor-pointer flex items-center justify-center gap-2"
+              >
+                {loginLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Verifying Admin Credentials...</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Sign In to Merchant Portal</span>
+                  </>
+                )}
+              </button>
+            </form>
+          )}
         </div>
       </div>
     );
@@ -1514,15 +1742,18 @@ export default function AdminDashboardPage() {
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="flex-1 p-4 sm:p-8 overflow-y-auto space-y-8 no-print">
+      {/* Main Content Area (keep Collection Manifest printable when packing-label modal is closed!) */}
+      <div
+        className={`flex-1 p-4 sm:p-8 overflow-y-auto space-y-8 ${
+          activeTab !== "collection" || Boolean(selectedInvoiceOrder) ? "no-print" : ""
+        }`}
+      >
         {/* Top Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-stone-200/80 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-stone-200/80 shadow-2xs no-print">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-extrabold uppercase tracking-wider text-[#0F3D2E] flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4" /> Supabase Project:
-                sadhyerbazar (uqyjtlndgnvfqjcdwbop)
+                <ShieldCheck className="w-4 h-4" /> Sadhyer Bazar Merchant Cloud
               </span>
               {supabaseStatus === "connected_live" && (
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-extrabold">
@@ -1530,14 +1761,9 @@ export default function AdminDashboardPage() {
                 </span>
               )}
               {supabaseStatus === "schema_missing" && (
-                <a
-                  href="https://supabase.com/dashboard/project/uqyjtlndgnvfqjcdwbop/sql/new"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-2.5 py-0.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[11px] font-extrabold underline"
-                >
-                  ⚠ Run supabase/migrations in SQL Editor →
-                </a>
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold">
+                  ⚠ Database migrations pending
+                </span>
               )}
             </div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-stone-900 mt-0.5">
@@ -1622,34 +1848,38 @@ export default function AdminDashboardPage() {
               />
               <span>Refresh Live</span>
             </button>
-            <button
-              onClick={syncDatabaseWithSupabase}
-              className="px-3.5 py-2.5 rounded-2xl bg-[#0F3D2E] hover:bg-[#165b44] text-amber-300 text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer"
-              title="Push Catalog, Coupons & Safe Settings to Supabase"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Sync Catalog</span>
-            </button>
-            <button
-              onClick={handleExportOrdersCsv}
-              className="px-3.5 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-[#0F3D2E] border border-emerald-200 text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer"
-              title="Export Orders for Steadfast/Pathao/Excel"
-            >
-              <Download className="w-4 h-4" />
-              <span>Export Orders CSV</span>
-            </button>
-            <button
-              onClick={openCreateProductModal}
-              className="px-4 py-2.5 rounded-2xl bg-[#C83E2B] hover:bg-[#b03221] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add New Product</span>
-            </button>
+            {adminRole === "owner" && (
+              <>
+                <button
+                  onClick={syncDatabaseWithSupabase}
+                  className="px-3.5 py-2.5 rounded-2xl bg-[#0F3D2E] hover:bg-[#165b44] text-amber-300 text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer"
+                  title="Push Catalog, Coupons & Safe Settings to Supabase"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Sync Catalog</span>
+                </button>
+                <button
+                  onClick={handleExportOrdersCsv}
+                  className="px-3.5 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-[#0F3D2E] border border-emerald-200 text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer"
+                  title="Export Orders for Steadfast/Pathao/Excel"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Export Orders CSV</span>
+                </button>
+                <button
+                  onClick={openCreateProductModal}
+                  className="px-4 py-2.5 rounded-2xl bg-[#C83E2B] hover:bg-[#b03221] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add New Product</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
 
         {/* TAB 1: OVERVIEW */}
-        {activeTab === "overview" && (
+        {activeTab === "overview" && adminRole === "owner" && (
           <div className="space-y-8">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               <div className="bg-white p-6 rounded-3xl border border-stone-200/90 space-y-2">
@@ -1854,7 +2084,7 @@ export default function AdminDashboardPage() {
         )}
 
         {/* TAB 2: ORDERS, SCALE WEIGHT ADJUSTER & COURIER DISPATCH */}
-        {activeTab === "orders" && (
+        {activeTab === "orders" && adminRole === "owner" && (
           <div className="bg-white rounded-3xl border border-stone-200/90 p-6 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-2">
@@ -2149,10 +2379,15 @@ export default function AdminDashboardPage() {
                               <span className="text-xs text-stone-600 font-medium">Customer Payment Proof:</span>
                               <button
                                 type="button"
-                                onClick={() => setSelectedProofImage(ord.manualPayProofUrl || null)}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                                disabled={loadingProofOrderId === ord.id}
+                                onClick={() => void handleOpenQrProof(ord)}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 text-emerald-900 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                               >
-                                <ExternalLink className="w-3.5 h-3.5" />
+                                {loadingProofOrderId === ord.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                )}
                                 <span>View Screenshot</span>
                               </button>
                             </div>
@@ -2453,7 +2688,7 @@ export default function AdminDashboardPage() {
         )}
 
         {/* TAB 3: AUTOMATED PROCUREMENT / BUYING SUMMARY */}
-        {activeTab === "procurement" && (
+        {activeTab === "procurement" && adminRole === "owner" && (
           <div className="bg-white rounded-3xl border border-stone-200/90 p-6 sm:p-8 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 pb-4">
               <div>
@@ -2530,7 +2765,7 @@ export default function AdminDashboardPage() {
         )}
 
         {/* TAB 4: PRODUCTS & PRE-ORDER BATCH MANAGEMENT */}
-        {activeTab === "products" && (
+        {activeTab === "products" && adminRole === "owner" && (
           <div className="bg-white rounded-3xl border border-stone-200/90 p-6 space-y-6">
             <div className="flex items-center justify-between">
               <div>
@@ -2612,7 +2847,7 @@ export default function AdminDashboardPage() {
         )}
 
         {/* TAB: STORE CATEGORY & DEPARTMENT MANAGER */}
-        {activeTab === "categories" && (
+        {activeTab === "categories" && adminRole === "owner" && (
           <div className="bg-white rounded-3xl border border-stone-200/90 p-6 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
@@ -2736,24 +2971,24 @@ export default function AdminDashboardPage() {
         )}
 
         {/* TAB: HERO CAROUSEL, BANNERS & HOMEPAGE CMS */}
-        {activeTab === "hero" && <HeroCmsManager />}
+        {activeTab === "hero" && adminRole === "owner" && <HeroCmsManager />}
 
         {/* TAB: SECTION BANNERS & DEPARTMENT CAROUSELS CMS */}
-        {activeTab === "section_sliders" && <SectionCmsManager />}
+        {activeTab === "section_sliders" && adminRole === "owner" && <SectionCmsManager />}
 
         {/* TAB: PRE-ORDER BATCH BOOKING & SCHEDULE CMS */}
-        {activeTab === "preorders" && <PreorderManager />}
+        {activeTab === "preorders" && adminRole === "owner" && <PreorderManager />}
 
         {/* TAB: BRAND IDENTITY, LOGO, NAME & SLOGAN CMS */}
-        {activeTab === "brand" && <BrandIdentityManager />}
+        {activeTab === "brand" && adminRole === "owner" && <BrandIdentityManager />}
 
         {/* TAB: VERIFIED VILLAGE SOURCES & PILOT SETTINGS (Gate 1A) */}
-        {activeTab === "sources" && (
+        {activeTab === "sources" && adminRole === "owner" && (
           <SourceManagementPanel onShowToast={showToast} />
         )}
 
         {/* TAB: SOURCE PRODUCT REVIEW & OWNER PRICING QUEUE (Gate 1B) */}
-        {activeTab === "source_products" && (
+        {activeTab === "source_products" && adminRole === "owner" && (
           <ProductReviewPanel
             onShowToast={showToast}
             onCatalogChanged={() => void refreshLiveStore()}
@@ -2824,7 +3059,7 @@ export default function AdminDashboardPage() {
         )}
 
         {/* TAB 5: PROMO CODES & COUPON MANAGER (Step 3 Upgrade) */}
-        {activeTab === "coupons" && (
+        {activeTab === "coupons" && adminRole === "owner" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left 5 Cols: Create New Promo Code */}
             <form
@@ -3006,7 +3241,7 @@ export default function AdminDashboardPage() {
         )}
 
         {/* TAB 6: PAYMENTS & BKASH / NAGAD LEDGER + GATEWAY ATTEMPTS QUEUE */}
-        {activeTab === "payments" && (
+        {activeTab === "payments" && adminRole === "owner" && (
           <div className="space-y-6">
             {/* Gateway Payment Attempts & Needs Review Triage */}
             <div className="bg-white rounded-3xl border border-stone-200/90 p-6 space-y-5">
@@ -3354,7 +3589,7 @@ export default function AdminDashboardPage() {
         )}
 
         {/* TAB: CUSTOMER INQUIRIES & HELPDESK MESSAGES */}
-        {activeTab === "messages" && (
+        {activeTab === "messages" && adminRole === "owner" && (
           <div className="space-y-6">
             {/* Header & Stats Banner */}
             <div className="bg-white rounded-3xl border border-stone-200/90 p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -3661,7 +3896,7 @@ export default function AdminDashboardPage() {
         )}
 
         {/* TAB 7: DYNAMIC INSIDE / OUTSIDE DHAKA DELIVERY FEES & SETTINGS */}
-        {activeTab === "settings" && (
+        {activeTab === "settings" && adminRole === "owner" && (
           <form
             onSubmit={handleSaveDeliverySettings}
             className="bg-white rounded-3xl border border-stone-200/90 p-6 sm:p-8 space-y-8 max-w-4xl"

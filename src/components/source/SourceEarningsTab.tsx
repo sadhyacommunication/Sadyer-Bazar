@@ -112,7 +112,9 @@ const MONTH_LABELS_BN = [
 ];
 
 function csvCell(val: unknown): string {
-  const str = String(val ?? "");
+  const raw = String(val ?? "");
+  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
+  const str = /^[\s]*[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -247,8 +249,12 @@ export default function SourceEarningsTab() {
 
   return (
     <div className="space-y-5">
-      {/* Header + 5 KPI Summary Cards */}
-      <div className="bg-white rounded-3xl border border-emerald-100 p-5 sm:p-6 shadow-xs space-y-5">
+      {/* Header + 5 KPI Summary Cards (hidden on print when viewing printable Monthly Statement) */}
+      <div
+        className={`bg-white rounded-3xl border border-emerald-100 p-5 sm:p-6 shadow-xs space-y-5 ${
+          subTab === "statement" ? "print:hidden" : ""
+        }`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-base sm:text-lg font-extrabold text-stone-900 flex items-center gap-2">

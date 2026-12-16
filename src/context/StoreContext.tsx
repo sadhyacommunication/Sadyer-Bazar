@@ -29,13 +29,10 @@ import {
 } from "@/types";
 import {
   INITIAL_CATEGORIES,
-  INITIAL_CONTACT_MESSAGES,
   INITIAL_COUPONS,
-  INITIAL_ORDERS,
   INITIAL_PRODUCTS,
   INITIAL_REVIEWS,
   INITIAL_SITE_SETTINGS,
-  INITIAL_TRANSACTIONS,
 } from "@/services/seedData";
 import {
   deleteCategoryFromSupabase,
@@ -128,37 +125,18 @@ export interface OrderStatusOverride {
   updatedAt: string;
 }
 
+// PII Protection: Never persist customer orders/phones/addresses in localStorage.
+// These helpers remain as safe no-ops/empty readers to keep exports backwards-compatible.
 export function getKnownOrdersFromStorage(): Order[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(KNOWN_ORDERS_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
+  return [];
 }
 
-export function saveKnownOrdersToStorage(ordersList: Order[]) {
-  if (typeof window === "undefined") return;
-  try {
-    // Keep up to 200 orders to stay safely within localStorage limits
-    const trimmed = ordersList.slice(0, 200);
-    localStorage.setItem(KNOWN_ORDERS_STORAGE_KEY, JSON.stringify(trimmed));
-  } catch {
-    // Ignore storage quota errors
-  }
+export function saveKnownOrdersToStorage(_ordersList: Order[]) {
+  // Intentionally disabled to prevent unmasked customer PII persistence in localStorage
 }
 
-export function upsertKnownOrderToStorage(order: Order) {
-  if (typeof window === "undefined" || !order?.orderCode) return;
-  try {
-    const current = getKnownOrdersFromStorage();
-    const clean = order.orderCode.trim().toUpperCase();
-    const filtered = current.filter(
-      (o) => o.orderCode.trim().toUpperCase() !== clean
-    );
-    saveKnownOrdersToStorage([order, ...filtered]);
-  } catch {}
+export function upsertKnownOrderToStorage(_order: Order) {
+  // Intentionally disabled to prevent unmasked customer PII persistence in localStorage
 }
 
 export function getOrderStatusOverrides(): Record<string, OrderStatusOverride> {
@@ -454,62 +432,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [categories, setCategories] = useState<Category[]>(INITIAL_CATEGORIES);
   const [coupons, setCoupons] = useState<Coupon[]>(INITIAL_COUPONS);
   const [reviews, setReviews] = useState<ProductReview[]>(INITIAL_REVIEWS);
-  const [orders, setOrders] = useState<Order[]>(() => {
-    if (typeof window === "undefined") return INITIAL_ORDERS;
-    const overrides = getOrderStatusOverrides();
-    const stored = getKnownOrdersFromStorage();
-    const orderMap = new Map<string, Order>();
-    for (const o of INITIAL_ORDERS) {
-      orderMap.set(o.orderCode.trim().toUpperCase(), o);
-    }
-    for (const o of stored) {
-      orderMap.set(o.orderCode.trim().toUpperCase(), o);
-    }
-    return Array.from(orderMap.values()).map((o) => {
-      const ov = overrides[o.orderCode.trim().toUpperCase()];
-      if (ov) {
-        return {
-          ...o,
-          orderStatus: ov.orderStatus || o.orderStatus,
-          paymentStatus: ov.paymentStatus || o.paymentStatus,
-          dueAmount: ov.dueAmount !== undefined ? ov.dueAmount : o.dueAmount,
-          advancePaid: ov.advancePaid !== undefined ? ov.advancePaid : o.advancePaid,
-          courierName: ov.courierName || o.courierName,
-          trackingReference: ov.trackingReference || o.trackingReference,
-          riderName: ov.riderName || o.riderName,
-          riderPhone: ov.riderPhone || o.riderPhone,
-          weightAdjustmentAmount:
-            ov.weightAdjustmentAmount !== undefined
-              ? ov.weightAdjustmentAmount
-              : o.weightAdjustmentAmount,
-          weightAdjustmentNote: ov.weightAdjustmentNote || o.weightAdjustmentNote,
-          updatedAt: ov.updatedAt || o.updatedAt,
-        };
-      }
-      return o;
-    });
-  });
-  const [transactions, setTransactions] =
-    useState<PaymentTransaction[]>(INITIAL_TRANSACTIONS);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
   const [paymentAttempts, setPaymentAttempts] = useState<PaymentAttemptRecord[]>([]);
   const [settings, setSettings] = useState<SiteSettings>(() => {
     if (typeof window !== "undefined") {
       try {
-        const storedV2 = localStorage.getItem("sb_site_settings_v2");
+        const storedV2 = localStorage.getItem(STORAGE_KEYS.SETTINGS);
         if (storedV2) {
           return { ...INITIAL_SITE_SETTINGS, ...JSON.parse(storedV2) };
-        }
-        const storedV1 = localStorage.getItem("sb_site_settings_v1");
-        if (storedV1) {
-          const parsed = JSON.parse(storedV1);
-          return {
-            ...INITIAL_SITE_SETTINGS,
-            ...parsed,
-            bkashEnabled: false,
-            nagadEnabled: false,
-            sslcommerzEnabled: false,
-            codEnabled: true,
-          };
         }
       } catch {}
     }
@@ -528,8 +459,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     useState<Record<DepartmentSectionKey, SectionSliderSettings>>(DEFAULT_SECTION_SETTINGS);
   const [sectionLoading, setSectionLoading] = useState<boolean>(false);
   const [sectionStatus, setSectionStatus] = useState<"live" | "fallback">("fallback");
-  const [messages, setMessages] =
-    useState<ContactMessage[]>(INITIAL_CONTACT_MESSAGES);
+  const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -722,10 +652,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      // Purge any legacy PII caches from localStorage
+      // Purge all legacy & PII caches from localStorage
       localStorage.removeItem(STORAGE_KEYS.LEGACY_ORDERS);
       localStorage.removeItem(STORAGE_KEYS.LEGACY_TRANSACTIONS);
       localStorage.removeItem(STORAGE_KEYS.LEGACY_CONTACT_MESSAGES);
+      localStorage.removeItem(KNOWN_ORDERS_STORAGE_KEY);
+      localStorage.removeItem("sb_site_settings_v1");
+      localStorage.removeItem("sb_site_settings_v2");
 
       const savedCart = localStorage.getItem(STORAGE_KEYS.CART);
       if (savedCart) setCart(JSON.parse(savedCart));
@@ -733,21 +666,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const savedProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
       if (savedProducts) {
         const parsed: Product[] = JSON.parse(savedProducts);
-        const existingIds = new Set(parsed.map((p) => p.id));
-        const newlySeeded = INITIAL_PRODUCTS.filter(
-          (p) => !existingIds.has(p.id)
-        );
-        setProducts([...parsed, ...newlySeeded]);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setProducts(parsed);
+        }
       }
 
       const savedCategories = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
       if (savedCategories) {
         const parsed: Category[] = JSON.parse(savedCategories);
-        const existingIds = new Set(parsed.map((c) => c.id));
-        const newlySeeded = INITIAL_CATEGORIES.filter(
-          (c) => !existingIds.has(c.id)
-        );
-        setCategories([...parsed, ...newlySeeded]);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setCategories(parsed);
+        }
       }
 
       const savedCoupons = localStorage.getItem(STORAGE_KEYS.COUPONS);
@@ -1017,11 +946,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const registerNewOrder = (order: Order, transaction?: PaymentTransaction) => {
-    // Remember orderCode + phoneLast4 in sessionStorage so /track-order can auto-fill phoneLast4
+    // Remember ONLY orderCode + phoneLast4 in sessionStorage so /track-order auto-loads for this customer
     rememberRecentOrderInSession(order.orderCode, order.customerPhone.slice(-4));
-
-    // Persist to local known orders storage so tracking always finds placed orders
-    upsertKnownOrderToStorage(order);
 
     setOrders((prev) => [
       order,
@@ -1059,14 +985,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const findOrderByCode = (code: string): Order | undefined => {
     const clean = code.trim().toUpperCase();
     if (!clean) return undefined;
-    let ord = orders.find((o) => o.orderCode.trim().toUpperCase() === clean);
-    if (!ord) {
-      const stored = getKnownOrdersFromStorage();
-      ord = stored.find((o) => o.orderCode.trim().toUpperCase() === clean);
-    }
-    if (!ord) {
-      ord = INITIAL_ORDERS.find((o) => o.orderCode.trim().toUpperCase() === clean);
-    }
+    const ord = orders.find((o) => o.orderCode.trim().toUpperCase() === clean);
     if (!ord) return undefined;
     const overrides = getOrderStatusOverrides();
     const ov = overrides[clean];
@@ -1093,10 +1012,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateOrderStatus = async (orderId: string, status: OrderStatus) => {
-    const target =
-      orders.find((o) => o.id === orderId || o.orderCode === orderId) ||
-      getKnownOrdersFromStorage().find((o) => o.id === orderId || o.orderCode === orderId) ||
-      INITIAL_ORDERS.find((o) => o.id === orderId || o.orderCode === orderId);
+    const target = orders.find((o) => o.id === orderId || o.orderCode === orderId);
     if (!target) return;
 
     const now = new Date().toISOString();
@@ -1902,141 +1818,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       adminAttempts?: PaymentAttemptRecord[],
       adminCoupons?: Coupon[]
     ) => {
-      const overrides = getOrderStatusOverrides();
-      const stored = getKnownOrdersFromStorage();
+      // Strictly authoritative live database records (zero demo INITIAL_ORDERS, zero localStorage PII)
+      const sortedOrders = (Array.isArray(adminOrders) ? adminOrders : [])
+        .map((o) => ({ ...o, isPendingDbSync: false }))
+        .sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+      setOrders(sortedOrders);
 
-      setOrders((prev) => {
-        // Build unified deduplicated order map
-        const orderMap = new Map<string, Order>();
-
-        // 1. Initial baseline demo orders
-        for (const o of INITIAL_ORDERS) {
-          orderMap.set(o.orderCode.trim().toUpperCase(), o);
-        }
-
-        // 2. Local storage known orders (placed by customer or cached)
-        for (const o of stored) {
-          orderMap.set(o.orderCode.trim().toUpperCase(), o);
-        }
-
-        // 3. Current in-memory state orders
-        for (const o of prev) {
-          orderMap.set(o.orderCode.trim().toUpperCase(), o);
-        }
-
-        // 4. Check for resilient COD orders received in contact_messages
-        if (Array.isArray(adminMessages)) {
-          for (const msg of adminMessages) {
-            if (msg.subject && msg.subject.includes("[COD-ORDER]")) {
-              try {
-                const parsed = JSON.parse(msg.message);
-                const orderData = parsed.order || parsed;
-                if (orderData && orderData.orderCode) {
-                  const codeKey = orderData.orderCode.trim().toUpperCase();
-                  if (!orderMap.has(codeKey)) {
-                    orderMap.set(codeKey, {
-                      id: orderData.id || `cod-${orderData.orderCode}`,
-                      orderCode: orderData.orderCode,
-                      customerName: orderData.customerName || msg.name,
-                      customerPhone: orderData.customerPhone || msg.phone,
-                      deliveryZone: orderData.deliveryZone || "inside_dhaka",
-                      customerDistrict:
-                        orderData.district ||
-                        orderData.customerDistrict ||
-                        "Dhaka",
-                      customerAddress:
-                        orderData.address || orderData.customerAddress || "",
-                      customerNote:
-                        orderData.note || orderData.customerNote || undefined,
-                      subtotal: Number(
-                        orderData.subtotal || orderData.totalAmount || 0
-                      ),
-                      deliveryCharge: Number(orderData.deliveryCharge || 0),
-                      discountAmount: Number(orderData.discountAmount || 0),
-                      couponCode: orderData.couponCode || undefined,
-                      totalAmount: Number(orderData.totalAmount || 0),
-                      advancePaid: Number(orderData.advancePaid || 0),
-                      dueAmount: Number(
-                        orderData.dueAmount ?? orderData.totalAmount ?? 0
-                      ),
-                      paymentMethod: "cod",
-                      paymentPlan: "cod",
-                      paymentStatus: "pending",
-                      orderStatus: "pending",
-                      hasPreorderItems: Boolean(orderData.hasPreorderItems),
-                      isPendingDbSync: true,
-                      isResilientCod: true,
-                      items: Array.isArray(orderData.items)
-                        ? orderData.items
-                        : [],
-                      createdAt: msg.createdAt || new Date().toISOString(),
-                      updatedAt: msg.createdAt || new Date().toISOString(),
-                    });
-                  }
-                }
-              } catch {}
-            }
-          }
-        }
-
-        // 5. Overlay cloud database orders from Supabase (authoritative for settled orders)
-        if (Array.isArray(adminOrders)) {
-          for (const o of adminOrders) {
-            orderMap.set(o.orderCode.trim().toUpperCase(), {
-              ...o,
-              isPendingDbSync: false,
-            });
-          }
-        }
-
-        // 6. Apply local status overrides and sort newest first
-        const unified = Array.from(orderMap.values())
-          .map((o) => {
-            const ov = overrides[o.orderCode.trim().toUpperCase()];
-            if (ov) {
-              return {
-                ...o,
-                orderStatus: ov.orderStatus || o.orderStatus,
-                paymentStatus: ov.paymentStatus || o.paymentStatus,
-                dueAmount:
-                  ov.dueAmount !== undefined ? ov.dueAmount : o.dueAmount,
-                advancePaid:
-                  ov.advancePaid !== undefined ? ov.advancePaid : o.advancePaid,
-                courierName: ov.courierName || o.courierName,
-                trackingReference:
-                  ov.trackingReference || o.trackingReference,
-                riderName: ov.riderName || o.riderName,
-                riderPhone: ov.riderPhone || o.riderPhone,
-                weightAdjustmentAmount:
-                  ov.weightAdjustmentAmount !== undefined
-                    ? ov.weightAdjustmentAmount
-                    : o.weightAdjustmentAmount,
-                weightAdjustmentNote:
-                  ov.weightAdjustmentNote || o.weightAdjustmentNote,
-                updatedAt: ov.updatedAt || o.updatedAt,
-              };
-            }
-            return o;
-          })
-          .sort(
-            (a, b) =>
-              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-          );
-
-        // 7. Persist unified list to local storage so orders are NEVER wiped out
-        saveKnownOrdersToStorage(unified);
-
-        return unified;
-      });
-
-      setMessages(adminMessages);
+      setMessages(Array.isArray(adminMessages) ? adminMessages : []);
       if (adminTransactions) {
         setTransactions(adminTransactions);
       }
       if (adminAttempts) {
         setPaymentAttempts(adminAttempts);
       }
-      if (adminCoupons && adminCoupons.length > 0) {
+      if (adminCoupons) {
         setCoupons(adminCoupons);
       }
     },

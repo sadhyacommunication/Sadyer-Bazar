@@ -87,9 +87,15 @@ export default function ProfitReportsPanel({ onShowToast }: ProfitReportsPanelPr
       ]);
     }
 
-    const csv = [headers, ...rows]
-      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
-      .join("\n");
+    // Neutralize Excel/Sheets formula injection (=, +, -, @, tab, CR) before RFC-4180 quoting
+    const safeCell = (v: unknown): string => {
+      const raw = String(v ?? "");
+      const safe = /^[\s]*[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const csv =
+      "\uFEFF" +
+      [headers, ...rows].map((r) => r.map(safeCell).join(",")).join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

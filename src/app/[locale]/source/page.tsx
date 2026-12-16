@@ -258,7 +258,7 @@ export default function SourcePortalPage() {
     <div className="min-h-[80vh] bg-[#F6FBF8] py-8 sm:py-12 px-4">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Top Source Header Bar */}
-        <div className="bg-white rounded-3xl border border-emerald-100 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-white rounded-3xl border border-emerald-100 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4 print:hidden">
           <div className="flex items-center gap-3.5">
             {profile?.profilePhotoUrl ? (
               <img
@@ -594,7 +594,7 @@ export default function SourcePortalPage() {
         {/* `approved` GATE 1B DASHBOARD */}
         {status === "approved" && profile && (
           <div className="space-y-6">
-            <div className="bg-[#045D41] text-white rounded-3xl p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
+            <div className="bg-[#045D41] text-white rounded-3xl p-6 shadow-xs flex flex-wrap items-center justify-between gap-4 print:hidden">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-emerald-100 text-xs font-extrabold">
                   <ShieldCheck className="w-4 h-4 text-amber-300" />
@@ -631,7 +631,7 @@ export default function SourcePortalPage() {
             )}
 
             {/* Approved Source Portal Tab Navigation */}
-            <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-emerald-100 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-emerald-100 shadow-2xs print:hidden">
               <button
                 type="button"
                 onClick={() => setActiveTab("products")}
