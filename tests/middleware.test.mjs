@@ -220,6 +220,107 @@ await t("worker Gate 1B routing: /sources/<slug> shell rewrite & dynamic /produc
   assert.equal(await rNewSourceProd.text(), "ASSET:/en/product/view");
 });
 
+await t("hardening: HEAD /api/health returns 200 empty body; *.pages.dev/*.workers.dev rejected in prod; no X-Config-Error leak", async () => {
+  const headRes = await worker.fetch(
+    new Request("https://sadhyerbazar.com/api/health", { method: "HEAD" }),
+    { ...baseEnv(), ASSETS: mockAssets }
+  );
+  assert.equal(headRes.status, 200);
+  assert.equal(await headRes.text(), "");
+  assert.ok(headRes.headers.get("strict-transport-security")?.includes("max-age="));
+  assert.equal(headRes.headers.get("x-frame-options"), "DENY");
+
+  // Evil pages.dev & workers.dev origins must be REJECTED (403) in production!
+  for (const evilOrigin of ["https://attacker.pages.dev", "https://evil.workers.dev", "https://foo.sadyer-bazar.pages.dev"]) {
+    const r = await call(
+      baseEnv(),
+      new Request("https://sadhyerbazar.com/api/orders/create", {
+        method: "POST",
+        headers: {
+          Origin: evilOrigin,
+          "Content-Type": "application/json",
+          "Content-Length": "2",
+        },
+        body: "{}",
+      })
+    );
+    assert.equal(r.status, 403, `Production must reject ${evilOrigin}`);
+  }
+
+  // Config error 503 must NOT emit X-Config-Error header
+  const broken = await call(
+    { ...baseEnv(), IP_HASH_SALT: "short" },
+    new Request("https://sadhyerbazar.com/api/orders/quote", {
+      method: "POST",
+      headers: { Origin: "https://sadhyerbazar.com", "Content-Type": "application/json", "Content-Length": "2" },
+      body: "{}",
+    })
+  );
+  assert.equal(broken.status, 503);
+  assert.equal(broken.headers.get("x-config-error"), null);
+});
+
+await t("hardening: worker injects CSP/HSTS/XFO on static & dynamic pages and returns true 404 + dynamic SEO", async () => {
+  const origFetch = globalThis.fetch;
+  try {
+    const htmlShell = `<!doctype html><html><head><title>Default</title><meta name="description" content="Default desc"/><meta property="og:title" content="Default"/><meta property="og:description" content="Default desc"/><link rel="canonical" href="https://sadhyerbazar.com/en/product/view"/></head><body>ok</body></html>`;
+    const seoAssets = {
+      fetch: async (req) => {
+        const p = new URL(typeof req === "string" ? req : req.url).pathname;
+        if (p === "/en/product/view" || p === "/en/sources") {
+          return new Response(htmlShell, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
+        }
+        if (p === "/404.html") {
+          return new Response("<html><title>404</title></html>", { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
+        }
+        return new Response("Not Found", { status: 404 });
+      },
+    };
+
+    // Case 1: Live published product -> 200 with rewritten SEO + hardened CSP/HSTS/XFO
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify([{
+          title: "Bogura Fresh Ghee",
+          short_description: "Pure village cow ghee",
+          primary_image: "https://uqyjtlndgnvfqjcdwbop.supabase.co/storage/v1/object/public/site-media/ghee.jpg",
+        }]),
+        { status: 200 }
+      );
+    const foundRes = await worker.fetch(
+      new Request("https://sadhyerbazar.com/en/product/bogura-fresh-ghee"),
+      { ...baseEnv(), ASSETS: seoAssets }
+    );
+    assert.equal(foundRes.status, 200);
+    assert.equal(foundRes.headers.get("x-frame-options"), "DENY");
+    assert.ok(foundRes.headers.get("strict-transport-security")?.includes("preload"));
+    const csp = foundRes.headers.get("content-security-policy") ?? "";
+    assert.ok(csp.includes("frame-ancestors 'none'"));
+    assert.ok(!csp.includes("unsafe-eval"), "Production CSP must not contain unsafe-eval");
+    const foundHtml = await foundRes.text();
+    assert.ok(foundHtml.includes("<title>Bogura Fresh Ghee | Sadhyer Bazar</title>"));
+    assert.ok(foundHtml.includes('property="og:image"'));
+
+    // Case 2: Non-existent product slug -> TRUE HTTP 404 (not soft-404 200!)
+    globalThis.fetch = async () => new Response(JSON.stringify([]), { status: 200 });
+    const missingRes = await worker.fetch(
+      new Request("https://sadhyerbazar.com/en/product/does-not-exist-xyz"),
+      { ...baseEnv(), ASSETS: seoAssets }
+    );
+    assert.equal(missingRes.status, 404);
+    assert.equal(missingRes.headers.get("x-frame-options"), "DENY");
+
+    // Case 3: Non-existent source profile slug -> TRUE HTTP 404
+    const missingSrcRes = await worker.fetch(
+      new Request("https://sadhyerbazar.com/en/sources/nonexistent-source"),
+      { ...baseEnv(), ASSETS: seoAssets }
+    );
+    assert.equal(missingSrcRes.status, 404);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
 

@@ -18,9 +18,15 @@ import { onRequestGet as healthGet } from "../functions/api/health";
 import { onRequestPost as createOrderPost } from "../functions/api/orders/create";
 import { onRequestPost as trackOrderPost } from "../functions/api/orders/track";
 import { onRequestPost as orderComplaintPost } from "../functions/api/orders/complaint";
+import { onRequestPost as orderQrProofPost } from "../functions/api/orders/qr-proof";
+import { onRequestPost as reviewSubmitPost } from "../functions/api/reviews/submit";
+import { onRequestPost as contactSubmitPost } from "../functions/api/contact/submit";
+import { onRequestPost as bkashCreatePost } from "../functions/api/payment/bkash/create";
+import { onRequestPost as nagadCreatePost } from "../functions/api/payment/nagad/create";
 import { onRequestPost as adminActionPost } from "../functions/api/admin/action";
 import { onRequestPost as adminKycUrlPost } from "../functions/api/admin/source-kyc-url";
 import { onRequestPost as adminPrivateMediaPost } from "../functions/api/admin/private-media-url";
+import { onRequestPost as sourceRegisterPost } from "../functions/api/source/register";
 import { onRequestPost as sourceUploadUrlPost } from "../functions/api/source/upload-url";
 import { onRequestPost as sourceActionPost } from "../functions/api/source/action";
 import { onRequestPost as sourceAuthGuardPost } from "../functions/api/source/auth-guard";
@@ -1321,6 +1327,408 @@ function makeServiceRoleJwt() {
   }
 
   console.log("  ✓ Phase 3: /api/health contract, courier adapter fallback, pending source & Moderator S8 locks passed");
+}
+
+// ---------------------------------------------------------------------------
+// 16. Production Hardening Regressions (Turnstile prod lock, Pre-ATO real logout,
+//     Review code limit, Private QR proof upload + Owner-only view, Contact API,
+//     Admin email enumeration fix, Payment phoneLast4 guard)
+// ---------------------------------------------------------------------------
+{
+  const prodEnv = {
+    APP_ENV: "production",
+    PAYMENT_MODE: "live",
+    NEXT_PUBLIC_SITE_URL: "https://sadhyerbazar.com",
+    NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY:
+      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.sig",
+    IP_HASH_SALT: "a".repeat(32),
+    TURNSTILE_SECRET_KEY: "real-prod-turnstile-secret-value",
+    TURNSTILE_BYPASS: "true", // MUST be ignored in production!
+    TURNSTILE_DEV_BYPASS: "true", // MUST be ignored in production!
+    BKASH_APP_KEY: "bkash-live-app-key",
+    BKASH_APP_SECRET: "bkash-live-secret-key",
+    BKASH_USERNAME: "bkash-live-user",
+    BKASH_PASSWORD: "bkash-live-password",
+    NAGAD_MERCHANT_ID: "683002007104225",
+    NAGAD_PUBLIC_KEY: "dummy-pub-key",
+    NAGAD_PRIVATE_KEY: "dummy-priv-key",
+  };
+  const devEnv = {
+    ...prodEnv,
+    APP_ENV: "development",
+    PAYMENT_MODE: "sandbox",
+    NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
+    TURNSTILE_DEV_BYPASS: "true",
+  };
+
+  // 16a. TURNSTILE_BYPASS=true MUST be refused in production!
+  await assert.rejects(
+    () =>
+      createOrderPost({
+        request: new Request("https://sadhyerbazar.com/api/orders/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            customerName: "Rahim Mia",
+            customerPhone: "01713477780",
+            deliveryZone: "inside_dhaka",
+            customerDistrict: "Dhaka",
+            customerAddress: "House 12, Road 4, Niketan, Dhaka",
+            paymentMethod: "cod",
+            paymentPlan: "cod",
+            items: [{ productId: "p1", variantId: "v1", quantity: 1 }],
+          }),
+        }),
+        env: prodEnv,
+        params: {},
+        data: { requestId: "req-h1", ipHash: "ip" },
+        next: async () => new Response(),
+      }),
+    (err) => err instanceof HttpError && err.status === 400 && err.code === "captcha_required",
+    "Production must ignore TURNSTILE_BYPASS=true and require Turnstile token"
+  );
+
+  // 16b. Pre-ATO collision calls real POST /auth/v1/logout?scope=others AND fails closed if password rotation fails
+  const origFetch = globalThis.fetch;
+  try {
+    let sawRealLogout = false;
+    let sawLogoutBearer = "";
+    const collisionUserJson = JSON.stringify({
+      id: "11111111-1111-4111-8111-111111111111",
+      email: "farmer@example.com",
+      app_metadata: { signup_method: "email_unverified", providers: ["email", "google"] },
+      identities: [{ provider: "email" }, { provider: "google" }],
+    });
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      const method = (init?.method || "GET").toUpperCase();
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(collisionUserJson, { status: 200 });
+      }
+      if (url.includes("/auth/v1/admin/users/") && method === "GET") {
+        return new Response(collisionUserJson, { status: 200 });
+      }
+      if (url.includes("/rest/v1/rpc/admin_lookup_by_email") || url.includes("/rest/v1/admins")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url.includes("/auth/v1/admin/users/") && method === "PUT") {
+        return new Response(JSON.stringify({ id: "11111111-1111-4111-8111-111111111111" }), { status: 200 });
+      }
+      if (url.endsWith("/auth/v1/logout?scope=others") && method === "POST") {
+        sawRealLogout = true;
+        sawLogoutBearer = String((init.headers)?.Authorization || (init.headers)?.authorization || "");
+        return new Response(null, { status: 204 });
+      }
+      if (url.endsWith("/rest/v1/rpc/source_handle_auth_collision")) {
+        return new Response(JSON.stringify({ handled: true, action: "quarantined" }), { status: 200 });
+      }
+      if (url.endsWith("/rest/v1/rpc/source_get_my_status")) {
+        return new Response(JSON.stringify({ registered: false }), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    };
+
+    const agRes = await sourceAuthGuardPost({
+      request: new Request("http://localhost:3000/api/source/auth-guard", {
+        method: "POST",
+        headers: { Authorization: "Bearer user-google-jwt" },
+      }),
+      env: devEnv,
+      params: {},
+      data: { requestId: "req-h2", ipHash: "ip" },
+      next: async () => new Response(),
+    });
+    assert.equal(agRes.status, 200);
+    assert.equal(sawRealLogout, true, "Pre-ATO guard must invoke real POST /auth/v1/logout?scope=others");
+    assert.equal(sawLogoutBearer, "Bearer user-google-jwt", "Logout must authenticate with user's Bearer JWT");
+
+    // 16c. Pre-ATO fails closed (502) if PUT /auth/v1/admin/users/:id fails
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      const method = (init?.method || "GET").toUpperCase();
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(collisionUserJson, { status: 200 });
+      }
+      if (url.includes("/auth/v1/admin/users/") && method === "GET") {
+        return new Response(collisionUserJson, { status: 200 });
+      }
+      if (url.includes("/rest/v1/rpc/admin_lookup_by_email") || url.includes("/rest/v1/admins")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url.includes("/auth/v1/admin/users/") && method === "PUT") {
+        return new Response(JSON.stringify({ msg: "GoTrue down" }), { status: 500 });
+      }
+      return new Response("{}", { status: 200 });
+    };
+    await assert.rejects(
+      () =>
+        sourceAuthGuardPost({
+          request: new Request("http://localhost:3000/api/source/auth-guard", {
+            method: "POST",
+            headers: { Authorization: "Bearer user-google-jwt" },
+          }),
+          env: devEnv,
+          params: {},
+          data: { requestId: "req-h3", ipHash: "ip" },
+          next: async () => new Response(),
+        }),
+      (err) => err instanceof HttpError && err.status === 502 && err.code === "security_guard_failed"
+    );
+
+    // 16d. POST /api/reviews/submit enforces fail-closed per-Order-Code rate limit
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/rest/v1/rpc/rate_limit_hit")) {
+        return new Response(JSON.stringify({ allowed: false, retryAfter: 180 }), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    };
+    const revRes = await reviewSubmitPost({
+      request: new Request("http://localhost:3000/api/reviews/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderCode: "SB-2612-ABCDEF123456",
+          phoneLast4: "7780",
+          productId: "prod-1",
+          rating: 5,
+          comment: "Super fresh river fish!",
+        }),
+      }),
+      env: devEnv,
+      params: {},
+      data: { requestId: "req-h4", ipHash: "ip" },
+      next: async () => new Response(),
+    });
+    assert.equal(revRes.status, 429);
+    assert.equal(revRes.headers.get("retry-after"), "180");
+
+    // 16e. POST /api/orders/qr-proof (prepare_upload + submit) & Owner-only qr_proof_view
+    const validJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1]);
+    let qrSubmitCalled = false;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/rest/v1/rpc/rate_limit_hit")) {
+        return new Response(JSON.stringify({ allowed: true, retryAfter: 0 }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/orders?")) {
+        return new Response(
+          JSON.stringify([{
+            id: "ord_qr_1",
+            order_code: "SB-2612-ABCDEF123456",
+            customer_phone: "01713477780",
+            payment_method: "qr_pay",
+            payment_status: "pending",
+            order_status: "pending",
+            manual_pay_proof_url: "qr-proofs/ord_qr_1/abc123.jpg",
+          }]),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/storage/v1/object/upload/sign/order-qr-proofs-private/")) {
+        return new Response(JSON.stringify({ url: "/object/upload/sign/order-qr-proofs-private/qr-proofs/ord_qr_1/abc123.jpg?token=tok1", token: "tok1" }), { status: 200 });
+      }
+      if (url.includes("/storage/v1/object/authenticated/order-qr-proofs-private/")) {
+        return new Response(validJpeg, { status: 200 });
+      }
+      if (url.endsWith("/rest/v1/rpc/submit_manual_qr_payment_proof")) {
+        qrSubmitCalled = true;
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      if (url.includes("/storage/v1/object/sign/order-qr-proofs-private/")) {
+        return new Response(JSON.stringify({ signedURL: "/object/sign/order-qr-proofs-private/qr-proofs/ord_qr_1/abc123.jpg?token=dl1" }), { status: 200 });
+      }
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: "22222222-2222-4222-8222-222222222222", email: "mod@sadhyerbazar.com" }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/admins")) {
+        return new Response(JSON.stringify([{ user_id: "22222222-2222-4222-8222-222222222222", email: "mod@sadhyerbazar.com", role: "moderator", is_active: true }]), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    };
+
+    const prepQr = await orderQrProofPost({
+      request: new Request("http://localhost:3000/api/orders/qr-proof", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          step: "prepare_upload",
+          orderCode: "SB-2612-ABCDEF123456",
+          phoneLast4: "7780",
+          mimeType: "image/jpeg",
+          fileSizeBytes: 50_000,
+        }),
+      }),
+      env: devEnv,
+      params: {},
+      data: { requestId: "req-h5", ipHash: "ip" },
+      next: async () => new Response(),
+    });
+    assert.equal(prepQr.status, 200);
+    const prepJson = await prepQr.json();
+    assert.equal(prepJson.upload.bucket, "order-qr-proofs-private");
+    assert.ok(prepJson.upload.path.startsWith("qr-proofs/ord_qr_1/"));
+
+    const subQr = await orderQrProofPost({
+      request: new Request("http://localhost:3000/api/orders/qr-proof", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          step: "submit",
+          orderCode: "SB-2612-ABCDEF123456",
+          phoneLast4: "7780",
+          channel: "bkash",
+          sender: "01713477780",
+          trxId: "TRX998877",
+          proofPath: "qr-proofs/ord_qr_1/abc123.jpg",
+        }),
+      }),
+      env: devEnv,
+      params: {},
+      data: { requestId: "req-h6", ipHash: "ip" },
+      next: async () => new Response(),
+    });
+    assert.equal(subQr.status, 200);
+    assert.equal(qrSubmitCalled, true);
+
+    // Moderator blocked (403) from viewing private QR payment proofs!
+    await assert.rejects(
+      () =>
+        adminPrivateMediaPost({
+          request: new Request("http://localhost:3000/api/admin/private-media-url", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer mod-jwt" },
+            body: JSON.stringify({ purpose: "qr_proof_view", orderId: "ord_qr_1" }),
+          }),
+          env: devEnv,
+          params: {},
+          data: { requestId: "req-h7", ipHash: "ip" },
+          next: async () => new Response(),
+        }),
+      (err) => err instanceof HttpError && err.status === 403
+    );
+
+    // 16f. POST /api/source/register (signup_email) returns identical 409 email_exists for admin email
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/rest/v1/rpc/rate_limit_hit")) {
+        return new Response(JSON.stringify({ allowed: true, retryAfter: 0 }), { status: 200 });
+      }
+      if (url.includes("/rest/v1/rpc/admin_lookup_by_email")) {
+        return new Response(
+          JSON.stringify({
+            found: true,
+            userId: "33333333-3333-4333-8333-333333333333",
+            role: "owner",
+            isActive: true,
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/rest/v1/admins")) {
+        return new Response(JSON.stringify([{ user_id: "33333333-3333-4333-8333-333333333333", email: "owner@sadhyerbazar.com", role: "owner", is_active: true }]), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    };
+    await assert.rejects(
+      () =>
+        sourceRegisterPost({
+          request: new Request("http://localhost:3000/api/source/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              mode: "signup_email",
+              email: "owner@sadhyerbazar.com",
+              password: "StrongPassword123!",
+            }),
+          }),
+          env: devEnv,
+          params: {},
+          data: { requestId: "req-h8", ipHash: "ip" },
+          next: async () => new Response(),
+        }),
+      (err) => err instanceof HttpError && err.status === 409 && err.code === "email_exists",
+      "Admin email signup must return identical 409 email_exists (no enumeration oracle)"
+    );
+
+    // 16g. POST /api/contact/submit enforces Turnstile in prod and persists valid contact messages in dev
+    await assert.rejects(
+      () =>
+        contactSubmitPost({
+          request: new Request("https://sadhyerbazar.com/api/contact/submit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: "Karim",
+              phone: "01713477780",
+              subject: "Order help",
+              message: "Please check my delivery slot.",
+            }),
+          }),
+          env: prodEnv,
+          params: {},
+          data: { requestId: "req-h9", ipHash: "ip" },
+          next: async () => new Response(),
+        }),
+      (err) => err instanceof HttpError && err.status === 400 && err.code === "captcha_required"
+    );
+
+    globalThis.fetch = async () => new Response("", { status: 201 });
+    const contactOk = await contactSubmitPost({
+      request: new Request("http://localhost:3000/api/contact/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Karim",
+          phone: "01713477780",
+          subject: "Order help",
+          message: "Please check my delivery slot.",
+        }),
+      }),
+      env: devEnv,
+      params: {},
+      data: { requestId: "req-h10", ipHash: "ip" },
+      next: async () => new Response(),
+    });
+    assert.equal(contactOk.status, 201);
+
+    // 16h. bKash & Nagad create require phoneLast4 ownership verification
+    await assert.rejects(
+      () =>
+        bkashCreatePost({
+          request: new Request("http://localhost:3000/api/payment/bkash/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ orderCode: "SB-2612-ABCDEF123456" }),
+          }),
+          env: devEnv,
+          params: {},
+          data: { requestId: "req-h11", ipHash: "ip" },
+          next: async () => new Response(),
+        }),
+      (err) => err instanceof HttpError && err.status === 422
+    );
+    await assert.rejects(
+      () =>
+        nagadCreatePost({
+          request: new Request("http://localhost:3000/api/payment/nagad/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ orderCode: "SB-2612-ABCDEF123456" }),
+          }),
+          env: devEnv,
+          params: {},
+          data: { requestId: "req-h12", ipHash: "ip" },
+          next: async () => new Response(),
+        }),
+      (err) => err instanceof HttpError && err.status === 422
+    );
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  console.log("  ✓ Hardening Regressions: Turnstile prod lock, real Pre-ATO logout, review/QR limits, contact API, admin 409 & phoneLast4 passed");
 }
 
 console.log("All Edge API & Cryptographic Gateway tests passed!");

@@ -1,11 +1,39 @@
-# Rollback Notes — Migrations `17a` through `17d` (Draft — Do Not Apply in Phase 0)
+# Rollback Notes — Migrations `17a` through `17f`
 
 > **Safety Rule:** Never run a rollback script on Production without:
 > 1. Rolling back the Cloudflare Worker / static storefront deployment **first** (so live traffic stops writing new columns/statuses).
 > 2. Taking a fresh `pg_dump` snapshot immediately before running rollback SQL.
 > 3. Having rehearsed the exact rollback on the **Supabase Staging** project first.
 >
-> **Reverse Rollback Order:** If multiple marketplace migrations have been applied, always roll back in strict reverse order: **`17d` → `17c` → `17b` → `17a`**.
+> **Reverse Rollback Order:** If multiple marketplace migrations have been applied, always roll back in strict reverse order: **`17f` → `17e` → `17d` → `17c` → `17b` → `17a`**.
+
+---
+
+## 0A. Rollback of Migration `17f` (Production Readiness Hardening)
+
+> **Strong Recommendation:** Prefer a **forward fix** over rolling back `17f`. Migration `17f` closes critical money-integrity, RBAC, and privacy bugs (perishable COD gate, `advance` QR verification, negative weight adjustment bounds, Dhaka timezone month-end windows, and `order-qr-proofs-private` bucket).
+
+**If a temporary rollback is strictly unavoidable:**
+1. Keep the private `order-qr-proofs-private` bucket intact if any customers have already uploaded QR payment proofs (never delete customer receipts).
+2. Re-apply `17e` RPC definitions only for the specific function being reverted, while keeping `idx_processed_webhook_events_trx_ci`, `orders_public_qr_proof_policy` removal, and `is_active_staff_id` / `is_owner_admin_id` intact.
+3. Reload PostgREST schema (`NOTIFY pgrst, 'reload schema';`).
+
+---
+
+## 0B. Rollback of Migration `17e` (Phase 3 — Source Pre-Order, Regional Hubs, Courier & Disbursement Readiness)
+
+**Pre-conditions:**
+- Roll back Phase 3 Worker/UI first.
+- Archive `public.courier_consignments`, `public.payout_disbursement_jobs`, and `public.collection_hubs` if any live records exist.
+
+**Ordered Steps:**
+1. Drop `17e`-only RPCs: `admin_toggle_source_preorder`, `admin_list_collection_hubs`, `admin_upsert_collection_hub`, `admin_assign_source_logistics`, `source_mark_self_dispatched`, `source_get_monthly_statement`, `admin_record_courier_consignment`, `admin_list_courier_consignments`, `admin_list_disbursement_jobs`.
+2. Drop `public.public_source_trust_stats` view.
+3. Drop `public.courier_consignments`, `public.payout_disbursement_jobs` (archive first if non-empty).
+4. Drop additive `17e` columns on `public.products` (`source_preorder_enabled`, `source_preorder_advance_percent`), `public.sources` (`collection_hub_id`, `self_delivery_enabled`), `public.order_items` (`source_dispatched_at`, `source_dispatch_note`), and `public.source_payouts` (`disbursement_mode`, `disbursement_provider_ref`).
+5. Drop `public.collection_hubs` (only after dropping `sources.collection_hub_id`).
+6. Restore `17d` `create_order_server`, `_sb_quote_order`, and `admin_get_collection_list`.
+7. Reload PostgREST schema (`NOTIFY pgrst, 'reload schema';`).
 
 ---
 
@@ -19,8 +47,8 @@
 1. Deactivate or remove any `role = 'moderator'` rows from `public.admins` (preventing any moderator from gaining `is_admin()` privileges once policies revert).
 2. Remap any `products` currently in `approval_status = 'content_approved'` back to `'pending_review'` (so the reverted `products` CHECK constraint validates cleanly).
 3. Drop `17d`-only RPCs: `customer_submit_complaint`, `admin_resolve_complaint`, `admin_pre_review_product`, `admin_get_profit_report`, `admin_manage_moderator`. *(Note: `admin_place_payout_hold` and `admin_release_payout_hold` belong to `17c`, NOT `17d` — leave them intact if staying on Gate 1C!)*
-4. Drop `public.order_complaints` (only after archiving if non-empty).
-5. Restore Gate 1C `products.approval_status` CHECK (without `'content_approved'`) and revert `public.admins` CHECK/columns added by `17d`.
+4. Drop `public.order_complaints` and `public.category_pricing_rules` (only after archiving if non-empty).
+5. Restore Gate 1C `products.approval_status` CHECK (without `'content_approved'`) and revert `public.admins` CHECK/columns (`role`, `is_active`, `display_name`) added by `17d`.
 6. Drop additive Phase 2 columns on `public.categories` (`default_margin_type`, `default_margin_value`, `is_perishable`, `requires_advance_payment`). *(Keep `complaint_window_hours` and `source_submissions_enabled` which were added in `17a`.)*
 7. Reload PostgREST schema (`NOTIFY pgrst, 'reload schema';`).
 

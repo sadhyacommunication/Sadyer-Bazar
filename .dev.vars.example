@@ -1,5 +1,5 @@
 # =============================================================================
-# Local development secrets for `wrangler pages dev out`  (copy to .dev.vars)
+# Local development secrets for `npx wrangler dev` (copy to .dev.vars)
 # .dev.vars is git-ignored. NEVER commit real values. NEVER use production keys here.
 # =============================================================================
 APP_ENV=development

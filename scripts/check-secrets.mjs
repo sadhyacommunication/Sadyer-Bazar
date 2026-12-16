@@ -14,17 +14,27 @@ const OUT_DIR = path.resolve(process.cwd(), "out");
 const FORBIDDEN_PATTERNS = [
   { name: "PEM Private Key Header", regex: /-----BEGIN (?:RSA )?PRIVATE KEY-----/ },
   { name: "Supabase Service Role JWT claim", regex: /"role"\s*:\s*"service_role"/ },
+  { name: "Supabase Modern Secret Key prefix", regex: /\bsb_secret_[A-Za-z0-9_-]{12,}/ },
   { name: "Hardcoded old admin passkey", regex: /SadyerBazar#Admin2026!/ },
   { name: "Hardcoded old admin SHA-256 hash", regex: /e553408b8eb0612d937e582be24e897be4a5ac5283a222d0fa5963eb8df5f9e7/ },
 ];
 
 const SECRET_ENV_KEYS = [
   "SUPABASE_SERVICE_ROLE_KEY",
-  "BKASH_APP_SECRET",
-  "BKASH_PASSWORD",
-  "NAGAD_MERCHANT_PRIVATE_KEY",
+  "IP_HASH_SALT",
   "TURNSTILE_SECRET_KEY",
-  "SSLCOMMERZ_STORE_PASS",
+  "BKASH_APP_KEY",
+  "BKASH_APP_SECRET",
+  "BKASH_USERNAME",
+  "BKASH_PASSWORD",
+  "NAGAD_MERCHANT_ID",
+  "NAGAD_PRIVATE_KEY",
+  "STEADFAST_API_KEY",
+  "STEADFAST_SECRET_KEY",
+  "PATHAO_ACCESS_TOKEN",
+  "REDX_API_TOKEN",
+  "BKASH_DISBURSEMENT_API_KEY",
+  "NAGAD_DISBURSEMENT_API_KEY",
 ];
 
 function walkFiles(dir) {
