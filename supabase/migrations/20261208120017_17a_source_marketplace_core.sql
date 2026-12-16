@@ -407,6 +407,18 @@ END $$;
 DO $$
 DECLARE r record;
 BEGIN
+  UPDATE public.products
+     SET unit_type = CASE
+       WHEN lower(btrim(coalesce(unit_type, ''))) IN ('kg', 'liter', 'dozen', 'hali', 'piece', 'jar', 'pot', 'pack', 'gram', 'box')
+         THEN lower(btrim(unit_type))
+       WHEN lower(btrim(coalesce(unit_type, ''))) IN ('pcs', 'pc') THEN 'piece'
+       WHEN lower(btrim(coalesce(unit_type, ''))) IN ('gm', 'g', 'grams') THEN 'gram'
+       WHEN lower(btrim(coalesce(unit_type, ''))) IN ('ltr', 'l', 'litre') THEN 'liter'
+       ELSE 'kg'
+     END
+   WHERE unit_type IS NULL
+      OR unit_type NOT IN ('kg', 'liter', 'dozen', 'hali', 'piece', 'jar', 'pot', 'pack', 'gram', 'box');
+
   FOR r IN
     SELECT conname FROM pg_constraint
     WHERE conrelid = 'public.products'::regclass
@@ -548,7 +560,7 @@ CREATE POLICY variants_public_read ON public.product_variants
 -- -----------------------------------------------------------------------------
 DO $$
 BEGIN
-  IF to_regclass('storage.buckets') IS NULL OR to_regclass('storage.objects') IS NULL THEN
+  IF to_regclass('storage.buckets') IS NULL THEN
     RAISE NOTICE 'Supabase Storage is not available: skipped source-kyc-private bucket setup.';
     RETURN;
   END IF;
@@ -565,13 +577,19 @@ BEGIN
     SET public = false,
         file_size_limit = 5242880,
         allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp'];
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'Not allowed to create bucket from SQL (%). Create private bucket "source-kyc-private" (public=false, 5MB, jpg/png/webp) in Dashboard -> Storage.', SQLERRM;
+END $$;
 
+DO $$
+BEGIN
+  IF to_regclass('storage.objects') IS NULL THEN RETURN; END IF;
   -- Ensure zero permissive anon/authenticated policies ever exist on source-kyc-private
   DROP POLICY IF EXISTS source_kyc_public_read ON storage.objects;
   DROP POLICY IF EXISTS source_kyc_auth_read   ON storage.objects;
   DROP POLICY IF EXISTS source_kyc_auth_write  ON storage.objects;
 EXCEPTION WHEN insufficient_privilege THEN
-  RAISE NOTICE 'Not allowed to configure Storage from SQL (%). Create private bucket "source-kyc-private" (public=false, 5MB, jpg/png/webp) in Dashboard -> Storage.', SQLERRM;
+  RAISE NOTICE 'Skipped storage.objects policy cleanup for source-kyc-private (%) — verify zero public policies in Dashboard -> Storage.', SQLERRM;
 END $$;
 
 -- -----------------------------------------------------------------------------

@@ -136,6 +136,63 @@ SELECT 'replay guard: unique (gateway, transaction_id) on processed_webhook_even
        CASE WHEN EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'uq_pwe_gateway_trx') THEN 'present' ELSE 'MISSING' END,
        CASE WHEN EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'uq_pwe_gateway_trx') THEN 'PASS' ELSE 'FAIL' END;
 
+-- Conditional Marketplace 17a-17f Isolation Checks (activates automatically when Marketplace migrations are applied)
+DO $$
+DECLARE
+  t       record;
+  v_out   text;
+  v_state text;
+  v_rows  bigint;
+  v_ok    boolean;
+BEGIN
+  IF to_regclass('public.sources') IS NULL THEN RETURN; END IF;
+  FOR t IN
+    SELECT * FROM (VALUES
+      ('anon  SELECT sources',                  'anon',          'SELECT * FROM public.sources',                  'deny'),
+      ('anon  SELECT products.source_price',    'anon',          'SELECT source_price FROM public.products',      'deny'),
+      ('authN SELECT products.source_price',    'authenticated', 'SELECT source_price FROM public.products',      'deny'),
+      ('anon  SELECT source_payouts',           'anon',          'SELECT * FROM public.source_payouts',           'deny'),
+      ('authN SELECT source_payout_items',      'authenticated', 'SELECT * FROM public.source_payout_items',      'deny'),
+      ('anon  SELECT category_pricing_rules',   'anon',          'SELECT * FROM public.category_pricing_rules',   'deny'),
+      ('authN SELECT order_complaints',         'authenticated', 'SELECT * FROM public.order_complaints',         'deny'),
+      ('anon  SELECT collection_hubs',          'anon',          'SELECT * FROM public.collection_hubs',          'deny'),
+      ('anon  SELECT courier_consignments',     'anon',          'SELECT * FROM public.courier_consignments',     'deny'),
+      ('anon  SELECT payout_disbursement_jobs', 'anon',          'SELECT * FROM public.payout_disbursement_jobs', 'deny'),
+      ('anon  POSITIVE: public_source_profiles','anon',          'SELECT id FROM public.public_source_profiles LIMIT 1', 'allow')
+    ) AS x(name, role, stmt, expect)
+  LOOP
+    IF (t.name LIKE '%source_payout%' AND to_regclass('public.source_payouts') IS NULL)
+       OR (t.name LIKE '%category_pricing_rules%' AND to_regclass('public.category_pricing_rules') IS NULL)
+       OR (t.name LIKE '%order_complaints%' AND to_regclass('public.order_complaints') IS NULL)
+       OR (t.name LIKE '%collection_hubs%' AND to_regclass('public.collection_hubs') IS NULL)
+       OR (t.name LIKE '%courier_consignments%' AND to_regclass('public.courier_consignments') IS NULL)
+       OR (t.name LIKE '%payout_disbursement_jobs%' AND to_regclass('public.payout_disbursement_jobs') IS NULL)
+    THEN CONTINUE; END IF;
+
+    v_out := NULL; v_state := NULL; v_rows := NULL;
+    BEGIN
+      EXECUTE format('SET LOCAL ROLE %I', t.role);
+      PERFORM set_config('request.jwt.claims',
+        CASE t.role WHEN 'anon' THEN '{"role":"anon"}'
+                    ELSE '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000000001"}' END, true);
+      EXECUTE t.stmt;
+      GET DIAGNOSTICS v_rows = ROW_COUNT;
+      RESET ROLE;
+      v_out := format('ALLOWED (%s rows)', v_rows);
+    EXCEPTION WHEN OTHERS THEN
+      GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE;
+      v_out := format('DENIED (%s)', v_state);
+    END;
+    RESET ROLE;
+
+    v_ok := CASE t.expect
+              WHEN 'deny'  THEN v_out LIKE 'DENIED%'
+              WHEN 'allow' THEN v_out LIKE 'ALLOWED%'
+              ELSE false END;
+    INSERT INTO attack_results VALUES (t.name, v_out, CASE WHEN v_ok THEN 'PASS' ELSE 'FAIL' END);
+  END LOOP;
+END $$;
+
 SELECT * FROM attack_results ORDER BY (verdict = 'PASS'), test;
 
 ROLLBACK;

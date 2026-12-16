@@ -744,7 +744,7 @@ $$;
 -- -----------------------------------------------------------------------------
 DO $$
 BEGIN
-  IF to_regclass('storage.buckets') IS NULL OR to_regclass('storage.objects') IS NULL THEN
+  IF to_regclass('storage.buckets') IS NULL THEN
     RAISE NOTICE 'Supabase Storage is not available: skipped order-complaints-private bucket setup.';
     RETURN;
   END IF;
@@ -761,12 +761,18 @@ BEGIN
     SET public = false,
         file_size_limit = 5242880,
         allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp'];
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'Not allowed to create bucket from SQL (%). Create private bucket "order-complaints-private" in Dashboard -> Storage.', SQLERRM;
+END $$;
 
+DO $$
+BEGIN
+  IF to_regclass('storage.objects') IS NULL THEN RETURN; END IF;
   DROP POLICY IF EXISTS order_complaints_public_read ON storage.objects;
   DROP POLICY IF EXISTS order_complaints_auth_read   ON storage.objects;
   DROP POLICY IF EXISTS order_complaints_auth_write  ON storage.objects;
 EXCEPTION WHEN insufficient_privilege THEN
-  RAISE NOTICE 'Not allowed to configure Storage from SQL (%). Create private bucket "order-complaints-private" in Dashboard -> Storage.', SQLERRM;
+  RAISE NOTICE 'Skipped storage.objects policy cleanup for order-complaints-private (%).', SQLERRM;
 END $$;
 
 CREATE TABLE IF NOT EXISTS public.order_complaints (
