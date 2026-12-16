@@ -20,7 +20,7 @@ export default function PrivacyPolicyPage() {
   const s = dict.legal.shared;
   const t = dict.legal.privacy;
 
-  const cleanPhone = settings.supportPhone.replace(/[^0-9]/g, "");
+  const cleanPhone = settings.supportPhone.split(/[-/,]/)[0].replace(/[^0-9+]/g, "");
   const phoneDisplay = formatPhoneDisplay(settings.supportPhone, locale);
 
   const scrollToSection = (id: string) => {

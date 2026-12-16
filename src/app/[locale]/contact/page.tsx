@@ -20,14 +20,18 @@ import {
 import { useStore } from "@/context/StoreContext";
 import { createContactMessageSchema } from "@/lib/validations/schemas";
 import { normalizeBdPhone } from "@/lib/security";
+import TurnstileWidget from "@/components/security/TurnstileWidget";
 import { useI18n } from "@/i18n/context";
 import LocaleLink from "@/i18n/LocaleLink";
 import { formatPhoneDisplay } from "@/i18n/format";
 import { localizeError } from "@/i18n/errorMap";
 
+const TURNSTILE_SITE_KEY =
+  process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || "";
+
 export default function ContactPage() {
-  const { settings, addContactMessage } = useStore();
-  const { locale, dict } = useI18n();
+  const { settings } = useStore();
+  const { locale, isBn, dict } = useI18n();
   const t = dict.contact;
 
   const [formData, setFormData] = useState({
@@ -53,8 +57,10 @@ export default function ContactPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
-  const cleanPhone = settings.supportPhone.split("-")[0].replace(/\D/g, "");
+  const cleanPhone = settings.supportPhone.split(/[-/,]/)[0].replace(/\D/g, "");
   const cleanWhatsappRaw = settings.whatsappNumber.replace(/[^0-9]/g, "");
   const cleanWhatsapp = cleanWhatsappRaw.startsWith("88")
     ? cleanWhatsappRaw
@@ -105,17 +111,48 @@ export default function ContactPage() {
       return;
     }
 
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setErrors({
+        form: isBn
+          ? "অনুগ্রহ করে নিচের সিকিউরিটি ভেরিফিকেশন সম্পন্ন করুন।"
+          : "Please complete the security verification below.",
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      await addContactMessage({
-        name: formData.name.trim(),
-        phone: normalizedPayload.phone,
-        email: formData.email.trim() || undefined,
-        subject: formData.subject,
-        message: formData.message.trim(),
+      const res = await fetch("/api/contact/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.name.trim(),
+          phone: normalizedPayload.phone,
+          email: formData.email.trim() || "",
+          subject: formData.subject,
+          message: formData.message.trim(),
+          turnstileToken: turnstileToken || undefined,
+          websiteHoneypot: formData.website,
+        }),
       });
+      const data = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: { message?: string } | string;
+      };
+      if (!res.ok || !data.success) {
+        const msg =
+          typeof data.error === "string"
+            ? data.error
+            : data.error?.message || t.form.submitError;
+        setTurnstileToken("");
+        setTurnstileReset((v) => v + 1);
+        setErrors({ form: localizeError(msg, locale, t.form.submitError) });
+        return;
+      }
 
       setSubmitSuccess(true);
+      setTurnstileToken("");
+      setTurnstileReset((v) => v + 1);
       setFormData({
         name: "",
         phone: "",
@@ -125,6 +162,8 @@ export default function ContactPage() {
         website: "",
       });
     } catch {
+      setTurnstileToken("");
+      setTurnstileReset((v) => v + 1);
       setErrors({ form: t.form.submitError });
     } finally {
       setIsSubmitting(false);
@@ -446,6 +485,16 @@ export default function ContactPage() {
                     </p>
                   )}
                 </div>
+
+                {/* Turnstile Bot Verification */}
+                {TURNSTILE_SITE_KEY && (
+                  <div className="pt-1">
+                    <TurnstileWidget
+                      onToken={setTurnstileToken}
+                      resetTrigger={turnstileReset}
+                    />
+                  </div>
+                )}
 
                 {/* Submit Button */}
                 <button

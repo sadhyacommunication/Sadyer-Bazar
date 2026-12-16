@@ -3,9 +3,9 @@ export const legalEn = {
     breadcrumbHome: "Home",
     tocTitle: "Table of Contents",
     printOrSave: "Print or Save",
-    lastUpdatedLabel: "Last Updated: October 2026",
-    versionCompliant: "Version: 2.0 (Compliant)",
-    versionApproved: "Version: 2.0 (Approved)",
+    lastUpdatedLabel: "Last Updated: December 2026",
+    versionCompliant: "Version: 3.0 (Compliant)",
+    versionApproved: "Version: 3.0 (Approved)",
     dhakaOfficeLabel: "Dhaka Head Office:",
     dhakaOfficeValue: "House 90, Road 2, Block A, Niketan, Gulshan, Dhaka.",
     ruralHubLabel: "Rural Warehouse / Hub:",
@@ -17,7 +17,7 @@ export const legalEn = {
   },
   privacy: {
     breadcrumb: "Privacy Policy",
-    badge: "SSLCommerz & Bangladesh Bank Data Protection Standard",
+    badge: "Bangladesh Digital Commerce & Data Protection Standard",
     title: "Sadhyer Bazar Privacy Policy",
     subtitle:
       "Our unwavering commitment to protecting your personal data. Learn transparently how we collect, use, and safeguard your information.",
@@ -51,6 +51,7 @@ export const legalEn = {
         "Mobile phone number (essential for order confirmation, OTP, and doorstep delivery)",
         "Full delivery address (house/flat, road, area, thana, and district)",
         "Email address (optional, for sending digital invoices and receipts)",
+        "Verified Village Source KYC (producer name, village/upazila/district, payout account, and NID front/back photos stored exclusively in a private Owner-only vault, never storing raw NID numbers, and purged after verification with only SHA-256 audit hashes retained)",
       ],
       orderTitle: "B. Order & Purchase Details:",
       orderItems: [
@@ -72,7 +73,7 @@ export const legalEn = {
       alertBold:
         "Sadhyer Bazar NEVER stores your debit/credit card numbers, CVV/CVC security codes, expiry dates, or bKash/Nagad secret PINs.",
       alertDesc:
-        "All online card and mobile financial transactions are processed directly through Bangladesh Bank authorized gateways (SSLCommerz and bKash Tokenized Gateway) over international PCI-DSS Level-1 certified, 256-bit SSL/TLS encrypted channels. Sadhyer Bazar retains only the payment status and transaction reference code.",
+        "All online mobile financial transactions and Bangla QR payments are processed over encrypted HTTPS/TLS channels via Bangladesh Bank authorized payment channels (Bangla QR, bKash Tokenized Checkout, and Nagad DFS Gateway). Payment proof screenshots are stored in private access-controlled buckets, and Sadhyer Bazar retains only the payment status and transaction reference code.",
       codNote:
         "For Cash on Delivery (COD) orders, you pay cash directly to the delivery rider upon receiving your goods — no card or wallet credentials are required online.",
     },
@@ -173,7 +174,7 @@ export const legalEn = {
   },
   refund: {
     breadcrumb: "Refund & Return Policy",
-    badge: "Consumer Rights Protection Act & SSLCommerz Refund Guidelines",
+    badge: "Consumer Rights Protection Act & Bangladesh Bank Refund Guidelines",
     title: "Sadhyer Bazar Refund & Return Policy",
     subtitle:
       "We are 100% committed to your satisfaction and consumer rights. Clear, hassle-free replacement or refund guidelines if quality or freshness ever falls short.",
@@ -296,9 +297,9 @@ export const legalEn = {
           tone: "pink",
         },
         {
-          title: "2. Visa / Mastercard & Debit/Credit Cards (SSLCommerz)",
-          eta: "5 to 10 Business Days",
-          desc: "Card payments are reversed through SSLCommerz to the issuing bank account and reflect on your statement per your bank's clearing cycle.",
+          title: "2. Bangla QR & Bank Transfers",
+          eta: "3 to 7 Business Days",
+          desc: "Payments completed via Bangla QR or banking apps are refunded back to the verified sender MFS or bank account upon approval.",
           tone: "blue",
         },
         {
@@ -339,7 +340,7 @@ export const legalEn = {
   },
   terms: {
     breadcrumb: "Terms & Conditions",
-    badge: "Bangladesh Digital Commerce Guidelines & SSLCommerz Standard",
+    badge: "Bangladesh Digital Commerce & Verified Marketplace Standard",
     title: "Sadhyer Bazar Terms & Conditions",
     subtitle:
       "Legal terms governing storefront use, fresh river fish pre-orders, digital scale adjustments, cold-chain delivery, and refund protections.",
@@ -398,7 +399,7 @@ export const legalEn = {
         "All product prices displayed on this storefront are denominated in Bangladeshi Taka (BDT ৳).",
       boxTitle: "Authorized Payment Channels & Card Data Protection",
       boxP1:
-        "Customers may pay via Cash on Delivery (COD), Bangla QR (bKash, Nagad, cards, and banking apps), or authorized online merchant gateways processed over PCI-DSS Level-1 encrypted channels (SSLCommerz & bKash PGW).",
+        "Customers may pay via Cash on Delivery (COD — where eligible for non-perishable items), Bangla QR (bKash, Nagad, Upay, and banking apps), or authorized online merchant gateways (bKash Tokenized PGW and Nagad DFS). Perishable categories and pre-order batches may require advance or full payment prior to harvest.",
       boxP2:
         "Sadhyer Bazar never stores customer card numbers, CVV/CVC security codes, or mobile wallet PINs.",
       preorderNote:
@@ -434,7 +435,7 @@ export const legalEn = {
         "Orders may be cancelled by calling our hotline before dawn fish sourcing and cutting start. Once fish has been custom-cut and sealed in ice boxes, cancellation is no longer possible.",
       returnTitle: "B. Return & Quality Claims",
       returnBody:
-        "Because fresh foods are perishable, please share photos/video evidence on WhatsApp within 2 to 4 hours of delivery for any freshness or transit issue.",
+        "Because fresh foods are perishable, please submit a quality claim directly via your Order Tracking page (within the category reporting window of 2 to 48 hours of delivery) or share photo/video evidence on WhatsApp. Verified Village Source payouts remain held during complaint review until resolution.",
       settleLead: "C. Refund Settlement Timeline:",
       settleBody:
         "Once verified, you may choose a free replacement in the next batch or receive a full refund within 3 to 7 business days back to your original payment method.",
@@ -442,7 +443,7 @@ export const legalEn = {
     c7: {
       eyebrow: "Section 7",
       title: "7. Intellectual Property & Site Conduct",
-      body: "All logos, product photography, text, graphics, and trademarks on Sadhyer Bazar are proprietary intellectual property. Unauthorized commercial copying or reproduction is strictly prohibited by law.",
+      body: "All logos, product photography, text, graphics, and trademarks on Sadhyer Bazar are proprietary intellectual property. Verified Village Sources listed on Sadhyer Bazar must route all orders, payments, and customer communications exclusively through Sadhyer Bazar — bypassing the platform for direct off-platform selling or sharing unauthorized contact details in listings results in immediate suspension.",
     },
     c8: {
       eyebrow: "Section 8",

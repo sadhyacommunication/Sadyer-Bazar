@@ -28,7 +28,7 @@ export default function AboutPage() {
   const { locale, dict } = useI18n();
   const t = dict.about;
 
-  const cleanPhone = settings.supportPhone.replace(/[^0-9]/g, "");
+  const cleanPhone = settings.supportPhone.split(/[-/,]/)[0].replace(/[^0-9+]/g, "");
   const phoneDisplay = formatPhoneDisplay(settings.supportPhone, locale);
 
   return (

@@ -113,7 +113,37 @@ export default function BecomeASourcePage() {
     setInWebView(detectInAppWebView());
     void fetchPublicServiceableDistricts().then(setServiceableDistricts);
     void checkSignedInState();
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const { data: authSub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "SIGNED_OUT") {
+        void checkSignedInState();
+      }
+    });
+    return () => {
+      authSub.subscription.unsubscribe();
+    };
   }, [checkSignedInState]);
+
+  // Revoke local object URLs on replacement/unmount to prevent memory leaks on mobile devices
+  useEffect(() => {
+    return () => {
+      if (avatarImg?.previewUrl) URL.revokeObjectURL(avatarImg.previewUrl);
+    };
+  }, [avatarImg]);
+
+  useEffect(() => {
+    return () => {
+      if (nidFrontImg?.previewUrl) URL.revokeObjectURL(nidFrontImg.previewUrl);
+    };
+  }, [nidFrontImg]);
+
+  useEffect(() => {
+    return () => {
+      if (nidBackImg?.previewUrl) URL.revokeObjectURL(nidBackImg.previewUrl);
+    };
+  }, [nidBackImg]);
 
   const handleGoogleContinue = async () => {
     setError(null);

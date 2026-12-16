@@ -456,17 +456,17 @@ export default function Footer() {
                 </span>
               </div>
 
-              {/* SSLCommerz Gateway */}
-              <div className="h-9 px-3 bg-white rounded-xl border border-white/20 flex items-center gap-1.5 select-none cursor-default">
-                <div className="w-5 h-5 rounded-full bg-[#1A4B8C] text-white flex items-center justify-center font-extrabold text-[9px] shrink-0">
-                  SSL
+              {/* Bangla QR Scan & Pay (Active) */}
+              <div className="h-9 px-3 bg-white rounded-xl border border-emerald-200 flex items-center gap-1.5 select-none cursor-default">
+                <div className="w-5 h-5 rounded-md bg-[#058E63] text-white flex items-center justify-center font-extrabold text-[9px] shrink-0">
+                  QR
                 </div>
                 <div className="flex flex-col text-left">
-                  <span className="text-[#1A4B8C] font-black text-[11px] tracking-tight leading-tight">
-                    SSLCommerz
+                  <span className="text-[#045D41] font-black text-[11px] tracking-tight leading-tight">
+                    Bangla QR
                   </span>
-                  <span className="text-stone-500 font-semibold text-[8px] leading-none uppercase">
-                    {f.sslVerified}
+                  <span className="text-emerald-700 font-semibold text-[8px] leading-none uppercase">
+                    {f.codBadgeActive}
                   </span>
                 </div>
               </div>

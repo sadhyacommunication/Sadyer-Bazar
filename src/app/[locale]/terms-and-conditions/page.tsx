@@ -22,7 +22,7 @@ export default function TermsAndConditionsPage() {
   const s = dict.legal.shared;
   const t = dict.legal.terms;
 
-  const cleanPhone = settings.supportPhone.replace(/[^0-9]/g, "");
+  const cleanPhone = settings.supportPhone.split(/[-/,]/)[0].replace(/[^0-9+]/g, "");
   const phoneDisplay = formatPhoneDisplay(settings.supportPhone, locale);
   const insideFee = formatPrice(settings.insideDhakaFee, locale);
   const outsideFee = formatPrice(settings.outsideDhakaFee, locale);

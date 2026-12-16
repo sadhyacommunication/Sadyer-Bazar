@@ -28,6 +28,7 @@ export const RATE_RULES: readonly RateRule[] = [
   { id: "orders-qr-proof", test: /^\/api\/orders\/qr-proof\/?$/, limit: 15, windowSec: 600, failClosed: true },
   { id: "coupons", test: /^\/api\/coupons\//, limit: 20, windowSec: 600, failClosed: true },
   { id: "reviews", test: /^\/api\/reviews\//, limit: 10, windowSec: 600, failClosed: true },
+  { id: "contact-submit", test: /^\/api\/contact\/submit\/?$/, limit: 5, windowSec: 3600, failClosed: true },
   { id: "pay-create", test: /^\/api\/payment\/(bkash|nagad)\/create\/?$/, limit: 10, windowSec: 600, failClosed: true },
   { id: "pay-callback", test: /^\/api\/payment\/(bkash|nagad)\/callback\/?$/, limit: 60, windowSec: 60, failClosed: false },
   { id: "source-register", test: /^\/api\/source\/register\/?$/, limit: 3, windowSec: 3600, failClosed: true },

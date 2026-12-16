@@ -451,7 +451,7 @@ export async function uploadSectionImage(file: File): Promise<SectionUploadResul
       if (/row-level security|unauthorized|not authorized|jwt/i.test(msg)) {
         return {
           ok: false,
-          error: "ছবি আপলোড করার অনুমতি নেই। অনুগ্রহ করে অ্যাডমিন হিসেবে পুনরায় লগইন করুন।",
+          error: "Permission denied to upload image. Please sign in again as Owner Admin.",
         };
       }
       return { ok: false, error: uploadError.message };

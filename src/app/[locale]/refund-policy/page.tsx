@@ -21,7 +21,7 @@ export default function RefundPolicyPage() {
   const s = dict.legal.shared;
   const t = dict.legal.refund;
 
-  const cleanPhone = settings.supportPhone.replace(/[^0-9]/g, "");
+  const cleanPhone = settings.supportPhone.split(/[-/,]/)[0].replace(/[^0-9+]/g, "");
   const cleanWhatsappRaw = settings.whatsappNumber.replace(/[^0-9]/g, "");
   const cleanWhatsapp = cleanWhatsappRaw.startsWith("88")
     ? cleanWhatsappRaw
