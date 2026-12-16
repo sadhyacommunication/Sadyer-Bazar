@@ -75,6 +75,8 @@ export interface Category {
   badgeTextBn?: string;
   sortOrder: number;
   isActive: boolean;
+  isPerishable?: boolean;
+  requiresAdvancePayment?: boolean;
 }
 
 export interface ProductVariant {

@@ -821,6 +821,14 @@ export async function adminFetchComplaintPhotoUrl(complaintId: string) {
   );
 }
 
+export async function adminFetchQrProofUrl(orderId: string) {
+  return postJson<{ success: boolean; url: string; expiresInSeconds: number }>(
+    "/api/admin/private-media-url",
+    { purpose: "qr_proof_view", orderId },
+    true
+  );
+}
+
 export async function adminListComplaints(status: ComplaintStatus | "all" = "all") {
   return postJson<{
     success: boolean;

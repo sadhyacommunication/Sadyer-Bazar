@@ -14,12 +14,20 @@ import ProductCard from "@/components/storefront/ProductCard";
 import { calculatePreorderCountdown } from "@/lib/preorder/content";
 
 export default function PreOrdersPage() {
-  const { products, settings, preorderSettings } = useStore();
+  const { products, settings, preorderSettings, comingSoonOrderMode } = useStore();
   const { dict, pick, formatPrice, formatPercent, pad2, toDigits } = useI18n();
   const p = dict.pages.preorders;
   const cu = dict.pages.home.countdownUnits;
 
-  const preorderProducts = products.filter((prod) => prod.isActive && prod.isPreorder);
+  const preorderProducts = products.filter(
+    (prod) =>
+      prod.isActive &&
+      (prod.isPreorder ||
+        (prod.ownerType === "source" &&
+          prod.availabilityType === "coming_soon" &&
+          (Boolean(prod.sourcePreorderEnabled) ||
+            comingSoonOrderMode === "preorder")))
+  );
 
   const [countdown, setCountdown] = useState(() =>
     calculatePreorderCountdown(preorderSettings.cutoffTime)

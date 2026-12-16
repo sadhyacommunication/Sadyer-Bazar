@@ -96,21 +96,6 @@ function TrackOrderContent() {
       if (!cleanCode) return;
 
       if (cleanLast4.length !== 4) {
-        // Check if order is already in current memory session (e.g. just placed)
-        const inMemory = findOrderByCode(cleanCode);
-        if (inMemory) {
-          const derivedLast4 = inMemory.customerPhone
-            .replace(/\D/g, "")
-            .slice(-4);
-          if (derivedLast4.length === 4) {
-            setPhoneLast4(derivedLast4);
-            rememberRecentOrderInSession(cleanCode, derivedLast4);
-          }
-          setActiveOrder(inMemory);
-          setNotFound(false);
-          setNeedsPhonePrompt(false);
-          return;
-        }
         setNeedsPhonePrompt(true);
         return;
       }
@@ -158,44 +143,6 @@ function TrackOrderContent() {
           return;
         }
 
-        // Fallback to in-memory seed order only if matching code + last4
-        const localMatch = findOrderByCode(cleanCode);
-        if (
-          localMatch &&
-          localMatch.customerPhone.replace(/\D/g, "").endsWith(cleanLast4)
-        ) {
-          const finalOrder: Order = ov
-            ? {
-                ...localMatch,
-                orderStatus: ov.orderStatus || localMatch.orderStatus,
-                paymentStatus: ov.paymentStatus || localMatch.paymentStatus,
-                dueAmount:
-                  ov.dueAmount !== undefined
-                    ? ov.dueAmount
-                    : localMatch.dueAmount,
-                advancePaid:
-                  ov.advancePaid !== undefined
-                    ? ov.advancePaid
-                    : localMatch.advancePaid,
-                courierName: ov.courierName || localMatch.courierName,
-                trackingReference:
-                  ov.trackingReference || localMatch.trackingReference,
-                riderName: ov.riderName || localMatch.riderName,
-                riderPhone: ov.riderPhone || localMatch.riderPhone,
-                weightAdjustmentAmount:
-                  ov.weightAdjustmentAmount !== undefined
-                    ? ov.weightAdjustmentAmount
-                    : localMatch.weightAdjustmentAmount,
-                weightAdjustmentNote:
-                  ov.weightAdjustmentNote || localMatch.weightAdjustmentNote,
-                updatedAt: ov.updatedAt || localMatch.updatedAt,
-              }
-            : localMatch;
-          setActiveOrder(finalOrder);
-          setNotFound(false);
-          return;
-        }
-
         setActiveOrder(null);
         setNotFound(true);
         if (res.error) setTrackError(res.error);
@@ -206,7 +153,7 @@ function TrackOrderContent() {
         setLoadingTrack(false);
       }
     },
-    [findOrderByCode]
+    []
   );
 
   useEffect(() => {
@@ -217,18 +164,9 @@ function TrackOrderContent() {
       setPhoneLast4(savedLast4);
       void performLookup(initialCode, savedLast4);
     } else {
-      const inMemory = findOrderByCode(initialCode);
-      if (inMemory) {
-        const derivedLast4 = inMemory.customerPhone
-          .replace(/\D/g, "")
-          .slice(-4);
-        setPhoneLast4(derivedLast4);
-        void performLookup(initialCode, derivedLast4);
-      } else {
-        setNeedsPhonePrompt(true);
-      }
+      setNeedsPhonePrompt(true);
     }
-  }, [initialCode, findOrderByCode, performLookup]);
+  }, [initialCode, performLookup]);
 
   // Keep activeOrder synced when orders update in context or via cross-tab broadcast
   useEffect(() => {
@@ -353,8 +291,15 @@ function TrackOrderContent() {
     await performLookup(clean, cleanLast4);
   };
 
+  const hasOnlineDueGateway = Boolean(settings.bkashEnabled || settings.nagadEnabled);
+
   const handlePayDueWithBkash = async () => {
-    if (!activeOrder || activeOrder.dueAmount <= 0) return;
+    if (!activeOrder || activeOrder.dueAmount <= 0 || !settings.bkashEnabled) return;
+    const cleanLast4 = toAsciiDigits(phoneLast4).replace(/\D/g, "").slice(-4);
+    if (cleanLast4.length !== 4) {
+      setDueTrxError(t.phoneRequiredError);
+      return;
+    }
     setPayingDue(true);
     setDueTrxError(null);
     try {
@@ -363,6 +308,7 @@ function TrackOrderContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orderCode: activeOrder.orderCode,
+          phoneLast4: cleanLast4,
         }),
       });
       const data = (await res.json()) as {
@@ -394,7 +340,12 @@ function TrackOrderContent() {
   };
 
   const handlePayDueWithNagad = async () => {
-    if (!activeOrder || activeOrder.dueAmount <= 0) return;
+    if (!activeOrder || activeOrder.dueAmount <= 0 || !settings.nagadEnabled) return;
+    const cleanLast4 = toAsciiDigits(phoneLast4).replace(/\D/g, "").slice(-4);
+    if (cleanLast4.length !== 4) {
+      setDueTrxError(t.phoneRequiredError);
+      return;
+    }
     setPayingDue(true);
     setDueTrxError(null);
     try {
@@ -403,6 +354,7 @@ function TrackOrderContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orderCode: activeOrder.orderCode,
+          phoneLast4: cleanLast4,
         }),
       });
       const data = (await res.json()) as {
@@ -476,6 +428,7 @@ function TrackOrderContent() {
     : waHrefBase;
 
   const supportPhoneRaw = settings.supportPhone || "01713477780";
+  const supportPhoneTel = supportPhoneRaw.split(/[-/,]/)[0].replace(/[^0-9+]/g, "") || "01713477780";
   const supportPhoneDisplay = formatPhoneDisplay(supportPhoneRaw, locale);
 
   return (
@@ -636,10 +589,11 @@ function TrackOrderContent() {
               </p>
             </div>
           </div>
-          {activeOrder && activeOrder.dueAmount > 0 && (
+          {hasOnlineDueGateway && activeOrder && activeOrder.dueAmount > 0 && (
             <button
               type="button"
               onClick={() => {
+                setSelectedDueGateway(settings.bkashEnabled ? "bkash" : "nagad");
                 setDueTrxError(null);
                 setIsPayDueModalOpen(true);
               }}
@@ -770,7 +724,7 @@ function TrackOrderContent() {
             </a>
 
             <a
-              href={`tel:${supportPhoneRaw}`}
+              href={`tel:${supportPhoneTel}`}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs sm:text-sm transition"
             >
               <PhoneCall className="w-4 h-4 text-emerald-700" />
@@ -833,14 +787,17 @@ function TrackOrderContent() {
                 <span>{t.whatsappCare}</span>
               </a>
 
-              {activeOrder.dueAmount > 0 &&
+              {hasOnlineDueGateway &&
+                activeOrder.dueAmount > 0 &&
                 activeOrder.orderStatus !== "cancelled" && (
                   <button
                     onClick={() => {
                       setSelectedDueGateway(
-                        activeOrder.paymentMethod === "nagad"
+                        activeOrder.paymentMethod === "nagad" && settings.nagadEnabled
                           ? "nagad"
-                          : "bkash"
+                          : settings.bkashEnabled
+                          ? "bkash"
+                          : "nagad"
                       );
                       setDueTrxError(null);
                       setIsPayDueModalOpen(true);
@@ -1080,7 +1037,7 @@ function TrackOrderContent() {
                   <p className="text-[10px] text-amber-200/80 pt-1">
                     {t.paymentNoticeContactPrefix}{" "}
                     <a
-                      href={`tel:${supportPhoneRaw}`}
+                      href={`tel:${supportPhoneTel}`}
                       className="underline font-bold text-amber-300"
                     >
                       {supportPhoneDisplay}
@@ -1208,16 +1165,18 @@ function TrackOrderContent() {
             }}
           />
 
-          {/* Module 6: HIGH-RES PRINTABLE INVOICE (ONLY VISIBLE ON PRINT) */}
-          <PrintableInvoice
-            order={activeOrder}
-            supportPhone={supportPhoneRaw}
-          />
+          {/* Module 6: HIGH-RES PRINTABLE INVOICE (ONLY VISIBLE ON PRINT; suppressed when Digital Receipt Modal is open to prevent duplicate prints) */}
+          {!isReceiptModalOpen && (
+            <PrintableInvoice
+              order={activeOrder}
+              supportPhone={supportPhoneRaw}
+            />
+          )}
         </div>
       )}
 
       {/* 7. MODAL: PAY REMAINING DUE ONLINE VIA OFFICIAL BKASH OR NAGAD MERCHANT GATEWAY */}
-      {isPayDueModalOpen && activeOrder && (
+      {hasOnlineDueGateway && isPayDueModalOpen && activeOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/75 backdrop-blur-xs no-print overflow-y-auto">
           <div className="w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl bg-white border border-stone-200 my-6">
             {(() => {
@@ -1274,11 +1233,14 @@ function TrackOrderContent() {
                       <div className="grid grid-cols-2 gap-3">
                         <button
                           type="button"
-                          onClick={() => setSelectedDueGateway("bkash")}
-                          className={`py-3 px-3 rounded-2xl font-bold border-2 transition cursor-pointer flex flex-col items-center gap-1 ${
-                            selectedDueGateway === "bkash"
-                              ? "border-[#E2136E] bg-pink-50 text-[#E2136E]"
-                              : "border-stone-200 text-stone-600 hover:border-stone-300"
+                          disabled={!settings.bkashEnabled}
+                          onClick={() => settings.bkashEnabled && setSelectedDueGateway("bkash")}
+                          className={`py-3 px-3 rounded-2xl font-bold border-2 transition flex flex-col items-center gap-1 ${
+                            !settings.bkashEnabled
+                              ? "border-stone-200 bg-stone-50 text-stone-400 opacity-50 cursor-not-allowed"
+                              : selectedDueGateway === "bkash"
+                              ? "border-[#E2136E] bg-pink-50 text-[#E2136E] cursor-pointer"
+                              : "border-stone-200 text-stone-600 hover:border-stone-300 cursor-pointer"
                           }`}
                         >
                           <Smartphone className="w-4 h-4" />
@@ -1288,11 +1250,14 @@ function TrackOrderContent() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => setSelectedDueGateway("nagad")}
-                          className={`py-3 px-3 rounded-2xl font-bold border-2 transition cursor-pointer flex flex-col items-center gap-1 ${
-                            selectedDueGateway === "nagad"
-                              ? "border-orange-500 bg-orange-50 text-orange-700"
-                              : "border-stone-200 text-stone-600 hover:border-stone-300"
+                          disabled={!settings.nagadEnabled}
+                          onClick={() => settings.nagadEnabled && setSelectedDueGateway("nagad")}
+                          className={`py-3 px-3 rounded-2xl font-bold border-2 transition flex flex-col items-center gap-1 ${
+                            !settings.nagadEnabled
+                              ? "border-stone-200 bg-stone-50 text-stone-400 opacity-50 cursor-not-allowed"
+                              : selectedDueGateway === "nagad"
+                              ? "border-orange-500 bg-orange-50 text-orange-700 cursor-pointer"
+                              : "border-stone-200 text-stone-600 hover:border-stone-300 cursor-pointer"
                           }`}
                         >
                           <Smartphone className="w-4 h-4" />

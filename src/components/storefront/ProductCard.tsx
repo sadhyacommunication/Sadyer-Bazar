@@ -34,6 +34,10 @@ export default function ProductCard({ product }: { product: Product }) {
 
   const activeVariant =
     product.variants.find((v) => v.id === selectedVariantId) || defaultVariant;
+  const isOutOfStock =
+    !product.isPreorder &&
+    !isSourcePreorder &&
+    (!activeVariant || activeVariant.stockQty <= 0);
 
   const remainingSlots = Math.max(
     1,
@@ -59,7 +63,7 @@ export default function ProductCard({ product }: { product: Product }) {
     dict.common.units[product.unitType] || product.unitType;
 
   const handleOneClickOrder = () => {
-    if (!activeVariant) return;
+    if (!activeVariant || isOutOfStock || isComingSoonBlocked) return;
     addToCart(product, activeVariant, 1, undefined, false);
     router.push(href("/checkout"));
   };
@@ -158,6 +162,10 @@ export default function ProductCard({ product }: { product: Product }) {
               {product.variants.map((variant) => {
                 const active = variant.id === activeVariant?.id;
                 const vLabel = pick(variant.label, variant.labelBn);
+                const variantOut =
+                  !product.isPreorder &&
+                  !isSourcePreorder &&
+                  variant.stockQty <= 0;
                 return (
                   <button
                     key={variant.id}
@@ -166,6 +174,8 @@ export default function ProductCard({ product }: { product: Product }) {
                     className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold whitespace-nowrap border transition cursor-pointer shrink-0 ${
                       active
                         ? "bg-[#ECF8F3] border-[#058E63]/70 text-[#046245]"
+                        : variantOut
+                        ? "bg-stone-50 border-stone-200 text-stone-400 line-through"
                         : "bg-white border-stone-200 text-stone-600 hover:border-stone-300 hover:text-stone-900"
                     }`}
                   >
@@ -237,6 +247,10 @@ export default function ProductCard({ product }: { product: Product }) {
               >
                 {isBn ? "শীঘ্রই আসছে" : "Coming Soon"}
               </LocaleLink>
+            ) : isOutOfStock ? (
+              <span className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-stone-100 border border-stone-200 text-stone-500 font-bold text-[10px] sm:text-xs flex items-center justify-center whitespace-nowrap">
+                {isBn ? "স্টক শেষ" : "Out of Stock"}
+              </span>
             ) : (
               <>
                 <button

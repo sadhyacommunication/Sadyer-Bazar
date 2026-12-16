@@ -47,7 +47,7 @@ export const createOrderSchema = z.object({
     .optional(),
   manualPaySender: z.string().trim().max(50).optional(),
   manualPayTrxId: z.string().trim().max(60).optional(),
-  manualPayProofUrl: z.string().trim().max(600000).optional(),
+  manualPayProofUrl: z.string().trim().max(500).optional(),
   items: z.array(checkoutItemSchema).min(1, "Your cart is empty"),
   idempotencyKey: z.string().trim().max(100).optional(),
   turnstileToken: z.string().trim().max(2048).optional(),

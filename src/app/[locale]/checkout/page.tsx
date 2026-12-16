@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ShieldCheck,
@@ -24,6 +24,7 @@ import {
 import {
   ActiveCheckoutPaymentMethod,
   DeliveryZone,
+  Order,
   PaymentPlan,
 } from "@/types";
 import {
@@ -36,42 +37,40 @@ import {
 } from "@/lib/security";
 import { createOrderSchema } from "@/lib/validations/schemas";
 import {
-  buildResilientCodOrder,
   createOrderViaEdgeApi,
+  quoteOrderViaEdgeApi,
+  uploadQrPaymentProofViaEdgeApi,
 } from "@/services/supabaseSync";
+import TurnstileWidget from "@/components/security/TurnstileWidget";
 import { useI18n } from "@/i18n/context";
 import LocaleLink from "@/i18n/LocaleLink";
 import { formatPrice, toAsciiDigits, toLocaleDigits } from "@/i18n/format";
 import { localizeError } from "@/i18n/errorMap";
 
-declare global {
-  interface Window {
-    turnstile?: {
-      render: (
-        container: HTMLElement,
-        options: {
-          sitekey: string;
-          callback?: (token: string) => void;
-          "expired-callback"?: () => void;
-          "error-callback"?: () => void;
-          theme?: "light" | "dark" | "auto";
-        }
-      ) => string;
-      reset?: (widgetId?: string) => void;
-    };
-  }
-}
-
 const TURNSTILE_SITE_KEY =
   process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || "";
 
+interface LiveServerQuote {
+  subtotal: number;
+  deliveryCharge: number;
+  discountAmount: number;
+  couponCode?: string;
+  totalAmount: number;
+  payableNow: number;
+  dueAfterPayable: number;
+  hasPreorder: boolean;
+}
+
 export default function CheckoutPage() {
   const router = useRouter();
-  const { locale, dict, href, pick } = useI18n();
+  const { locale, isBn, dict, href, pick } = useI18n();
   const t = dict.checkout;
   const {
     cart,
     cartSubtotal,
+    products,
+    categories,
+    comingSoonOrderMode,
     coupons,
     settings,
     clearCart,
@@ -102,14 +101,22 @@ export default function CheckoutPage() {
     });
   }, [t.step1.defaultInsideDistrict]);
 
-  // Promo / Coupon Code State
+  // Promo / Coupon Code & Live Server Quote State
   const [couponInput, setCouponInput] = useState("");
   const [appliedCouponCode, setAppliedCouponCode] = useState<string>("");
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
+  const [serverQuote, setServerQuote] = useState<LiveServerQuote | null>(null);
 
-  // Cloudflare Turnstile State
+  // Cloudflare Turnstile State (mounts reliably after cart hydration via TurnstileWidget)
   const [turnstileToken, setTurnstileToken] = useState<string>("");
-  const turnstileContainerRef = useRef<HTMLDivElement | null>(null);
-  const turnstileWidgetIdRef = useRef<string | null>(null);
+  const [turnstileResetTrigger, setTurnstileResetTrigger] = useState(0);
+
+  // If a Bangla QR order was created on the server but proof submission failed (e.g. duplicate TrxID),
+  // reuse the already-created order instead of creating a duplicate order on retry!
+  const pendingQrOrderRef = useRef<{
+    order: Order & { payableNow: number };
+    phoneLast4: string;
+  } | null>(null);
 
   // Auto-apply bundle coupon if customer came from FamilyComboBuilder
   useEffect(() => {
@@ -123,56 +130,66 @@ export default function CheckoutPage() {
     } catch {}
   }, []);
 
-  // Load Cloudflare Turnstile script when site key is configured
-  useEffect(() => {
-    if (!TURNSTILE_SITE_KEY || typeof window === "undefined") return;
+  // Derive perishable COD restriction & pre-order eligibility from live catalog + categories
+  const { cartRequiresAdvancePayment, cartHasPreorder, liveCartSubtotal } =
+    useMemo(() => {
+      const catById = new Map(categories.map((c) => [c.id, c]));
+      const catBySlug = new Map(categories.map((c) => [c.slug, c]));
+      let requiresAdvance = false;
+      let hasPreorder = false;
+      let subtotalSum = 0;
 
-    const renderWidget = () => {
-      if (
-        !window.turnstile ||
-        !turnstileContainerRef.current ||
-        turnstileWidgetIdRef.current
-      ) {
-        return;
-      }
-      turnstileWidgetIdRef.current = window.turnstile.render(
-        turnstileContainerRef.current,
-        {
-          sitekey: TURNSTILE_SITE_KEY,
-          theme: "light",
-          callback: (token: string) => setTurnstileToken(token),
-          "expired-callback": () => setTurnstileToken(""),
-          "error-callback": () => setTurnstileToken(""),
+      for (const item of cart) {
+        const prod = products.find((p) => p.id === item.productId);
+        const liveVar = prod?.variants.find((v) => v.id === item.variantId);
+        subtotalSum += (liveVar?.price ?? item.unitPrice) * item.quantity;
+
+        const cat = prod
+          ? catById.get(prod.categoryId) || catBySlug.get(prod.categorySlug)
+          : undefined;
+        if (cat?.requiresAdvancePayment) {
+          requiresAdvance = true;
         }
-      );
-    };
+        const isSourcePreorder =
+          prod?.ownerType === "source" &&
+          prod.availabilityType === "coming_soon" &&
+          (Boolean(prod.sourcePreorderEnabled) ||
+            comingSoonOrderMode === "preorder");
+        if (item.isPreorder || prod?.isPreorder || isSourcePreorder) {
+          hasPreorder = true;
+        }
+      }
 
-    if (window.turnstile) {
-      renderWidget();
-      return;
-    }
+      return {
+        cartRequiresAdvancePayment: requiresAdvance,
+        cartHasPreorder: hasPreorder,
+        liveCartSubtotal: subtotalSum > 0 ? subtotalSum : cartSubtotal,
+      };
+    }, [cart, products, categories, comingSoonOrderMode, cartSubtotal]);
 
-    const existingScript = document.querySelector(
-      'script[src^="https://challenges.cloudflare.com/turnstile/v0/api.js"]'
-    );
-    if (existingScript) {
-      existingScript.addEventListener("load", renderWidget);
-      return () => existingScript.removeEventListener("load", renderWidget);
-    }
-
-    const script = document.createElement("script");
-    script.src =
-      "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    script.async = true;
-    script.defer = true;
-    script.onload = renderWidget;
-    document.head.appendChild(script);
-  }, []);
+  const codDisabled = !settings.codEnabled || cartRequiresAdvancePayment;
 
   // Payment Selection (Active: cod & qr_pay; online gateways bKash, Nagad, SSLCommerz on hold)
   const [paymentMethod, setPaymentMethod] =
-    useState<ActiveCheckoutPaymentMethod>("cod");
-  const [paymentPlan, setPaymentPlan] = useState<PaymentPlan>("cod");
+    useState<ActiveCheckoutPaymentMethod>(() => (codDisabled ? "qr_pay" : "cod"));
+  const [paymentPlan, setPaymentPlan] = useState<PaymentPlan>(() =>
+    codDisabled ? "full" : "cod"
+  );
+
+  // Auto-switch off COD whenever cart contains a perishable advance-payment-required item or COD is disabled
+  useEffect(() => {
+    if (codDisabled && paymentMethod === "cod") {
+      setPaymentMethod("qr_pay");
+      setPaymentPlan(cartHasPreorder ? "advance" : "full");
+    }
+  }, [codDisabled, paymentMethod, cartHasPreorder]);
+
+  // Reset advance plan back to full if cart no longer has pre-order items
+  useEffect(() => {
+    if (paymentMethod === "qr_pay" && !cartHasPreorder && paymentPlan === "advance") {
+      setPaymentPlan("full");
+    }
+  }, [paymentMethod, cartHasPreorder, paymentPlan]);
 
   // Submission & Gateway Redirect State
   const [submitting, setSubmitting] = useState(false);
@@ -181,19 +198,18 @@ export default function CheckoutPage() {
     "bkash" | "nagad" | null
   >(null);
 
-  // Manual Bangla QR Payment Fields
+  // Manual Bangla QR Payment Fields (screenshot uploaded via signed private storage, never base64 in JSON!)
   const [manualPayChannel, setManualPayChannel] = useState<
     "bkash" | "nagad" | "card_bank" | "upay" | "other"
   >("bkash");
   const [manualPaySender, setManualPaySender] = useState("");
   const [manualPayTrxId, setManualPayTrxId] = useState("");
-  const [manualPayProofUrl, setManualPayProofUrl] = useState<string | null>(
-    null
-  );
+  const [proofBlob, setProofBlob] = useState<Blob | null>(null);
+  const [proofMimeType, setProofMimeType] = useState<string>("image/webp");
   const [proofFileName, setProofFileName] = useState("");
   const [isCompressingProof, setIsCompressingProof] = useState(false);
 
-  // Client-side Canvas Image Sanitizer & WebP Compressor (Strips EXIF, zero-malware)
+  // Client-side Canvas Image Sanitizer & WebP/JPEG Compressor (Strips EXIF, zero-malware)
   const handleProofUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -209,54 +225,123 @@ export default function CheckoutPage() {
     }
 
     setIsCompressingProof(true);
-    const reader = new FileReader();
-    reader.onload = (loadEvt) => {
-      const img = new window.Image();
-      img.onload = () => {
-        try {
-          const canvas = document.createElement("canvas");
-          const ctx = canvas.getContext("2d");
-          const MAX_DIM = 1200;
-          let width = img.width;
-          let height = img.height;
+    setErrorMsg(null);
+    const objectUrl = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        const MAX_DIM = 1400;
+        let width = img.width;
+        let height = img.height;
 
-          if (width > height && width > MAX_DIM) {
-            height = Math.round((height * MAX_DIM) / width);
-            width = MAX_DIM;
-          } else if (height > MAX_DIM) {
-            width = Math.round((width * MAX_DIM) / height);
-            height = MAX_DIM;
-          }
-
-          canvas.width = width;
-          canvas.height = height;
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, width, height);
-            const webpData = canvas.toDataURL("image/webp", 0.82);
-            setManualPayProofUrl(webpData);
-            setProofFileName(file.name);
-          }
-        } catch (cErr) {
-          console.error("Canvas compression error:", cErr);
-        } finally {
-          setIsCompressingProof(false);
+        if (width > height && width > MAX_DIM) {
+          height = Math.round((height * MAX_DIM) / width);
+          width = MAX_DIM;
+        } else if (height > MAX_DIM) {
+          width = Math.round((width * MAX_DIM) / height);
+          height = MAX_DIM;
         }
-      };
-      img.onerror = () => {
-        setIsCompressingProof(false);
+
+        canvas.width = width;
+        canvas.height = height;
+        if (!ctx) {
+          setIsCompressingProof(false);
+          setErrorMsg(t.errors.imageLoadFailed);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            if (blob && blob.size > 0) {
+              setProofBlob(blob);
+              setProofMimeType(blob.type === "image/jpeg" ? "image/jpeg" : "image/webp");
+              setProofFileName(file.name);
+              setIsCompressingProof(false);
+            } else {
+              // Fallback to JPEG if browser cannot encode WebP
+              canvas.toBlob(
+                (jpgBlob) => {
+                  if (jpgBlob && jpgBlob.size > 0) {
+                    setProofBlob(jpgBlob);
+                    setProofMimeType("image/jpeg");
+                    setProofFileName(file.name);
+                  } else {
+                    setErrorMsg(t.errors.imageLoadFailed);
+                  }
+                  setIsCompressingProof(false);
+                },
+                "image/jpeg",
+                0.85
+              );
+            }
+          },
+          "image/webp",
+          0.82
+        );
+      } catch (cErr) {
+        console.error("Canvas compression error:", cErr);
         setErrorMsg(t.errors.imageLoadFailed);
-      };
-      img.src = loadEvt.target?.result as string;
+        setIsCompressingProof(false);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
     };
-    reader.readAsDataURL(file);
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      setIsCompressingProof(false);
+      setErrorMsg(t.errors.imageLoadFailed);
+    };
+    img.src = objectUrl;
   };
 
-  // Live Delivery, Coupon & Payable Preview (Recalculated authoritatively on Server)
-  const { discountAmount, appliedCoupon } = calculateCouponDiscount(
-    cartSubtotal,
+  // Authoritative Live Server Quote (syncs live prices, DB coupons, delivery fees, & advance %!)
+  useEffect(() => {
+    if (cart.length === 0) {
+      setServerQuote(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const res = await quoteOrderViaEdgeApi({
+        items: cart.map((item) => ({
+          productId: item.productId,
+          variantId: item.variantId,
+          quantity: item.quantity,
+          cuttingPreference: item.cuttingPreference,
+        })),
+        deliveryZone,
+        couponCode: appliedCouponCode || undefined,
+        paymentMethod,
+        paymentPlan: paymentMethod === "cod" ? "cod" : paymentPlan,
+      });
+      if (!cancelled && res.success && res.quote) {
+        setServerQuote(res.quote);
+      }
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [cart, deliveryZone, appliedCouponCode, paymentMethod, paymentPlan]);
+
+  // Live Delivery, Coupon & Payable Preview (Prefers live server quote when ready)
+  const localCouponCheck = calculateCouponDiscount(
+    liveCartSubtotal,
     appliedCouponCode,
     coupons
   );
+  const effectiveSubtotal = serverQuote?.subtotal ?? liveCartSubtotal;
+  const discountAmount = serverQuote
+    ? serverQuote.discountAmount
+    : localCouponCheck.discountAmount;
+  const effectiveAppliedCode =
+    serverQuote?.couponCode ||
+    (appliedCouponCode && discountAmount > 0 ? appliedCouponCode : "") ||
+    localCouponCheck.appliedCoupon?.code ||
+    "";
 
   const baseDeliveryFee =
     deliveryZone === "inside_dhaka"
@@ -265,26 +350,36 @@ export default function CheckoutPage() {
 
   const isFreeDelivery =
     settings.enableFreeDelivery &&
-    cartSubtotal >= settings.freeDeliveryThreshold;
+    effectiveSubtotal >= settings.freeDeliveryThreshold;
 
-  const deliveryCharge =
-    cart.length === 0 ? 0 : isFreeDelivery ? 0 : baseDeliveryFee;
-  const totalAmount = Math.max(0, cartSubtotal - discountAmount + deliveryCharge);
+  const deliveryCharge = serverQuote
+    ? serverQuote.deliveryCharge
+    : cart.length === 0
+    ? 0
+    : isFreeDelivery
+    ? 0
+    : baseDeliveryFee;
+  const totalAmount = serverQuote
+    ? serverQuote.totalAmount
+    : Math.max(0, effectiveSubtotal - discountAmount + deliveryCharge);
 
-  const discountedSubtotal = Math.max(0, cartSubtotal - discountAmount);
+  const discountedSubtotal = Math.max(0, effectiveSubtotal - discountAmount);
   const advanceAmount = Math.max(
     deliveryCharge,
     Math.round((discountedSubtotal * settings.preorderAdvancePercent) / 100)
   );
 
-  const payableOnlineNow =
-    paymentMethod === "cod"
-      ? 0
-      : paymentPlan === "full"
-      ? totalAmount
-      : advanceAmount;
+  const payableOnlineNow = serverQuote
+    ? serverQuote.payableNow
+    : paymentMethod === "cod"
+    ? 0
+    : paymentPlan === "full"
+    ? totalAmount
+    : advanceAmount;
 
-  const dueOnDelivery = Math.max(0, totalAmount - payableOnlineNow);
+  const dueOnDelivery = serverQuote
+    ? serverQuote.dueAfterPayable
+    : Math.max(0, totalAmount - payableOnlineNow);
 
   const handleZoneChange = (zone: DeliveryZone) => {
     setDeliveryZone(zone);
@@ -298,36 +393,67 @@ export default function CheckoutPage() {
     }
   };
 
-  const handleApplyCoupon = (codeToApply?: string) => {
+  const handleApplyCoupon = async (codeToApply?: string) => {
     const code = toAsciiDigits(codeToApply ?? couponInput)
       .trim()
       .toUpperCase();
     if (!code) return;
     setCouponInput(code);
     setErrorMsg(null);
+    setApplyingCoupon(true);
 
-    const check = calculateCouponDiscount(cartSubtotal, code, coupons);
-    if (check.appliedCoupon && check.discountAmount > 0) {
-      setAppliedCouponCode(code);
-      showToast(
-        t.errors.promoAppliedToast
-          .replace("{code}", code)
-          .replace("{amount}", formatPrice(check.discountAmount, locale))
-      );
-    } else {
+    try {
+      // Validate directly against live database coupons via /api/orders/quote
+      const quoteRes = await quoteOrderViaEdgeApi({
+        items: cart.map((item) => ({
+          productId: item.productId,
+          variantId: item.variantId,
+          quantity: item.quantity,
+          cuttingPreference: item.cuttingPreference,
+        })),
+        deliveryZone,
+        couponCode: code,
+        paymentMethod,
+        paymentPlan: paymentMethod === "cod" ? "cod" : paymentPlan,
+      });
+
+      if (quoteRes.success && quoteRes.quote && quoteRes.quote.discountAmount > 0) {
+        setServerQuote(quoteRes.quote);
+        setAppliedCouponCode(quoteRes.quote.couponCode || code);
+        showToast(
+          t.errors.promoAppliedToast
+            .replace("{code}", quoteRes.quote.couponCode || code)
+            .replace("{amount}", formatPrice(quoteRes.quote.discountAmount, locale))
+        );
+        return;
+      }
+
+      if (!quoteRes.success && quoteRes.error) {
+        setErrorMsg(
+          localizeError(
+            quoteRes.error,
+            locale,
+            t.errors.promoInvalid.replace("{code}", code)
+          )
+        );
+        return;
+      }
+
       const match = coupons.find(
         (c) => c.isActive && c.code.toUpperCase() === code
       );
-      if (match && cartSubtotal < match.minOrderAmount) {
+      if (match && effectiveSubtotal < match.minOrderAmount) {
         setErrorMsg(
           t.errors.promoMinOrder
             .replace("{code}", code)
             .replace("{min}", formatPrice(match.minOrderAmount, locale))
-            .replace("{current}", formatPrice(cartSubtotal, locale))
+            .replace("{current}", formatPrice(effectiveSubtotal, locale))
         );
       } else {
         setErrorMsg(t.errors.promoInvalid.replace("{code}", code));
       }
+    } finally {
+      setApplyingCoupon(false);
     }
   };
 
@@ -378,6 +504,24 @@ export default function CheckoutPage() {
       }
     }
 
+    if (paymentMethod === "cod" && codDisabled) {
+      setErrorMsg(
+        isBn
+          ? "পচনশীল পণ্যের জন্য ক্যাশ অন ডেলিভারি প্রযোজ্য নয়। অনুগ্রহ করে বাংলা QR পেমেন্ট নির্বাচন করুন।"
+          : "Cash on Delivery is unavailable for perishable items. Please complete payment via Bangla QR."
+      );
+      setPaymentMethod("qr_pay");
+      setPaymentPlan(cartHasPreorder ? "advance" : "full");
+      return;
+    }
+
+    const effectivePlan: PaymentPlan =
+      paymentMethod === "cod"
+        ? "cod"
+        : cartHasPreorder && paymentPlan === "advance"
+        ? "advance"
+        : "full";
+
     const payload = {
       customerName: sanitizeText(customerName),
       customerPhone: normalizeBdPhone(customerPhone),
@@ -390,17 +534,15 @@ export default function CheckoutPage() {
       ),
       customerAddress: sanitizeText(customerAddress),
       customerNote: sanitizeText(customerNote),
-      couponCode: appliedCoupon?.code || undefined,
+      couponCode: effectiveAppliedCode || undefined,
       paymentMethod,
-      paymentPlan: (paymentMethod === "cod" ? "cod" : "full") as PaymentPlan,
+      paymentPlan: effectivePlan,
       manualPayChannel:
         paymentMethod === "qr_pay" ? manualPayChannel : undefined,
       manualPaySender:
         paymentMethod === "qr_pay" ? sanitizeText(normalizedSender) : undefined,
       manualPayTrxId:
         paymentMethod === "qr_pay" ? sanitizeText(normalizedTrx) : undefined,
-      manualPayProofUrl:
-        paymentMethod === "qr_pay" ? manualPayProofUrl || undefined : undefined,
       websiteHoneypot,
       turnstileToken: turnstileToken || undefined,
       items: cart.map((item) => ({
@@ -422,68 +564,63 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
     try {
-      const idempotencyKey = generateIdempotencyKey("ord");
-      const orderPayload = {
-        customerName: sanitizeText(parsed.data.customerName),
-        customerPhone: normalizeBdPhone(parsed.data.customerPhone),
-        deliveryZone: parsed.data.deliveryZone,
-        customerDistrict: sanitizeText(
-          parsed.data.customerDistrict ||
-            (parsed.data.deliveryZone === "inside_dhaka"
-              ? "Dhaka City"
-              : "Outside Dhaka")
-        ),
-        customerAddress: sanitizeText(parsed.data.customerAddress),
-        customerNote: sanitizeText(parsed.data.customerNote) || undefined,
-        couponCode: appliedCoupon?.code || undefined,
-        paymentMethod: parsed.data.paymentMethod,
-        paymentPlan: (parsed.data.paymentMethod === "cod"
-          ? "cod"
-          : parsed.data.paymentPlan) as PaymentPlan,
-        manualPayChannel: parsed.data.manualPayChannel,
-        manualPaySender: parsed.data.manualPaySender,
-        manualPayTrxId: parsed.data.manualPayTrxId,
-        manualPayProofUrl: parsed.data.manualPayProofUrl,
-        items: cart.map((item) => ({
-          productId: item.productId,
-          variantId: item.variantId,
-          quantity: item.quantity,
-          cuttingPreference: item.cuttingPreference,
-        })),
-        idempotencyKey,
-        turnstileToken: turnstileToken || undefined,
-        websiteHoneypot,
-      };
+      const normalizedPhone = normalizeBdPhone(parsed.data.customerPhone);
+      const phoneLast4 = normalizedPhone.slice(-4);
 
-      // 1. Zero-Client-Trust: Create order on Server via /api/orders/create with Resilient COD Fallback
-      const rpcRes = await createOrderViaEdgeApi(orderPayload);
-      if (!rpcRes.success || !rpcRes.order) {
-        if (
-          parsed.data.paymentMethod === "cod" ||
-          parsed.data.paymentMethod === "qr_pay"
-        ) {
-          // Extra safety layer: guarantee Cash on Delivery & QR Pay are never blocked by edge outages
-          rpcRes.order = buildResilientCodOrder(orderPayload);
-          rpcRes.success = true;
-        } else {
-          if (window.turnstile && turnstileWidgetIdRef.current) {
-            window.turnstile.reset?.(turnstileWidgetIdRef.current);
-            setTurnstileToken("");
-          }
+      // Reuse already-created QR order if customer is retrying after fixing TrxID/screenshot
+      let createdOrder: (Order & { payableNow: number }) | null = null;
+      if (
+        parsed.data.paymentMethod === "qr_pay" &&
+        pendingQrOrderRef.current &&
+        pendingQrOrderRef.current.phoneLast4 === phoneLast4
+      ) {
+        createdOrder = pendingQrOrderRef.current.order;
+      } else {
+        const idempotencyKey = generateIdempotencyKey("ord");
+        const orderPayload = {
+          customerName: sanitizeText(parsed.data.customerName),
+          customerPhone: normalizedPhone,
+          deliveryZone: parsed.data.deliveryZone,
+          customerDistrict: sanitizeText(
+            parsed.data.customerDistrict ||
+              (parsed.data.deliveryZone === "inside_dhaka"
+                ? "Dhaka City"
+                : "Outside Dhaka")
+          ),
+          customerAddress: sanitizeText(parsed.data.customerAddress),
+          customerNote: sanitizeText(parsed.data.customerNote) || undefined,
+          couponCode: effectiveAppliedCode || undefined,
+          paymentMethod: parsed.data.paymentMethod,
+          paymentPlan: effectivePlan,
+          // For QR Pay, always attach TrxID + optional private screenshot via /api/orders/qr-proof
+          // so screenshots never inflate JSON payloads past the 32 KB edge limit!
+          items: cart.map((item) => ({
+            productId: item.productId,
+            variantId: item.variantId,
+            quantity: item.quantity,
+            cuttingPreference: item.cuttingPreference,
+          })),
+          idempotencyKey,
+          turnstileToken: turnstileToken || undefined,
+          websiteHoneypot,
+        };
+
+        // 1. Zero-Client-Trust: Create authoritative order on Server (NEVER create fake local orders!)
+        const rpcRes = await createOrderViaEdgeApi(orderPayload);
+        if (!rpcRes.success || !rpcRes.order) {
+          setTurnstileToken("");
+          setTurnstileResetTrigger((n) => n + 1);
           throw new Error(
             localizeError(rpcRes.error, locale, t.errors.genericSubmitError)
           );
         }
+        createdOrder = rpcRes.order;
       }
 
-      const createdOrder = rpcRes.order;
       const payableNow = createdOrder.payableNow ?? payableOnlineNow;
 
       // Remember orderCode + phoneLast4 in sessionStorage so /track-order auto-loads after redirect
-      rememberRecentOrderInSession(
-        createdOrder.orderCode,
-        orderPayload.customerPhone.slice(-4)
-      );
+      rememberRecentOrderInSession(createdOrder.orderCode, phoneLast4);
 
       // 2. Initiate Official Merchant Gateway Session (bKash or Nagad) or complete COD / QR Pay
       if (parsed.data.paymentMethod === "bkash" && payableNow > 0) {
@@ -494,6 +631,7 @@ export default function CheckoutPage() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               orderCode: createdOrder.orderCode,
+              phoneLast4,
             }),
           });
           const initData = (await initRes.json()) as {
@@ -547,6 +685,7 @@ export default function CheckoutPage() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               orderCode: createdOrder.orderCode,
+              phoneLast4,
             }),
           });
           const initData = (await initRes.json()) as {
@@ -593,8 +732,33 @@ export default function CheckoutPage() {
           return;
         }
       } else if (parsed.data.paymentMethod === "qr_pay") {
-        // Bangla QR Pay with TrxID submitted
-        registerNewOrder(createdOrder);
+        // Upload compressed screenshot to private Storage (if attached) & submit TrxID via /api/orders/qr-proof
+        const proofRes = await uploadQrPaymentProofViaEdgeApi({
+          orderCode: createdOrder.orderCode,
+          phoneLast4,
+          channel: manualPayChannel,
+          sender: sanitizeText(normalizedSender),
+          trxId: sanitizeText(normalizedTrx),
+          proofBlob,
+          proofMimeType,
+        });
+
+        if (!proofRes.success) {
+          pendingQrOrderRef.current = { order: createdOrder, phoneLast4 };
+          throw new Error(
+            localizeError(proofRes.error, locale, t.errors.genericSubmitError)
+          );
+        }
+
+        pendingQrOrderRef.current = null;
+        registerNewOrder({
+          ...createdOrder,
+          paymentStatus: "review_pending",
+          manualPayChannel,
+          manualPaySender: sanitizeText(normalizedSender),
+          manualPayTrxId: sanitizeText(normalizedTrx),
+          manualPayProofUrl: proofRes.proofPath || undefined,
+        });
         clearCart();
         showToast(t.errors.qrSubmittedToast);
         router.push(
@@ -868,22 +1032,30 @@ export default function CheckoutPage() {
 
             {/* Active Payment Methods: COD & Bangla QR */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* 1. Cash on Delivery (Active Primary Method) */}
+              {/* 1. Cash on Delivery (Active Primary Method unless perishable advance required) */}
               <button
                 type="button"
+                disabled={codDisabled}
                 onClick={() => {
+                  if (codDisabled) return;
                   setPaymentMethod("cod");
                   setPaymentPlan("cod");
                 }}
-                className={`p-4 rounded-xl border-2 text-left transition cursor-pointer space-y-1.5 relative overflow-hidden ${
-                  paymentMethod === "cod"
-                    ? "border-[#058E63] bg-[#ECF8F3]/60"
-                    : "border-stone-200 hover:border-emerald-300 bg-white"
+                className={`p-4 rounded-xl border-2 text-left transition space-y-1.5 relative overflow-hidden ${
+                  codDisabled
+                    ? "border-stone-200 bg-stone-50 opacity-60 cursor-not-allowed"
+                    : paymentMethod === "cod"
+                    ? "border-[#058E63] bg-[#ECF8F3]/60 cursor-pointer"
+                    : "border-stone-200 hover:border-emerald-300 bg-white cursor-pointer"
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="px-2 py-0.5 rounded-md bg-[#058E63] text-white text-[10px] font-bold uppercase">
-                    {t.step3.codPill}
+                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${codDisabled ? "bg-amber-600 text-white" : "bg-[#058E63] text-white"}`}>
+                    {codDisabled
+                      ? isBn
+                        ? "অগ্রিম আবশ্যক"
+                        : "Advance Required"
+                      : t.step3.codPill}
                   </span>
                   <Banknote className="w-5 h-5 text-[#058E63]" />
                 </div>
@@ -891,10 +1063,18 @@ export default function CheckoutPage() {
                   {t.step3.codTitle}
                 </p>
                 <p className="text-xs text-[#046245] font-semibold">
-                  {t.step3.codHighlight}
+                  {codDisabled
+                    ? isBn
+                      ? "পচনশীল পণ্যে COD প্রযোজ্য নয়"
+                      : "Unavailable for perishable items"
+                    : t.step3.codHighlight}
                 </p>
                 <p className="text-[11px] text-stone-500">
-                  {t.step3.codDesc}
+                  {codDisabled
+                    ? isBn
+                      ? "তাজা মাছ/পচনশীল পণ্যের জন্য অনুগ্রহ করে বাংলা QR-এ পেমেন্ট করুন।"
+                      : "Please pay via Bangla QR for fresh/perishable items in your basket."
+                    : t.step3.codDesc}
                 </p>
               </button>
 
@@ -903,7 +1083,9 @@ export default function CheckoutPage() {
                 type="button"
                 onClick={() => {
                   setPaymentMethod("qr_pay");
-                  setPaymentPlan("full");
+                  setPaymentPlan((prev) =>
+                    prev === "cod" ? (cartHasPreorder ? "advance" : "full") : prev
+                  );
                 }}
                 className={`p-4 rounded-xl border-2 text-left transition cursor-pointer space-y-1.5 relative overflow-hidden ${
                   paymentMethod === "qr_pay"
@@ -997,13 +1179,68 @@ export default function CheckoutPage() {
                   </div>
                   <div className="bg-emerald-100/90 px-3.5 py-1.5 rounded-xl border border-emerald-300 text-right">
                     <span className="text-[10px] uppercase font-bold text-emerald-800 block">
-                      {t.step3.qrPanel.totalBillLabel}
+                      {paymentPlan === "advance" && cartHasPreorder
+                        ? isBn
+                          ? "এখন প্রদেয় অগ্রিম"
+                          : "Payable Advance Now"
+                        : t.step3.qrPanel.totalBillLabel}
                     </span>
                     <span className="text-lg font-black text-[#058E63]">
-                      {formatPrice(totalAmount, locale)}
+                      {formatPrice(payableOnlineNow, locale)}
                     </span>
                   </div>
                 </div>
+
+                {/* Pre-Order Payment Plan Toggle (Full vs Advance) */}
+                {cartHasPreorder && (
+                  <div className="p-3.5 rounded-xl bg-white border border-emerald-200 space-y-2">
+                    <p className="text-xs font-extrabold text-stone-800">
+                      {isBn
+                        ? "প্রি-অর্ডার পেমেন্ট প্ল্যান বেছে নিন"
+                        : "Choose Pre-Order Payment Plan"}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentPlan("advance")}
+                        className={`p-3 rounded-xl border-2 text-left text-xs transition cursor-pointer ${
+                          paymentPlan === "advance"
+                            ? "border-[#058E63] bg-[#ECF8F3]/70"
+                            : "border-stone-200 hover:border-emerald-300"
+                        }`}
+                      >
+                        <p className="font-extrabold text-stone-900">
+                          {isBn
+                            ? `অগ্রিম পেমেন্ট (${toLocaleDigits(settings.preorderAdvancePercent, locale)}%)`
+                            : `Advance Deposit (${settings.preorderAdvancePercent}%)`}
+                        </p>
+                        <p className="text-[11px] text-stone-600 mt-0.5">
+                          {isBn
+                            ? "বাকি টাকা ডেলিভারির সময় পরিশোধ করুন"
+                            : "Pay remaining balance on delivery"}
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPaymentPlan("full")}
+                        className={`p-3 rounded-xl border-2 text-left text-xs transition cursor-pointer ${
+                          paymentPlan === "full"
+                            ? "border-[#058E63] bg-[#ECF8F3]/70"
+                            : "border-stone-200 hover:border-emerald-300"
+                        }`}
+                      >
+                        <p className="font-extrabold text-stone-900">
+                          {isBn ? "সম্পূর্ণ পেমেন্ট (১০০%)" : "Full Payment (100%)"}
+                        </p>
+                        <p className="text-[11px] text-stone-600 mt-0.5">
+                          {isBn
+                            ? "ডেলিভারির সময় কোনো বকেয়া থাকবে না"
+                            : "Zero balance due at doorstep"}
+                        </p>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* QR Image & Instructions Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
@@ -1064,7 +1301,7 @@ export default function CheckoutPage() {
                         <div className="leading-snug">
                           <strong>{t.step3.qrPanel.step2Title}</strong>{" "}
                           {t.step3.qrPanel.step2BodyPrefix}{" "}
-                          <strong>{formatPrice(totalAmount, locale)}</strong>{" "}
+                          <strong>{formatPrice(payableOnlineNow, locale)}</strong>{" "}
                           {t.step3.qrPanel.step2BodySuffix}
                         </div>
                       </div>
@@ -1209,7 +1446,7 @@ export default function CheckoutPage() {
                             <span>{t.step3.qrPanel.compressingProof}</span>
                           </div>
                         )}
-                        {manualPayProofUrl && !isCompressingProof && (
+                        {proofBlob && !isCompressingProof && (
                           <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
                             <CheckCircle2 className="w-4 h-4 text-emerald-700" />
                             <span className="truncate max-w-[200px]">
@@ -1218,7 +1455,7 @@ export default function CheckoutPage() {
                             <button
                               type="button"
                               onClick={() => {
-                                setManualPayProofUrl(null);
+                                setProofBlob(null);
                                 setProofFileName("");
                               }}
                               className="text-stone-400 hover:text-red-600 ml-1"
@@ -1299,10 +1536,11 @@ export default function CheckoutPage() {
               />
               <button
                 type="button"
-                onClick={() => handleApplyCoupon()}
-                className="px-4 py-2 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white text-xs font-bold transition cursor-pointer"
+                disabled={applyingCoupon}
+                onClick={() => void handleApplyCoupon()}
+                className="px-4 py-2 rounded-xl bg-[#058E63] hover:bg-[#047852] disabled:opacity-60 text-white text-xs font-bold transition cursor-pointer"
               >
-                {t.summary.applyBtn}
+                {applyingCoupon ? "..." : t.summary.applyBtn}
               </button>
             </div>
 
@@ -1311,12 +1549,12 @@ export default function CheckoutPage() {
               {coupons
                 .filter((c) => c.isActive)
                 .map((coup) => {
-                  const isApplied = appliedCoupon?.code === coup.code;
+                  const isApplied = effectiveAppliedCode === coup.code;
                   return (
                     <button
                       key={coup.id}
                       type="button"
-                      onClick={() => handleApplyCoupon(coup.code)}
+                      onClick={() => void handleApplyCoupon(coup.code)}
                       className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold transition cursor-pointer ${
                         isApplied
                           ? "bg-emerald-700 text-white"
@@ -1331,10 +1569,10 @@ export default function CheckoutPage() {
                 })}
             </div>
 
-            {appliedCoupon && discountAmount > 0 && (
+            {effectiveAppliedCode && discountAmount > 0 && (
               <div className="flex items-center justify-between text-xs font-bold text-emerald-800 bg-emerald-100/80 px-3 py-1.5 rounded-xl">
                 <span>
-                  ✓ {t.summary.promoAppliedPrefix} {appliedCoupon.code}{" "}
+                  ✓ {t.summary.promoAppliedPrefix} {effectiveAppliedCode}{" "}
                   {t.summary.promoAppliedSuffix} (-
                   {formatPrice(discountAmount, locale)})
                 </span>
@@ -1357,13 +1595,13 @@ export default function CheckoutPage() {
             <div className="flex justify-between text-stone-600">
               <span>{t.summary.productsSubtotal}</span>
               <span className="font-bold text-stone-900">
-                {formatPrice(cartSubtotal, locale)}
+                {formatPrice(effectiveSubtotal, locale)}
               </span>
             </div>
             {discountAmount > 0 && (
               <div className="flex justify-between text-emerald-700 font-bold">
                 <span>
-                  {t.summary.promoDiscount} ({appliedCoupon?.code})
+                  {t.summary.promoDiscount} ({effectiveAppliedCode})
                 </span>
                 <span>- {formatPrice(discountAmount, locale)}</span>
               </div>
@@ -1397,8 +1635,14 @@ export default function CheckoutPage() {
               <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1 text-xs">
                 <div className="flex justify-between font-bold text-[#058E63]">
                   <span>{t.summary.qrBillLabel}</span>
-                  <span>{formatPrice(totalAmount, locale)}</span>
+                  <span>{formatPrice(payableOnlineNow, locale)}</span>
                 </div>
+                {dueOnDelivery > 0 && (
+                  <div className="flex justify-between text-stone-700 font-semibold">
+                    <span>{t.summary.dueOnDelivery}</span>
+                    <span>{formatPrice(dueOnDelivery, locale)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-stone-600">
                   <span>{t.summary.qrVerificationLabel}</span>
                   <span className="font-bold text-amber-700">
@@ -1433,7 +1677,10 @@ export default function CheckoutPage() {
           {/* Cloudflare Turnstile Bot Protection Widget */}
           {TURNSTILE_SITE_KEY && (
             <div className="flex justify-center pt-1">
-              <div ref={turnstileContainerRef} />
+              <TurnstileWidget
+                onToken={setTurnstileToken}
+                resetTrigger={turnstileResetTrigger}
+              />
             </div>
           )}
 
@@ -1470,7 +1717,7 @@ export default function CheckoutPage() {
                 {paymentMethod === "cod"
                   ? `${t.summary.confirmCodPrefix} (${formatPrice(totalAmount, locale)})`
                   : paymentMethod === "qr_pay"
-                  ? `${t.summary.confirmQrPrefix} (${formatPrice(totalAmount, locale)})`
+                  ? `${t.summary.confirmQrPrefix} (${formatPrice(payableOnlineNow, locale)})`
                   : `${t.summary.payOnlinePrefix} ${formatPrice(payableOnlineNow, locale)} ${t.summary.payOnlineVia} ${
                       paymentMethod === "bkash"
                         ? t.step3.qrPanel.channels.bkash

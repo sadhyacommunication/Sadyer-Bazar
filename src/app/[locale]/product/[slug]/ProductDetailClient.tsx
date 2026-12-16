@@ -24,6 +24,7 @@ import { useStore } from "@/context/StoreContext";
 import { checkRateLimit, sanitizeText } from "@/lib/security";
 import { submitReviewViaEdgeApi } from "@/services/supabaseSync";
 import { useI18n } from "@/i18n/context";
+import { localizeError } from "@/i18n/errorMap";
 import { toAsciiDigits } from "@/i18n/format";
 import LocaleLink from "@/i18n/LocaleLink";
 import ProductCard from "@/components/storefront/ProductCard";
@@ -38,6 +39,7 @@ export default function ProductDetailClient({
   const [resolvedSlug, setResolvedSlug] = useState<string>(rawSlug);
   const router = useRouter();
   const {
+    locale,
     dict,
     isBn,
     pick,
@@ -60,7 +62,6 @@ export default function ProductDetailClient({
     comingSoonOrderMode,
     addToCart,
     addProductReview,
-    findOrderByCode,
   } = useStore();
 
   useEffect(() => {
@@ -182,6 +183,15 @@ export default function ProductDetailClient({
     !product.isPreorder &&
     product.availabilityType === "coming_soon" &&
     !isSourcePreorder;
+  const isOutOfStock =
+    !product.isPreorder &&
+    !isSourcePreorder &&
+    (!activeVariant || activeVariant.stockQty <= 0);
+  const maxOrderQty =
+    product.isPreorder || isSourcePreorder
+      ? 25
+      : Math.max(1, Math.min(25, activeVariant?.stockQty ?? 1));
+  const isOrderDisabled = isComingSoonBlocked || isOutOfStock;
   const displayHighlights = pickList(
     product.nutritionHighlights,
     product.nutritionHighlightsBn
@@ -193,11 +203,11 @@ export default function ProductDetailClient({
     : "";
 
   const handleDirectOrder = () => {
-    if (!activeVariant) return;
+    if (!activeVariant || isOrderDisabled) return;
     addToCart(
       product,
       activeVariant,
-      quantity,
+      Math.min(quantity, maxOrderQty),
       selectedCutting || undefined,
       false
     );
@@ -242,14 +252,8 @@ export default function ProductDetailClient({
       });
 
       if (!serverRes.success) {
-        const matchedOrder = findOrderByCode(cleanCode);
-        if (
-          !matchedOrder ||
-          !matchedOrder.customerPhone.replace(/\D/g, "").endsWith(cleanLast4)
-        ) {
-          setRevError(serverRes.error || pd.errOrderMismatch);
-          return;
-        }
+        setRevError(localizeError(serverRes.error, locale, pd.errOrderMismatch));
+        return;
       }
 
       addProductReview({
@@ -526,7 +530,12 @@ export default function ProductDetailClient({
                   <button
                     key={variant.id}
                     type="button"
-                    onClick={() => setSelectedVariantId(variant.id)}
+                    onClick={() => {
+                      setSelectedVariantId(variant.id);
+                      if (!product.isPreorder && !isSourcePreorder && variant.stockQty > 0) {
+                        setQuantity((q) => Math.min(q, Math.min(25, variant.stockQty)));
+                      }
+                    }}
                     className={`p-3.5 rounded-xl border text-left transition cursor-pointer flex items-center justify-between ${
                       isSelected
                         ? "border-2 border-[#058E63] bg-[#ECF8F3]/60"
@@ -537,11 +546,15 @@ export default function ProductDetailClient({
                       <p className="text-xs font-bold text-stone-900">
                         {vLabel}
                       </p>
-                      <p className="text-[11px] text-stone-500">
-                        {pd.inStockAvailableTemplate.replace(
-                          "{qty}",
-                          toDigits(variant.stockQty)
-                        )}
+                      <p className={`text-[11px] ${!product.isPreorder && !isSourcePreorder && variant.stockQty <= 0 ? "text-red-600 font-bold" : "text-stone-500"}`}>
+                        {!product.isPreorder && !isSourcePreorder && variant.stockQty <= 0
+                          ? isBn
+                            ? "স্টক শেষ"
+                            : "Out of Stock"
+                          : pd.inStockAvailableTemplate.replace(
+                              "{qty}",
+                              toDigits(variant.stockQty)
+                            )}
                       </p>
                     </div>
                     <span className="text-sm font-extrabold text-[#058E63]">
@@ -601,8 +614,9 @@ export default function ProductDetailClient({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setQuantity((q) => Math.min(25, q + 1))}
-                  className="p-2.5 text-stone-600 hover:text-stone-950 cursor-pointer"
+                  disabled={isOrderDisabled || quantity >= maxOrderQty}
+                  onClick={() => setQuantity((q) => Math.min(maxOrderQty, q + 1))}
+                  className="p-2.5 text-stone-600 hover:text-stone-950 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                 </button>
@@ -610,14 +624,14 @@ export default function ProductDetailClient({
 
               <button
                 type="button"
-                disabled={isComingSoonBlocked}
+                disabled={isOrderDisabled}
                 onClick={() =>
-                  !isComingSoonBlocked &&
+                  !isOrderDisabled &&
                   activeVariant &&
                   addToCart(
                     product,
                     activeVariant,
-                    quantity,
+                    Math.min(quantity, maxOrderQty),
                     selectedCutting || undefined,
                     true
                   )
@@ -630,6 +644,10 @@ export default function ProductDetailClient({
                     ? isBn
                       ? "শীঘ্রই আসছে"
                       : "Coming Soon"
+                    : isOutOfStock
+                    ? isBn
+                      ? "স্টক শেষ"
+                      : "Out of Stock"
                     : pd.addToBasket}
                 </span>
               </button>
@@ -637,8 +655,8 @@ export default function ProductDetailClient({
 
             <button
               type="button"
-              disabled={isComingSoonBlocked}
-              onClick={() => !isComingSoonBlocked && handleDirectOrder()}
+              disabled={isOrderDisabled}
+              onClick={() => !isOrderDisabled && handleDirectOrder()}
               className="w-full py-3.5 px-6 rounded-xl bg-[#058E63] hover:bg-[#047852] disabled:bg-stone-300 disabled:text-stone-600 disabled:cursor-not-allowed text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer"
             >
               <span>
@@ -646,11 +664,15 @@ export default function ProductDetailClient({
                   ? isBn
                     ? `শীঘ্রই আসছে${product.availableFromDate ? ` (${product.availableFromDate})` : ""}`
                     : `Coming Soon${product.availableFromDate ? ` (${product.availableFromDate})` : ""}`
+                  : isOutOfStock
+                  ? isBn
+                    ? "স্টক শেষ"
+                    : "Out of Stock"
                   : `${
                       product.isPreorder || isSourcePreorder
                         ? pd.oneClickPreOrder
                         : pd.oneClickOrder
-                    } — ${formatPrice((activeVariant?.price || 0) * quantity)}`}
+                    } — ${formatPrice((activeVariant?.price || 0) * Math.min(quantity, maxOrderQty))}`}
               </span>
             </button>
           </div>

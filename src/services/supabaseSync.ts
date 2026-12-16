@@ -1,8 +1,5 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
-import {
-  generateSecureOrderCode,
-  generateSecureRandomHex,
-} from "@/lib/security";
+import { generateSecureOrderCode } from "@/lib/security";
 import type { HeroAdminActionPayload } from "@/lib/hero/schema";
 import type { PreorderAdminActionPayload } from "@/lib/preorder/schema";
 import type { SectionAdminActionPayload } from "@/lib/sections/schema";
@@ -12,7 +9,6 @@ import {
   ContactMessage,
   Coupon,
   Order,
-  OrderItem,
   PaymentTransaction,
   Product,
   ProductReview,
@@ -23,9 +19,7 @@ import {
 } from "@/types";
 import {
   INITIAL_CATEGORIES,
-  INITIAL_CONTACT_MESSAGES,
   INITIAL_COUPONS,
-  INITIAL_ORDERS,
   INITIAL_PRODUCTS,
   INITIAL_REVIEWS,
   INITIAL_SITE_SETTINGS,
@@ -168,7 +162,8 @@ function mapSettingsFromRow(row: Record<string, unknown>): SiteSettings {
     nagadNumber: String(row.nagad_number || "01713-477780"),
     nagadAccountType:
       (row.nagad_account_type as SiteSettings["nagadAccountType"]) || "merchant",
-    nagadEnabled: false,
+    nagadEnabled:
+      row.nagad_enabled !== undefined ? Boolean(row.nagad_enabled) : false,
     announcementEn: String(
       row.announcement_en || INITIAL_SITE_SETTINGS.announcementEn
     ),
@@ -176,8 +171,10 @@ function mapSettingsFromRow(row: Record<string, unknown>): SiteSettings {
       row.announcement_bn || INITIAL_SITE_SETTINGS.announcementBn
     ),
     sslcommerzEnabled: false,
-    bkashEnabled: false,
-    codEnabled: true,
+    bkashEnabled:
+      row.bkash_enabled !== undefined ? Boolean(row.bkash_enabled) : false,
+    codEnabled:
+      row.cod_enabled !== undefined ? Boolean(row.cod_enabled) : true,
     qrPaymentEnabled:
       row.qr_payment_enabled !== undefined
         ? Boolean(row.qr_payment_enabled)
@@ -223,6 +220,8 @@ function mapCategoryFromRow(row: Record<string, unknown>): Category {
       : seed?.badgeTextBn,
     sortOrder: Number(row.sort_order ?? 0),
     isActive: row.is_active !== false,
+    isPerishable: Boolean(row.is_perishable),
+    requiresAdvancePayment: Boolean(row.requires_advance_payment),
   };
 }
 
@@ -977,160 +976,12 @@ export interface CreateOrderEdgeInput {
 export interface CreateOrderEdgeResult {
   success: boolean;
   order?: Order & { payableNow: number };
+  proofSaved?: boolean;
+  proofError?: string;
   error?: string;
 }
 
 export { generateSecureOrderCode };
-
-export function buildResilientCodOrder(
-  input: CreateOrderEdgeInput
-): Order & { payableNow: number } {
-  const orderCode = generateSecureOrderCode();
-  const orderId = `order-${Date.now()}-${generateSecureRandomHex(4)}`;
-  const now = new Date().toISOString();
-
-  let subtotal = 0;
-  const items: OrderItem[] = input.items.map((item, idx) => {
-    const prod = INITIAL_PRODUCTS.find((p) => p.id === item.productId);
-    const variant = prod?.variants.find((v) => v.id === item.variantId);
-    const unitPrice = variant?.price ?? 0;
-    const lineTotal = unitPrice * item.quantity;
-    subtotal += lineTotal;
-
-    return {
-      id: `item-${Date.now()}-${idx}-${generateSecureRandomHex(3)}`,
-      orderId,
-      productId: item.productId,
-      variantId: item.variantId,
-      productTitle: prod?.title || "Item",
-      productTitleBn: prod?.titleBn || prod?.title || "পণ্য",
-      productImage: prod?.primaryImage || "/images/products/jamuna-fish.jpg",
-      variantLabel: variant?.label || "Standard Pack",
-      cuttingPreference: item.cuttingPreference,
-      isPreorder: Boolean(prod?.isPreorder),
-      quantity: item.quantity,
-      unitPrice,
-      lineTotal,
-    };
-  });
-
-  // Delivery charge calculation
-  let deliveryCharge = input.deliveryZone === "inside_dhaka" ? 100 : 130;
-  if (subtotal >= 3000) {
-    deliveryCharge = 0;
-  }
-
-  // Coupon discount calculation
-  let discountAmount = 0;
-  if (input.couponCode) {
-    const cleanCoupon = input.couponCode.trim().toUpperCase();
-    const coupon = INITIAL_COUPONS.find(
-      (c) => c.code.toUpperCase() === cleanCoupon && c.isActive
-    );
-    if (coupon && subtotal >= coupon.minOrderAmount) {
-      if (coupon.discountType === "flat") {
-        discountAmount = coupon.discountValue;
-      } else if (coupon.discountType === "percentage") {
-        discountAmount = Math.round((subtotal * coupon.discountValue) / 100);
-        if (coupon.maxDiscountAmount && discountAmount > coupon.maxDiscountAmount) {
-          discountAmount = coupon.maxDiscountAmount;
-        }
-      }
-    }
-  }
-
-  const totalAmount = Math.max(0, subtotal + deliveryCharge - discountAmount);
-
-  const order: Order & { payableNow: number } = {
-    id: orderId,
-    orderCode,
-    customerName: input.customerName,
-    customerPhone: input.customerPhone,
-    deliveryZone: input.deliveryZone,
-    customerDistrict: input.customerDistrict,
-    customerAddress: input.customerAddress,
-    customerNote: input.customerNote,
-    subtotal,
-    deliveryCharge,
-    discountAmount,
-    couponCode: input.couponCode,
-    totalAmount,
-    advancePaid: 0,
-    dueAmount: input.paymentMethod === "qr_pay" ? 0 : totalAmount,
-    paymentMethod: input.paymentMethod === "qr_pay" ? "qr_pay" : "cod",
-    paymentPlan: input.paymentMethod === "qr_pay" ? "full" : "cod",
-    paymentStatus: input.paymentMethod === "qr_pay" ? "review_pending" : "pending",
-    orderStatus: "pending",
-    manualPayChannel: input.manualPayChannel,
-    manualPaySender: input.manualPaySender,
-    manualPayTrxId: input.manualPayTrxId,
-    manualPayProofUrl: input.manualPayProofUrl,
-    hasPreorderItems: items.some((i) => i.isPreorder),
-    isPendingDbSync: true,
-    isResilientCod: true,
-    items,
-    createdAt: now,
-    updatedAt: now,
-    payableNow: input.paymentMethod === "qr_pay" ? totalAmount : 0,
-  };
-
-  // 1. Persist to known orders storage in localStorage so /track-order finds it immediately
-  if (typeof window !== "undefined") {
-    try {
-      const current = localStorage.getItem("sb_known_orders_v1");
-      const list: Order[] = current ? JSON.parse(current) : [];
-      const filtered = list.filter((o) => o.orderCode !== order.orderCode);
-      localStorage.setItem(
-        "sb_known_orders_v1",
-        JSON.stringify([order, ...filtered].slice(0, 200))
-      );
-    } catch {}
-  }
-
-  // 2. Asynchronously notify database via contact_messages (publicly permitted by RLS)
-  try {
-    const supabase = getSupabaseClient();
-    if (supabase) {
-      const messageId = `msg_cod_${Date.now()}_${generateSecureRandomHex(4)}`;
-      const payload = {
-        id: messageId,
-        name: order.customerName,
-        phone: order.customerPhone,
-        subject: `[COD-ORDER] ${order.orderCode} - ৳${order.totalAmount}`,
-        message: JSON.stringify({
-          version: "1.0",
-          type: "cod_resilient_order",
-          order: {
-            ...order,
-            items: order.items.map((i) => ({
-              id: i.id,
-              orderId: i.orderId,
-              productId: i.productId,
-              variantId: i.variantId,
-              productTitle: i.productTitle.slice(0, 50),
-              productTitleBn: (i.productTitleBn || "").slice(0, 50),
-              productImage: i.productImage.slice(0, 60),
-              variantLabel: i.variantLabel.slice(0, 30),
-              cuttingPreference: i.cuttingPreference?.slice(0, 30),
-              isPreorder: i.isPreorder,
-              quantity: i.quantity,
-              unitPrice: i.unitPrice,
-              lineTotal: i.lineTotal,
-            })),
-          },
-        }),
-      };
-      // Fire-and-forget safe insert
-      Promise.resolve(supabase.from("contact_messages").insert(payload)).catch(
-        (err) => {
-          console.warn("[resilient COD] contact_messages insert notice:", err);
-        }
-      );
-    }
-  } catch {}
-
-  return order;
-}
 
 export async function createOrderViaEdgeApi(
   input: CreateOrderEdgeInput
@@ -1145,14 +996,12 @@ export async function createOrderViaEdgeApi(
     const data = (await res.json().catch(() => ({}))) as {
       success?: boolean;
       order?: Record<string, unknown>;
+      proofSaved?: boolean;
+      proofError?: string;
       error?: { code?: string; message?: string } | string;
     };
 
     if (res.ok && data.success && data.order) {
-      const orderId = String(data.order.orderId || data.order.id || "");
-      const orderCode = String(data.order.orderCode || "");
-
-      // QR payment proof is recorded securely at the Edge in /api/orders/create
       const mapped = mapOrderFromRow({
         ...data.order,
         customerName: input.customerName,
@@ -1167,7 +1016,9 @@ export async function createOrderViaEdgeApi(
         manualPayTrxId: input.manualPayTrxId,
         manualPayProofUrl: input.manualPayProofUrl,
         paymentStatus:
-          input.paymentMethod === "qr_pay" ? "review_pending" : data.order.paymentStatus || "pending",
+          data.proofSaved
+            ? "review_pending"
+            : data.order.paymentStatus || "pending",
       });
 
       return {
@@ -1176,13 +1027,9 @@ export async function createOrderViaEdgeApi(
           ...mapped,
           payableNow: Number(data.order.payableNow ?? 0),
         },
+        proofSaved: data.proofSaved,
+        proofError: data.proofError,
       };
-    }
-
-    // Only fallback to resilient offline COD/QR if server error >= 500 (edge outage)
-    if (res.status >= 500 && (input.paymentMethod === "cod" || input.paymentMethod === "qr_pay")) {
-      const fallbackOrder = buildResilientCodOrder(input);
-      return { success: true, order: fallbackOrder };
     }
 
     const msg =
@@ -1191,13 +1038,99 @@ export async function createOrderViaEdgeApi(
         : data.error?.message || "Failed to place order. Please check your details and try again.";
     return { success: false, error: msg };
   } catch (err) {
-    if (input.paymentMethod === "cod" || input.paymentMethod === "qr_pay") {
-      const fallbackOrder = buildResilientCodOrder(input);
-      return { success: true, order: fallbackOrder };
-    }
     return {
       success: false,
       error: err instanceof Error ? err.message : "Network error while placing order.",
+    };
+  }
+}
+
+/**
+ * Signed Private Upload & Proof Submission for Bangla QR orders (`POST /api/orders/qr-proof`).
+ * Keeps screenshots in private `order-qr-proofs-private` storage rather than JSON bodies.
+ */
+export async function uploadQrPaymentProofViaEdgeApi(input: {
+  orderCode: string;
+  phoneLast4: string;
+  channel: NonNullable<Order["manualPayChannel"]>;
+  sender: string;
+  trxId: string;
+  proofBlob?: Blob | null;
+  proofMimeType?: string;
+}): Promise<{ success: boolean; proofPath?: string | null; error?: string }> {
+  try {
+    let proofPath: string | null = null;
+
+    if (input.proofBlob && input.proofMimeType) {
+      const prepRes = await fetch("/api/orders/qr-proof", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          step: "prepare_upload",
+          orderCode: input.orderCode,
+          phoneLast4: input.phoneLast4,
+          mimeType: input.proofMimeType,
+          fileSizeBytes: input.proofBlob.size,
+        }),
+      });
+      const prepData = (await prepRes.json().catch(() => ({}))) as {
+        success?: boolean;
+        upload?: { path: string; signedUrl: string };
+        error?: { message?: string } | string;
+      };
+      if (!prepRes.ok || !prepData.success || !prepData.upload?.signedUrl) {
+        const msg =
+          typeof prepData.error === "string"
+            ? prepData.error
+            : prepData.error?.message || "Could not prepare payment screenshot upload";
+        return { success: false, error: msg };
+      }
+
+      const putRes = await fetch(prepData.upload.signedUrl, {
+        method: "PUT",
+        headers: { "Content-Type": input.proofMimeType },
+        body: input.proofBlob,
+      });
+      if (!putRes.ok) {
+        return {
+          success: false,
+          error: "Could not upload payment screenshot to secure storage. Please try again.",
+        };
+      }
+      proofPath = prepData.upload.path;
+    }
+
+    const submitRes = await fetch("/api/orders/qr-proof", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        step: "submit",
+        orderCode: input.orderCode,
+        phoneLast4: input.phoneLast4,
+        channel: input.channel,
+        sender: input.sender,
+        trxId: input.trxId,
+        proofPath,
+      }),
+    });
+    const submitData = (await submitRes.json().catch(() => ({}))) as {
+      success?: boolean;
+      proofPath?: string | null;
+      error?: { message?: string } | string;
+    };
+    if (!submitRes.ok || !submitData.success) {
+      const msg =
+        typeof submitData.error === "string"
+          ? submitData.error
+          : submitData.error?.message || "Could not save QR payment verification details";
+      return { success: false, error: msg };
+    }
+
+    return { success: true, proofPath: submitData.proofPath ?? proofPath };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Network error while submitting QR payment proof",
     };
   }
 }
@@ -1318,78 +1251,9 @@ export async function trackOrderViaEdgeApi(
   const cleanCode = orderCode.trim().toUpperCase();
   const cleanLast4 = phoneLast4.replace(/\D/g, "").slice(-4);
 
-  // Helper to retrieve local storage overrides safely
-  const getLocalOverrides = (): Record<string, Partial<Order>> => {
-    if (typeof window === "undefined") return {};
-    try {
-      const raw = localStorage.getItem("sb_order_status_overrides_v1");
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  };
-
-  // Helper to retrieve local known orders safely
-  const getLocalKnownOrders = (): Order[] => {
-    if (typeof window === "undefined") return [];
-    try {
-      const raw = localStorage.getItem("sb_known_orders_v1");
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  };
-
-  // Helper to apply overrides
-  const applyOverrides = (ord: Order): Order => {
-    const ov = getLocalOverrides()[ord.orderCode.trim().toUpperCase()];
-    if (!ov) return ord;
-    return {
-      ...ord,
-      orderStatus: (ov.orderStatus as Order["orderStatus"]) || ord.orderStatus,
-      paymentStatus:
-        (ov.paymentStatus as Order["paymentStatus"]) || ord.paymentStatus,
-      dueAmount: ov.dueAmount !== undefined ? ov.dueAmount : ord.dueAmount,
-      advancePaid:
-        ov.advancePaid !== undefined ? ov.advancePaid : ord.advancePaid,
-      courierName: ov.courierName || ord.courierName,
-      trackingReference: ov.trackingReference || ord.trackingReference,
-      riderName: ov.riderName || ord.riderName,
-      riderPhone: ov.riderPhone || ord.riderPhone,
-      weightAdjustmentAmount:
-        ov.weightAdjustmentAmount !== undefined
-          ? ov.weightAdjustmentAmount
-          : ord.weightAdjustmentAmount,
-      weightAdjustmentNote:
-        ov.weightAdjustmentNote || ord.weightAdjustmentNote,
-      manualPayRejectReason:
-        ov.manualPayRejectReason !== undefined
-          ? ov.manualPayRejectReason
-          : ord.manualPayRejectReason,
-      updatedAt: ov.updatedAt || ord.updatedAt,
-    };
-  };
-
-  // Helper to check local matches (known orders + seed orders)
-  const findLocalMatch = (): Order | undefined => {
-    const known = getLocalKnownOrders();
-    const match =
-      known.find(
-        (o) =>
-          o.orderCode.trim().toUpperCase() === cleanCode &&
-          o.customerPhone.replace(/\D/g, "").endsWith(cleanLast4)
-      ) ||
-      INITIAL_ORDERS.find(
-        (o) =>
-          o.orderCode.trim().toUpperCase() === cleanCode &&
-          o.customerPhone.replace(/\D/g, "").endsWith(cleanLast4)
-      );
-    return match ? applyOverrides(match) : undefined;
-  };
-
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3500);
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
 
     const res = await fetch("/api/orders/track", {
       method: "POST",
@@ -1408,75 +1272,20 @@ export async function trackOrderViaEdgeApi(
     };
 
     if (res.ok && data.success && data.order) {
-      const mapped = applyOverrides(mapOrderFromRow(data.order));
-      if (typeof window !== "undefined") {
-        try {
-          const current = getLocalKnownOrders().filter(
-            (o) => o.orderCode.trim().toUpperCase() !== cleanCode
-          );
-          localStorage.setItem(
-            "sb_known_orders_v1",
-            JSON.stringify([mapped, ...current].slice(0, 200))
-          );
-        } catch {}
-      }
-      return { success: true, order: mapped };
+      return { success: true, order: mapOrderFromRow(data.order) };
     }
 
-    // Check local fallback if server returned 404, 502, 503
-    const local = findLocalMatch();
-    if (local) {
-      return { success: true, order: local };
-    }
-
-    // Direct Supabase authenticated check (if admin or user is logged in)
-    const supabase = getSupabaseClient();
-    if (supabase) {
-      try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        if (sessionData?.session) {
-          const { data: row } = await supabase
-            .from("orders")
-            .select("*, items:order_items(*)")
-            .eq("order_code", cleanCode)
-            .maybeSingle();
-
-          if (
-            row &&
-            String(row.customer_phone || "")
-              .replace(/\D/g, "")
-              .endsWith(cleanLast4)
-          ) {
-            const mapped = applyOverrides(mapOrderFromRow(row));
-            if (typeof window !== "undefined") {
-              try {
-                const current = getLocalKnownOrders().filter(
-                  (o) => o.orderCode.trim().toUpperCase() !== cleanCode
-                );
-                localStorage.setItem(
-                  "sb_known_orders_v1",
-                  JSON.stringify([mapped, ...current].slice(0, 200))
-                );
-              } catch {}
-            }
-            return { success: true, order: mapped };
-          }
-        }
-      } catch {}
-    }
-
-    const notFoundMsg = `“${cleanCode}” নম্বরের কোনো অর্ডার খুঁজে পাওয়া যায়নি। আপনার অর্ডার আইডি এবং ব্যবহৃত মোবাইল নম্বরের শেষ ৪ ডিজিট সঠিক রয়েছে কিনা অনুগ্রহ করে যাচাই করুন।`;
-    return { success: false, error: notFoundMsg };
+    const msg =
+      typeof data.error === "string"
+        ? data.error
+        : data.error?.message ||
+          "No order found matching that Order ID and mobile number (last 4 digits).";
+    return { success: false, error: msg };
   } catch {
-    // If fetch failed completely (network down, abort timeout, or offline):
-    const local = findLocalMatch();
-    if (local) {
-      return { success: true, order: local };
-    }
-
     return {
       success: false,
-      error: `“${cleanCode}” নম্বরের কোনো অর্ডার খুঁজে পাওয়া যায়নি। অনুগ্রহ করে আপনার অর্ডার আইডি ও মোবাইল নম্বরের শেষ ৪ ডিজিট পুনরায় মিলিয়ে দেখুন।`,
+      error:
+        "Could not connect to the order tracking server. Please check your internet connection and try again.",
     };
   }
 }

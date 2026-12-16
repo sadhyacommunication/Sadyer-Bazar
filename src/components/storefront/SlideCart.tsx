@@ -29,22 +29,42 @@ export default function SlideCart() {
     cartSubtotal,
     settings,
     products,
+    comingSoonOrderMode,
     addToCart,
   } = useStore();
 
   if (!isCartOpen) return null;
 
   const c = dict.storefront.cart;
+  // Re-compute live subtotal against current catalog variant prices so stale localStorage prices never mislead
+  const liveCartSubtotal = cart.reduce((sum, item) => {
+    const liveProd = products.find((p) => p.id === item.productId);
+    const liveVar = liveProd?.variants.find((v) => v.id === item.variantId);
+    return sum + (liveVar?.price ?? item.unitPrice) * item.quantity;
+  }, 0);
+  const effectiveSubtotal = liveCartSubtotal > 0 ? liveCartSubtotal : cartSubtotal;
+
   const threshold = settings.freeDeliveryThreshold || 3000;
-  const remainingForFree = Math.max(0, threshold - cartSubtotal);
+  const remainingForFree = Math.max(0, threshold - effectiveSubtotal);
   const progressPercent = Math.min(
     100,
-    Math.round((cartSubtotal / threshold) * 100)
+    Math.round((effectiveSubtotal / threshold) * 100)
   );
 
-  const upsellProduct = products.find(
-    (p) => p.isActive && !cart.some((ci) => ci.productId === p.id)
-  );
+  // Exclude coming_soon blocked and out-of-stock products from quick-add upsell
+  const upsellProduct = products.find((p) => {
+    if (!p.isActive || cart.some((ci) => ci.productId === p.id)) return false;
+    const isSourcePreorder =
+      p.ownerType === "source" &&
+      p.availabilityType === "coming_soon" &&
+      (Boolean(p.sourcePreorderEnabled) || comingSoonOrderMode === "preorder");
+    const isComingSoonBlocked =
+      !p.isPreorder && p.availabilityType === "coming_soon" && !isSourcePreorder;
+    if (isComingSoonBlocked) return false;
+    const firstVar = p.variants[0];
+    if (!firstVar) return false;
+    return p.isPreorder || isSourcePreorder || firstVar.stockQty > 0;
+  });
 
   const handleProceedToCheckout = () => {
     setIsCartOpen(false);
@@ -148,6 +168,16 @@ export default function SlideCart() {
                   const liveVar = liveProd?.variants.find(
                     (v) => v.id === item.variantId
                   );
+                  const liveUnitPrice = liveVar?.price ?? item.unitPrice;
+                  const isItemPreorder =
+                    Boolean(liveProd?.isPreorder) ||
+                    (liveProd?.ownerType === "source" &&
+                      liveProd.availabilityType === "coming_soon" &&
+                      (Boolean(liveProd.sourcePreorderEnabled) ||
+                        comingSoonOrderMode === "preorder"));
+                  const maxQty = isItemPreorder
+                    ? 50
+                    : Math.min(50, Math.max(1, liveVar?.stockQty ?? 50));
                   const displayTitle = pick(
                     liveProd?.title || item.title,
                     liveProd?.titleBn || item.titleBn
@@ -228,17 +258,21 @@ export default function SlideCart() {
                               {toDigits(item.quantity)}
                             </span>
                             <button
+                              disabled={item.quantity >= maxQty}
                               onClick={() =>
-                                updateCartQty(item.cartItemId, item.quantity + 1)
+                                updateCartQty(
+                                  item.cartItemId,
+                                  Math.min(maxQty, item.quantity + 1)
+                                )
                               }
-                              className="p-1.5 text-stone-600 hover:text-stone-950 cursor-pointer"
+                              className="p-1.5 text-stone-600 hover:text-stone-950 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                             >
                               <Plus className="w-3 h-3" />
                             </button>
                           </div>
 
                           <span className="text-sm font-extrabold text-[#058E63]">
-                            {formatPrice(item.unitPrice * item.quantity)}
+                            {formatPrice(liveUnitPrice * item.quantity)}
                           </span>
                         </div>
                       </div>
@@ -300,7 +334,7 @@ export default function SlideCart() {
                   {c.subtotalLabel}
                 </span>
                 <span className="text-lg font-extrabold text-stone-900">
-                  {formatPrice(cartSubtotal)}
+                  {formatPrice(effectiveSubtotal)}
                 </span>
               </div>
               <p className="text-[11px] text-stone-500 flex items-center gap-1.5">

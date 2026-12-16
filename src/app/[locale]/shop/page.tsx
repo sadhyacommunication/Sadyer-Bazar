@@ -12,7 +12,7 @@ function ShopContent() {
   const initialCategory = searchParams.get("category") || "all";
   const initialQuery = searchParams.get("q") || "";
 
-  const { products, categories } = useStore();
+  const { products, categories, comingSoonOrderMode } = useStore();
   const { dict, pick } = useI18n();
   const s = dict.pages.shop;
 
@@ -32,8 +32,23 @@ function ShopContent() {
         if (selectedCategory !== "all" && p.categorySlug !== selectedCategory) {
           return false;
         }
-        if (availabilityFilter === "preorder" && !p.isPreorder) return false;
-        if (availabilityFilter === "instock" && p.isPreorder) return false;
+        const isEffectivePreorder =
+          p.isPreorder ||
+          (p.ownerType === "source" &&
+            p.availabilityType === "coming_soon" &&
+            (Boolean(p.sourcePreorderEnabled) || comingSoonOrderMode === "preorder"));
+        const isComingSoonBlocked =
+          !p.isPreorder &&
+          p.availabilityType === "coming_soon" &&
+          !isEffectivePreorder;
+        const hasStock = p.variants.some((v) => v.stockQty > 0);
+        if (availabilityFilter === "preorder" && !isEffectivePreorder) return false;
+        if (
+          availabilityFilter === "instock" &&
+          (isEffectivePreorder || isComingSoonBlocked || !hasStock)
+        ) {
+          return false;
+        }
 
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
@@ -56,7 +71,7 @@ function ShopContent() {
         if (sortBy === "price-desc") return priceB - priceA;
         return Number(b.isFeatured) - Number(a.isFeatured);
       });
-  }, [products, selectedCategory, availabilityFilter, searchQuery, sortBy]);
+  }, [products, comingSoonOrderMode, selectedCategory, availabilityFilter, searchQuery, sortBy]);
 
   return (
     <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
