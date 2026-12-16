@@ -130,11 +130,14 @@ const sourceActionSchema = z.discriminatedUnion("action", [
   }),
 ]);
 
+const ALLOWED_IMAGE_EXT_RE = /\.(jpe?g|png|webp)$/i;
+
 /**
  * Resolves and validates a source-owned product image reference.
  * Accepts either:
- *  - a freshly uploaded scoped storage path (`sources/<userId>/...`) — verifies magic bytes & size
+ *  - a freshly uploaded scoped storage path (`sources/<userId>/...`)
  *  - an already-saved public URL strictly scoped to this user's own `sources/<userId>/` prefix
+ * In BOTH cases, enforces image extension allow-list AND verifies magic bytes + size server-side.
  */
 async function resolveOwnedProductImageUrl(
   cfg: ReturnType<typeof loadConfig>,
@@ -143,15 +146,20 @@ async function resolveOwnedProductImageUrl(
 ): Promise<string> {
   const ref = rawRef.trim();
   const ownedPrefix = `${cfg.supabaseUrl}/storage/v1/object/public/${PUBLIC_MEDIA_BUCKET}/sources/${userId}/`;
+  let scopedPath: string;
   if (ref.startsWith(ownedPrefix)) {
     const rest = ref.slice(ownedPrefix.length);
     if (!rest || rest.includes("..") || rest.includes("\\") || !/^[a-z0-9._/-]+$/i.test(rest)) {
       throw new HttpError(400, "invalid_image_path", "Invalid product image URL");
     }
-    return ref;
+    scopedPath = assertScopedObjectPath(`sources/${userId}/${rest}`, "sources", userId);
+  } else {
+    scopedPath = assertScopedObjectPath(ref, "sources", userId);
   }
 
-  const scopedPath = assertScopedObjectPath(ref, "sources", userId);
+  if (!ALLOWED_IMAGE_EXT_RE.test(scopedPath)) {
+    throw new HttpError(415, "unsupported_media_type", "Product images must be JPG, PNG, or WebP files");
+  }
   await verifyUploadedImageAndHash(cfg, PUBLIC_MEDIA_BUCKET, scopedPath, MAX_PRODUCT_IMAGE_BYTES);
   return `${cfg.supabaseUrl}/storage/v1/object/public/${PUBLIC_MEDIA_BUCKET}/${scopedPath}`;
 }

@@ -17,6 +17,7 @@ import { rpc, supabaseServiceHeaders } from "./supabase";
 export interface VerifiedAuthUser {
   userId: string;
   email: string;
+  accessToken: string;
   appMetadata: Record<string, unknown>;
   identities: Array<{ id?: string; identity_id?: string; provider?: string }>;
 }
@@ -28,10 +29,10 @@ export function maskMobileForLog(raw: string | undefined | null): string {
   return `${digits.slice(0, 5)}****${digits.slice(-2)}`;
 }
 
-/** Strictly enforces Owner Admin (rejects Moderators with 403). */
+/** Strictly enforces Owner Admin (rejects Moderators & missing roles with 403). */
 export async function requireOwnerAdmin(request: Request, cfg: Config): Promise<VerifiedAdmin> {
   const admin = await requireAdmin(request, cfg);
-  if ((admin.role || "owner").toLowerCase() !== "owner") {
+  if ((admin.role ?? "").toLowerCase() !== "owner") {
     throw new HttpError(403, "forbidden", "Owner Admin privileges are required for this action");
   }
   return admin;
@@ -83,37 +84,76 @@ export async function requireAuthenticatedUser(
   return {
     userId: user.id,
     email: String(user.email || "").trim().toLowerCase(),
+    accessToken,
     appMetadata: user.app_metadata && typeof user.app_metadata === "object" ? user.app_metadata : {},
     identities: Array.isArray(user.identities) ? user.identities : [],
   };
 }
 
-/** Checks whether a user ID or email belongs to `public.admins`. */
+/** Checks whether a user ID or email belongs to `public.admins` (exact match, never ILIKE wildcard!). */
 export async function lookupAdminByUserIdOrEmail(
   cfg: Config,
   userId?: string,
   email?: string
-): Promise<{ userId: string; role: string } | null> {
-  const filter = userId
-    ? `user_id=eq.${encodeURIComponent(userId)}`
-    : email
-      ? `email=ilike.${encodeURIComponent(email.trim().toLowerCase())}`
-      : null;
-  if (!filter) return null;
+): Promise<{ userId: string; role: string; isActive: boolean } | null> {
+  if (!userId && email) {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) return null;
+    try {
+      const hit = await rpc<{
+        found?: boolean;
+        userId?: string;
+        role?: string;
+        isActive?: boolean;
+      }>(cfg, "admin_lookup_by_email", { p_email: cleanEmail });
+      if (!hit?.found || !hit.userId) return null;
+      return {
+        userId: hit.userId,
+        role: (hit.role ?? "").trim(),
+        isActive: hit.isActive !== false,
+      };
+    } catch {
+      // Graceful fallback if Migration 17f RPC is not yet deployed: use exact `eq.` filter (no ILIKE wildcards!)
+      const res = await fetch(
+        `${cfg.supabaseUrl}/rest/v1/admins?email=eq.${encodeURIComponent(cleanEmail)}&select=user_id,role,is_active&limit=1`,
+        {
+          method: "GET",
+          headers: supabaseServiceHeaders(cfg.serviceRoleKey, { Accept: "application/json" }),
+          signal: AbortSignal.timeout(6_000),
+        }
+      );
+      if (!res.ok) throw new HttpError(502, "upstream_error", "Failed to verify account role");
+      const rows = (await res.json()) as Array<{ user_id: string; role?: string; is_active?: boolean }>;
+      if (!Array.isArray(rows) || rows.length === 0) return null;
+      return {
+        userId: rows[0].user_id,
+        role: (rows[0].role ?? "").trim(),
+        isActive: rows[0].is_active !== false,
+      };
+    }
+  }
 
-  const res = await fetch(`${cfg.supabaseUrl}/rest/v1/admins?${filter}&select=user_id,role&limit=1`, {
-    method: "GET",
-    headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
-      Accept: "application/json",
-    }),
-    signal: AbortSignal.timeout(6_000),
-  });
+  if (!userId) return null;
+  const res = await fetch(
+    `${cfg.supabaseUrl}/rest/v1/admins?user_id=eq.${encodeURIComponent(userId)}&select=user_id,role,is_active&limit=1`,
+    {
+      method: "GET",
+      headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
+        Accept: "application/json",
+      }),
+      signal: AbortSignal.timeout(6_000),
+    }
+  );
   if (!res.ok) {
     throw new HttpError(502, "upstream_error", "Failed to verify account role");
   }
-  const rows = (await res.json()) as Array<{ user_id: string; role?: string }>;
+  const rows = (await res.json()) as Array<{ user_id: string; role?: string; is_active?: boolean }>;
   if (!Array.isArray(rows) || rows.length === 0) return null;
-  return { userId: rows[0].user_id, role: rows[0].role || "owner" };
+  return {
+    userId: rows[0].user_id,
+    role: (rows[0].role ?? "").trim(),
+    isActive: rows[0].is_active !== false,
+  };
 }
 
 function randomUnrecoverablePassword(): string {
@@ -164,8 +204,8 @@ export async function inspectAndPurgePreAtoCollision(
 
   // Case A: Pre-ATO Collision Detected (Google linked onto an unverified email+password signup)
   if (hasGoogle && signupMethod === "email_unverified") {
-    // 1. Rotate password to unrecoverable CSPRNG secret & stamp google_verified
-    await fetch(`${cfg.supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(user.userId)}`, {
+    // 1. Rotate password to unrecoverable CSPRNG secret & stamp google_verified (MUST fail closed!)
+    const putRes = await fetch(`${cfg.supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(user.userId)}`, {
       method: "PUT",
       headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
         "Content-Type": "application/json",
@@ -181,6 +221,10 @@ export async function inspectAndPurgePreAtoCollision(
       }),
       signal: AbortSignal.timeout(6_000),
     });
+    if (!putRes.ok) {
+      console.error("[roleAuth] Pre-ATO password rotation failed:", putRes.status);
+      throw new HttpError(502, "security_guard_failed", "Security verification failed. Please retry signing in.");
+    }
 
     // 2. Best-effort unlink of the unverified `email` identity if GoTrue supports admin unlink
     const emailIdent = identities.find((i) => i.provider === "email");
@@ -200,15 +244,23 @@ export async function inspectAndPurgePreAtoCollision(
       }
     }
 
-    // 3. Revoke all other active sessions
-    try {
-      await fetch(`${cfg.supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(user.userId)}/logout`, {
-        method: "POST",
-        headers: supabaseServiceHeaders(cfg.serviceRoleKey),
-        signal: AbortSignal.timeout(5_000),
-      });
-    } catch {
-      // Best-effort session invalidation
+    // 3. Revoke all other active sessions via the real GoTrue `/auth/v1/logout?scope=others` endpoint
+    if (user.accessToken) {
+      try {
+        const logoutRes = await fetch(`${cfg.supabaseUrl}/auth/v1/logout?scope=others`, {
+          method: "POST",
+          headers: {
+            apikey: cfg.serviceRoleKey,
+            Authorization: `Bearer ${user.accessToken}`,
+          },
+          signal: AbortSignal.timeout(5_000),
+        });
+        if (!logoutRes.ok) {
+          console.warn("[roleAuth] Pre-ATO session revocation returned:", logoutRes.status);
+        }
+      } catch (err) {
+        console.warn("[roleAuth] Pre-ATO session revocation error:", err instanceof Error ? err.message : err);
+      }
     }
 
     // 4. Reset unapproved squatter draft OR lock approved source payouts & alert Owner

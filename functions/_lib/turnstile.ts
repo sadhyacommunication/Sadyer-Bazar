@@ -26,8 +26,9 @@ export async function verifyTurnstile(
   const devBypass = (env.TURNSTILE_DEV_BYPASS ?? "").trim().toLowerCase() === "true";
   const explicitBypass = (env.TURNSTILE_BYPASS ?? "").trim().toLowerCase() === "true";
 
-  if (explicitBypass) {
-    console.warn("[turnstile] Security notice: Turnstile check bypassed by TURNSTILE_BYPASS flag");
+  // Fail-closed in production: TURNSTILE_BYPASS is NEVER honored when APP_ENV === "production"!
+  if (!cfg.isProduction && explicitBypass) {
+    console.warn("[turnstile] Security notice: Turnstile check bypassed by TURNSTILE_BYPASS flag (non-production)");
     return;
   }
 
@@ -71,5 +72,19 @@ export async function verifyTurnstile(
   const data = (await res.json()) as TurnstileVerifyResponse;
   if (!data.success) {
     throw new HttpError(403, "captcha_failed", "Security verification failed. Please refresh and try again.");
+  }
+
+  if (cfg.isProduction && data.hostname) {
+    const host = data.hostname.trim().toLowerCase();
+    const expectedHosts = new Set<string>();
+    for (const origin of cfg.allowedOrigins) {
+      try {
+        expectedHosts.add(new URL(origin).hostname.toLowerCase());
+      } catch {}
+    }
+    if (expectedHosts.size > 0 && !expectedHosts.has(host)) {
+      console.warn("[turnstile] hostname mismatch:", host);
+      throw new HttpError(403, "captcha_failed", "Security verification hostname mismatch. Please refresh and try again.");
+    }
   }
 }

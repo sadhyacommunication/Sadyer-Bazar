@@ -16,6 +16,7 @@
 import { ConfigError, loadConfig, type Config } from "../_lib/env";
 import { errorResponse, getClientIp, hashIp, HttpError } from "../_lib/http";
 import { burstAllowed, consume, matchRule } from "../_lib/ratelimit";
+import { HSTS_HEADER } from "../_lib/securityHeaders";
 import type { PagesContext } from "../_lib/types";
 
 const MAX_BODY_BYTES = 32_768;
@@ -49,6 +50,9 @@ function applyHeaders(resp: Response, requestId: string, corsOrigin: string | nu
     out.headers.append("Vary", "Origin");
   }
   out.headers.set("Cache-Control", "no-store");
+  out.headers.set("Strict-Transport-Security", HSTS_HEADER);
+  out.headers.set("X-Frame-Options", "DENY");
+  out.headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
   out.headers.set("X-Content-Type-Options", "nosniff");
   out.headers.set("Referrer-Policy", "no-referrer");
   out.headers.set("Cross-Origin-Resource-Policy", "same-origin");
@@ -60,8 +64,13 @@ function applyHeaders(resp: Response, requestId: string, corsOrigin: string | nu
 function checkUnsafeRequest(request: Request, cfg: Config): void {
   const origin = request.headers.get("Origin");
   if (origin) {
-    const isBrandOrigin = /^https:\/\/(?:[a-z0-9-]+\.)*(?:sadhy[ae]rbazar\.com|sadyerbazar\.com|pages\.dev|workers\.dev)$/i.test(origin);
-    if (!cfg.allowedOrigins.has(origin) && !isBrandOrigin) throw new HttpError(403, "forbidden_origin", "Origin not allowed");
+    // Strictly allow configured origins in production (NEVER wildcard third-party *.pages.dev / *.workers.dev!)
+    const isAllowedPreview =
+      !cfg.isProduction &&
+      /^https:\/\/[a-z0-9-]+\.sadyer-bazar\.pages\.dev$/i.test(origin);
+    if (!cfg.allowedOrigins.has(origin) && !isAllowedPreview) {
+      throw new HttpError(403, "forbidden_origin", "Origin not allowed");
+    }
   } else if (request.headers.get("Sec-Fetch-Site") !== "same-origin") {
     // No Origin and not a same-origin browser fetch: not one of our pages.
     throw new HttpError(403, "forbidden_origin", "Origin not allowed");
@@ -126,10 +135,9 @@ export const onRequest = async (ctx: PagesContext): Promise<Response> => {
     if (err instanceof HttpError) {
       response = errorResponse(err.status, err.code, err.message);
     } else if (err instanceof ConfigError) {
+      // Never expose internal configuration details in HTTP headers or body
       console.error(`[config] request=${requestId} ${err.message}`);
-      response = errorResponse(503, "service_unavailable", "Service temporarily unavailable", {
-        "X-Config-Error": err.message,
-      });
+      response = errorResponse(503, "service_unavailable", "Service temporarily unavailable");
     } else {
       console.error(`[api] request=${requestId} unhandled:`, err instanceof Error ? err.stack ?? err.message : err);
       response = errorResponse(500, "internal_error", "Something went wrong. Please try again.");

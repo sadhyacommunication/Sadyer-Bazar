@@ -9,6 +9,7 @@
  */
 import type { Env } from "./_lib/env";
 import { HttpError, resolveLocaleFromRequest } from "./_lib/http";
+import { applyDocumentSecurityHeaders } from "./_lib/securityHeaders";
 import type { PagesContext } from "./_lib/types";
 import { onRequest as apiMiddleware } from "./api/_middleware";
 
@@ -83,9 +84,12 @@ async function dispatchApiRoute(ctx: PagesContext): Promise<Response> {
     throw new HttpError(404, "not_found", "API endpoint not found");
   }
 
-  if (method === "GET") {
+  if (method === "GET" || method === "HEAD") {
     const handler = GET_ROUTES[path];
-    if (handler) return handler(ctx);
+    if (handler) {
+      const resp = await handler(ctx);
+      return method === "HEAD" ? new Response(null, { status: resp.status, headers: resp.headers }) : resp;
+    }
     if (POST_ROUTES[path]) {
       throw new HttpError(405, "method_not_allowed", "Method not allowed");
     }
@@ -140,52 +144,67 @@ const worker = {
       return apiMiddleware(ctx);
     }
 
-    // Edge i18n routing: redirect root `/` and legacy unprefixed storefront routes
-    // to `/en/...` (default) or `/bn/...` (when `sb_locale=bn` cookie is present),
-    // strictly preserving query parameters (e.g. `?code=SB-...&payment=success`).
-    if (
-      (request.method === "GET" || request.method === "HEAD") &&
-      isLegacyUnprefixedStorefrontPath(path)
-    ) {
-      const locale = resolveLocaleFromRequest(request);
-      const targetPath = path === "/" ? `/${locale}` : `/${locale}${path}`;
-      const destination = new URL(`${targetPath}${url.search}`, url.origin);
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: destination.toString(),
-          "Cache-Control": "no-store",
-          Vary: "Cookie",
-        },
-      });
-    }
-
-    if (env.ASSETS) {
-      if (request.method === "GET" || request.method === "HEAD") {
-        // Dynamic Verified Source Profile shell: /(en|bn)/sources/<slug> -> serve /(en|bn)/sources HTML shell
-        const sourceProfileMatch = /^\/(en|bn)\/sources\/([^/]+)$/.exec(path);
-        if (sourceProfileMatch && !/\.[a-z0-9]+$/i.test(sourceProfileMatch[2])) {
-          const shellUrl = new URL(`/${sourceProfileMatch[1]}/sources${url.search}`, url.origin);
-          return env.ASSETS.fetch(new Request(shellUrl.toString(), request));
-        }
-
-        // Dynamic Product Detail fallback: /(en|bn)/product/<new-source-slug> -> try static pre-rendered first,
-        // fall back to /(en|bn)/product/view shell on 404 so brand-new source products work on direct URLs!
-        const productSlugMatch = /^\/(en|bn)\/product\/([^/]+)$/.exec(path);
-        if (productSlugMatch && !/\.[a-z0-9]+$/i.test(productSlugMatch[2])) {
-          const directRes = await env.ASSETS.fetch(request);
-          if (directRes.status !== 404) {
-            return directRes;
-          }
-          const shellUrl = new URL(`/${productSlugMatch[1]}/product/view${url.search}`, url.origin);
-          return env.ASSETS.fetch(new Request(shellUrl.toString(), request));
-        }
+    try {
+      // Edge i18n routing: redirect root `/` and legacy unprefixed storefront routes
+      // to `/en/...` (default) or `/bn/...` (when `sb_locale=bn` cookie is present),
+      // strictly preserving query parameters (e.g. `?code=SB-...&payment=success`).
+      if (
+        (request.method === "GET" || request.method === "HEAD") &&
+        isLegacyUnprefixedStorefrontPath(path)
+      ) {
+        const locale = resolveLocaleFromRequest(request);
+        const targetPath = path === "/" ? `/${locale}` : `/${locale}${path}`;
+        const destination = new URL(`${targetPath}${url.search}`, url.origin);
+        return applyDocumentSecurityHeaders(
+          new Response(null, {
+            status: 302,
+            headers: {
+              Location: destination.toString(),
+              "Cache-Control": "no-store",
+              Vary: "Cookie",
+            },
+          })
+        );
       }
 
-      return env.ASSETS.fetch(request);
-    }
+      if (env.ASSETS) {
+        if (request.method === "GET" || request.method === "HEAD") {
+          // Dynamic Verified Source Profile shell: /(en|bn)/sources/<slug> -> serve /(en|bn)/sources HTML shell
+          const sourceProfileMatch = /^\/(en|bn)\/sources\/([^/]+)$/.exec(path);
+          if (sourceProfileMatch && !/\.[a-z0-9]+$/i.test(sourceProfileMatch[2])) {
+            const shellUrl = new URL(`/${sourceProfileMatch[1]}/sources${url.search}`, url.origin);
+            const res = await env.ASSETS.fetch(new Request(shellUrl.toString(), request));
+            return applyDocumentSecurityHeaders(res);
+          }
 
-    return new Response("Not Found", { status: 404 });
+          // Dynamic Product Detail fallback: /(en|bn)/product/<new-source-slug> -> try static pre-rendered first,
+          // fall back to /(en|bn)/product/view shell on 404 so brand-new source products work on direct URLs!
+          const productSlugMatch = /^\/(en|bn)\/product\/([^/]+)$/.exec(path);
+          if (productSlugMatch && !/\.[a-z0-9]+$/i.test(productSlugMatch[2])) {
+            const directRes = await env.ASSETS.fetch(request);
+            if (directRes.status !== 404) {
+              return applyDocumentSecurityHeaders(directRes);
+            }
+            const shellUrl = new URL(`/${productSlugMatch[1]}/product/view${url.search}`, url.origin);
+            const fallbackRes = await env.ASSETS.fetch(new Request(shellUrl.toString(), request));
+            return applyDocumentSecurityHeaders(fallbackRes);
+          }
+        }
+
+        const assetRes = await env.ASSETS.fetch(request);
+        return applyDocumentSecurityHeaders(assetRes);
+      }
+
+      return applyDocumentSecurityHeaders(new Response("Not Found", { status: 404 }));
+    } catch (err) {
+      console.error("[worker] unhandled non-api error:", err instanceof Error ? err.message : err);
+      return applyDocumentSecurityHeaders(
+        new Response("Service Temporarily Unavailable", {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+        })
+      );
+    }
   },
 };
 

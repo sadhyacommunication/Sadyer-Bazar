@@ -73,6 +73,18 @@ export const ORDER_COMPLAINT_PHONE_RULE: RateRule = {
   failClosed: true,
 };
 
+/**
+ * Secondary per-Order-Code rate limit for POST /api/reviews/submit.
+ * Prevents distributed IP rotation brute-force of `phoneLast4` via review endpoint.
+ */
+export const REVIEW_ORDER_CODE_RULE: RateRule = {
+  id: "reviews-submit-code",
+  test: /^\/api\/reviews\/submit\/?$/,
+  limit: 5,
+  windowSec: 600,
+  failClosed: true,
+};
+
 export function matchRule(pathname: string): RateRule | undefined {
   return RATE_RULES.find((r) => r.test.test(pathname));
 }

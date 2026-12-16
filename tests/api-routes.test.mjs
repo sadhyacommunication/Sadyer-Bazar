@@ -1242,6 +1242,8 @@ function makeServiceRoleJwt() {
             id: "ord-1",
             order_code: "SB-2612-ABCDEF123456",
             order_status: "confirmed",
+            payment_method: "cod",
+            payment_status: "pending",
             customer_name: "Tariq",
             customer_phone: "01715556677",
             customer_address: "Road 12",
@@ -1250,6 +1252,9 @@ function makeServiceRoleJwt() {
           }]),
           { status: 200 }
         );
+      }
+      if (url.includes("/rest/v1/courier_consignments?")) {
+        return new Response(JSON.stringify([]), { status: 200 });
       }
       if (url.endsWith("/rest/v1/rpc/admin_record_courier_consignment")) {
         return new Response(

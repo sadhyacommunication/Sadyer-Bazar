@@ -28,7 +28,7 @@ import { rpc, supabaseServiceHeaders } from "../../_lib/supabase";
 import type { PagesContext } from "../../_lib/types";
 
 function assertOwner(admin: VerifiedAdmin, message = "Owner Admin privileges required"): void {
-  if ((admin.role || "owner").toLowerCase() !== "owner") {
+  if ((admin.role ?? "").trim().toLowerCase() !== "owner") {
     throw new HttpError(403, "forbidden", message);
   }
 }
@@ -669,9 +669,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "marketplace_list_sources": {
-      if ((admin.role || "owner").toLowerCase() !== "owner") {
-        throw new HttpError(403, "forbidden", "Owner Admin privileges required");
-      }
+      assertOwner(admin, "Owner Admin privileges required");
       const result = await rpc(cfg, "admin_list_sources", {
         p_actor: admin.userId,
         p_status: d.status === "all" ? null : d.status,
@@ -679,9 +677,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "marketplace_review_source": {
-      if ((admin.role || "owner").toLowerCase() !== "owner") {
-        throw new HttpError(403, "forbidden", "Owner Admin privileges required");
-      }
+      assertOwner(admin, "Owner Admin privileges required");
       const result = await rpc(cfg, "admin_review_source", {
         p_actor: admin.userId,
         p_source_id: d.sourceId,
@@ -693,9 +689,44 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "marketplace_purge_source_nid": {
-      if ((admin.role || "owner").toLowerCase() !== "owner") {
-        throw new HttpError(403, "forbidden", "Owner Admin privileges required");
+      assertOwner(admin, "Owner Admin privileges required");
+      // Fetch NID storage paths BEFORE clearing DB columns so failed Storage DELETE
+      // never orphans sensitive NID files in `source-kyc-private`.
+      const srcRes = await fetch(
+        `${cfg.supabaseUrl}/rest/v1/sources?id=eq.${encodeURIComponent(d.sourceId)}&select=id,nid_front_path,nid_back_path&limit=1`,
+        {
+          method: "GET",
+          headers: supabaseServiceHeaders(cfg.serviceRoleKey, { Accept: "application/json" }),
+          signal: AbortSignal.timeout(8_000),
+        }
+      );
+      if (!srcRes.ok) {
+        throw new HttpError(502, "upstream_error", "Could not inspect source KYC paths before purge");
       }
+      const srcRows = (await srcRes.json()) as Array<{
+        id?: string;
+        nid_front_path?: string | null;
+        nid_back_path?: string | null;
+      }>;
+      const src = Array.isArray(srcRows) ? srcRows[0] : null;
+      if (!src) {
+        throw new HttpError(404, "not_found", "Source not found");
+      }
+
+      const toDelete = [src.nid_front_path, src.nid_back_path].filter(
+        (p): p is string => Boolean(p && p.trim())
+      );
+      if (toDelete.length > 0) {
+        const deleted = await deleteStorageObjects(cfg, KYC_PRIVATE_BUCKET, toDelete);
+        if (!deleted) {
+          throw new HttpError(
+            502,
+            "storage_delete_failed",
+            "Could not delete NID images from Storage; database references were preserved so no files are orphaned"
+          );
+        }
+      }
+
       const result = await rpc<{
         id: string;
         purgedFrontPath?: string | null;
@@ -706,27 +737,17 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
         p_source_id: d.sourceId,
         p_reason: d.reason,
       });
-      const toDelete = [result?.purgedFrontPath, result?.purgedBackPath].filter(
-        (p): p is string => Boolean(p && p.trim())
-      );
-      if (toDelete.length > 0) {
-        await deleteStorageObjects(cfg, KYC_PRIVATE_BUCKET, toDelete);
-      }
       return json({ success: true, result: { id: result.id, purgedAt: result.purgedAt } });
     }
     case "marketplace_get_settings": {
-      if ((admin.role || "owner").toLowerCase() !== "owner") {
-        throw new HttpError(403, "forbidden", "Owner Admin privileges required");
-      }
+      assertOwner(admin, "Owner Admin privileges required");
       const result = await rpc(cfg, "admin_get_marketplace_settings", {
         p_actor: admin.userId,
       });
       return json({ success: true, result });
     }
     case "marketplace_update_settings": {
-      if ((admin.role || "owner").toLowerCase() !== "owner") {
-        throw new HttpError(403, "forbidden", "Owner Admin privileges required");
-      }
+      assertOwner(admin, "Owner Admin privileges required");
       const result = await rpc(cfg, "admin_update_marketplace_settings", {
         p_actor: admin.userId,
         p_settings: d.settings,
@@ -752,9 +773,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
     }
     case "marketplace_list_source_products": {
       // Strictly Owner-only (S2 & S8: Moderators must NEVER see `source_price`)
-      if ((admin.role || "owner").toLowerCase() !== "owner") {
-        throw new HttpError(403, "forbidden", "Owner Admin privileges required");
-      }
+      assertOwner(admin, "Owner Admin privileges required");
 
       const prodBaseCols = [
         "id",
@@ -943,9 +962,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
     }
     case "marketplace_review_source_product": {
       // Strictly Owner-only (S8: Moderators NEVER set selling price or publish!)
-      if ((admin.role || "owner").toLowerCase() !== "owner") {
-        throw new HttpError(403, "forbidden", "Only Owner Admin can set selling prices and publish source products");
-      }
+      assertOwner(admin, "Only Owner Admin can set selling prices and publish source products");
       const result = await rpc(cfg, "admin_publish_source_product", {
         p_actor: admin.userId,
         p_product_id: d.productId,
@@ -957,9 +974,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "mark_cod_collected": {
-      if ((admin.role || "owner").toLowerCase() !== "owner") {
-        throw new HttpError(403, "forbidden", "Owner Admin privileges required to mark COD cash collected");
-      }
+      assertOwner(admin, "Owner Admin privileges required to mark COD cash collected");
       const result = await rpc(cfg, "admin_mark_cod_collected", {
         p_order_id: d.orderId,
         p_actor: admin.userId,
@@ -998,7 +1013,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
         result: {
           userId: admin.userId,
           email: admin.email,
-          role: (admin.role || "owner").toLowerCase(),
+          role: (admin.role ?? "").trim().toLowerCase() || "moderator",
           displayName: admin.displayName || "",
           isActive: admin.isActive !== false,
         },
@@ -1110,9 +1125,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "marketplace_list_payouts": {
-      if ((admin.role || "owner").toLowerCase() !== "owner") {
-        throw new HttpError(403, "forbidden", "Owner Admin privileges required to view payout ledger");
-      }
+      assertOwner(admin, "Owner Admin privileges required to view payout ledger");
       const result = await rpc(cfg, "admin_list_payout_ledger", {
         p_actor: admin.userId,
         p_status: d.status === "all" ? null : d.status,
@@ -1121,9 +1134,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "marketplace_place_payout_hold": {
-      if ((admin.role || "owner").toLowerCase() !== "owner") {
-        throw new HttpError(403, "forbidden", "Only Owner Admin can place a payout hold");
-      }
+      assertOwner(admin, "Only Owner Admin can place a payout hold");
       const result = await rpc(cfg, "admin_place_payout_hold", {
         p_actor: admin.userId,
         p_payout_item_id: d.payoutItemId,
@@ -1132,9 +1143,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "marketplace_release_payout_hold": {
-      if ((admin.role || "owner").toLowerCase() !== "owner") {
-        throw new HttpError(403, "forbidden", "Only Owner Admin can release a payout hold");
-      }
+      assertOwner(admin, "Only Owner Admin can release a payout hold");
       const result = await rpc(cfg, "admin_release_payout_hold", {
         p_actor: admin.userId,
         p_payout_item_id: d.payoutItemId,
@@ -1143,9 +1152,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       return json({ success: true, result });
     }
     case "marketplace_create_payout": {
-      if ((admin.role || "owner").toLowerCase() !== "owner") {
-        throw new HttpError(403, "forbidden", "Only Owner Admin can record source payouts");
-      }
+      assertOwner(admin, "Only Owner Admin can record source payouts");
       const result = await rpc(cfg, "admin_create_source_payout", {
         p_actor: admin.userId,
         p_source_id: d.sourceId,
@@ -1200,7 +1207,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
     }
     case "marketplace_create_consignment": {
       const ordRes = await fetch(
-        `${cfg.supabaseUrl}/rest/v1/orders?id=eq.${encodeURIComponent(d.orderId)}&select=id,order_code,order_status,customer_name,customer_phone,customer_address,customer_district,due_amount`,
+        `${cfg.supabaseUrl}/rest/v1/orders?id=eq.${encodeURIComponent(d.orderId)}&select=id,order_code,order_status,payment_method,payment_status,customer_name,customer_phone,customer_address,customer_district,due_amount`,
         {
           method: "GET",
           headers: supabaseServiceHeaders(cfg.serviceRoleKey, { Accept: "application/json" }),
@@ -1215,8 +1222,42 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       if (!ord) {
         throw new HttpError(404, "not_found", "Order not found");
       }
-      if (String(ord.order_status ?? "") === "cancelled") {
-        throw new HttpError(400, "invalid_state", "Cannot dispatch courier consignment for a cancelled order");
+      const orderStatus = String(ord.order_status ?? "");
+      if (["cancelled", "returned", "delivered", "delivery_failed"].includes(orderStatus)) {
+        throw new HttpError(
+          400,
+          "invalid_state",
+          `Cannot dispatch courier consignment for an order in '${orderStatus}' status`
+        );
+      }
+      const payMethod = String(ord.payment_method ?? "");
+      const payStatus = String(ord.payment_status ?? "");
+      if (payMethod !== "cod" && !["paid", "partial"].includes(payStatus)) {
+        throw new HttpError(
+          400,
+          "payment_required",
+          "Online or QR payment must be verified before dispatching a courier consignment"
+        );
+      }
+
+      // Idempotency guard: prevent double-booking live external courier parcels!
+      const existingConsRes = await fetch(
+        `${cfg.supabaseUrl}/rest/v1/courier_consignments?order_id=eq.${encodeURIComponent(d.orderId)}&status=not.in.(failed,cancelled)&select=id,provider,tracking_code,status&limit=1`,
+        {
+          method: "GET",
+          headers: supabaseServiceHeaders(cfg.serviceRoleKey, { Accept: "application/json" }),
+          signal: AbortSignal.timeout(6_000),
+        }
+      );
+      if (existingConsRes.ok) {
+        const existingRows = (await existingConsRes.json()) as Array<Record<string, unknown>>;
+        if (Array.isArray(existingRows) && existingRows.length > 0) {
+          throw new HttpError(
+            409,
+            "duplicate_consignment",
+            `An active ${String(existingRows[0].provider ?? "")} consignment (${String(existingRows[0].tracking_code ?? "")}) already exists for this order`
+          );
+        }
       }
 
       const dispatch = await dispatchCourierConsignment(

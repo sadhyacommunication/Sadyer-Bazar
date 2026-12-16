@@ -65,19 +65,6 @@ export async function requireAdmin(request: Request, cfg: Config): Promise<Verif
         signal: AbortSignal.timeout(6_000),
       }
     );
-    // Graceful fallback before Migration 17d adds display_name/is_active
-    if (!adminRes.ok && adminRes.status === 400) {
-      adminRes = await fetch(
-        `${cfg.supabaseUrl}/rest/v1/admins?user_id=eq.${encodeURIComponent(user.id)}&select=user_id,email,role`,
-        {
-          method: "GET",
-          headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
-            Accept: "application/json",
-          }),
-          signal: AbortSignal.timeout(6_000),
-        }
-      );
-    }
   } catch (err) {
     console.error("[adminAuth] admins lookup error:", err instanceof Error ? err.message : err);
     throw new HttpError(503, "service_unavailable", "Authorization service unavailable");
@@ -104,7 +91,8 @@ export async function requireAdmin(request: Request, cfg: Config): Promise<Verif
   return {
     userId: rows[0].user_id,
     email: rows[0].email || user.email || "",
-    role: rows[0].role || "owner",
+    // Fail closed: never default empty/missing role to "owner"
+    role: (rows[0].role ?? "").trim(),
     displayName: rows[0].display_name || "",
     isActive: true,
   };

@@ -15,6 +15,7 @@ import { supabaseServiceHeaders } from "./supabase";
 export const KYC_PRIVATE_BUCKET = "source-kyc-private";
 export const QC_PRIVATE_BUCKET = "order-qc-private";
 export const COMPLAINTS_PRIVATE_BUCKET = "order-complaints-private";
+export const QR_PROOFS_PRIVATE_BUCKET = "order-qr-proofs-private";
 export const PUBLIC_MEDIA_BUCKET = "site-media";
 
 export const ALLOWED_IMAGE_MIMES = new Set([
@@ -179,11 +180,11 @@ export async function deleteStorageObjects(
   cfg: Config,
   bucket: string,
   paths: string[]
-): Promise<void> {
+): Promise<boolean> {
   const clean = paths.map((p) => p.trim()).filter(Boolean);
-  if (clean.length === 0) return;
+  if (clean.length === 0) return true;
   try {
-    await fetch(`${cfg.supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}`, {
+    const res = await fetch(`${cfg.supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}`, {
       method: "DELETE",
       headers: supabaseServiceHeaders(cfg.serviceRoleKey, {
         "Content-Type": "application/json",
@@ -191,14 +192,22 @@ export async function deleteStorageObjects(
       body: JSON.stringify({ prefixes: clean }),
       signal: AbortSignal.timeout(8_000),
     });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => "");
+      console.error(`[storageSigner] delete failed (${res.status}) on ${bucket}:`, txt.slice(0, 180));
+      return false;
+    }
+    return true;
   } catch (err) {
     console.error("[storageSigner] delete error:", err instanceof Error ? err.message : err);
+    return false;
   }
 }
 
 /**
- * Downloads an uploaded object via service_role, enforces max byte size and real image magic bytes
- * (deleting rejected files immediately), and returns the server-computed SHA-256 hex digest.
+ * Streams an uploaded object via service_role with a strict running byte cap (preventing
+ * Worker OOM on oversized objects), enforces real image magic bytes (deleting rejected
+ * files immediately), and returns the server-computed SHA-256 hex digest.
  */
 export async function verifyUploadedImageAndHash(
   cfg: Config,
@@ -220,11 +229,52 @@ export async function verifyUploadedImageAndHash(
     throw new HttpError(400, "missing_upload", "Uploaded image file could not be verified. Please re-upload.");
   }
 
-  const buffer = await res.arrayBuffer();
-  const bytes = new Uint8Array(buffer);
-  if (bytes.byteLength === 0 || bytes.byteLength > maxBytes) {
+  const contentLengthHeader = res.headers.get("Content-Length");
+  if (contentLengthHeader) {
+    const declared = Number(contentLengthHeader);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      await res.body?.cancel().catch(() => {});
+      await deleteStorageObjects(cfg, bucket, [objectPath]);
+      throw new HttpError(400, "file_too_large", "Uploaded image exceeds the maximum allowed file size.");
+    }
+  }
+
+  let bytes: Uint8Array;
+  if (res.body && typeof res.body.getReader === "function") {
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => {});
+          await deleteStorageObjects(cfg, bucket, [objectPath]);
+          throw new HttpError(400, "file_too_large", "Uploaded image exceeds the maximum allowed file size.");
+        }
+        chunks.push(value);
+      }
+    }
+    bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+  } else {
+    const buffer = await res.arrayBuffer();
+    bytes = new Uint8Array(buffer);
+    if (bytes.byteLength > maxBytes) {
+      await deleteStorageObjects(cfg, bucket, [objectPath]);
+      throw new HttpError(400, "file_too_large", "Uploaded image exceeds the maximum allowed file size.");
+    }
+  }
+
+  if (bytes.byteLength === 0) {
     await deleteStorageObjects(cfg, bucket, [objectPath]);
-    throw new HttpError(400, "file_too_large", "Uploaded image exceeds the maximum allowed file size.");
+    throw new HttpError(400, "file_too_large", "Uploaded image is empty.");
   }
 
   const detectedMime = detectImageMagicMime(bytes);

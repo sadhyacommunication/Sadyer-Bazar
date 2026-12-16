@@ -45,6 +45,13 @@ function hasSecret(val: string | undefined): boolean {
   return s.length >= 6 && !/your-|placeholder|changeme/i.test(s);
 }
 
+function parsePositiveInt(val: string | undefined): number | null {
+  const raw = (val ?? "").trim();
+  if (!/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
 export function getCourierProviderCapabilities(env: Env): CourierProviderCapabilities {
   return {
     steadfast:
@@ -52,7 +59,7 @@ export function getCourierProviderCapabilities(env: Env): CourierProviderCapabil
         ? "live"
         : "manual_ready",
     pathao:
-      hasSecret(env.PATHAO_ACCESS_TOKEN) && hasSecret(env.PATHAO_STORE_ID)
+      hasSecret(env.PATHAO_ACCESS_TOKEN) && parsePositiveInt(env.PATHAO_STORE_ID) !== null
         ? "live"
         : "manual_ready",
     redx: hasSecret(env.REDX_API_TOKEN) ? "live" : "manual_ready",
@@ -81,127 +88,164 @@ export async function dispatchCourierConsignment(
   const caps = getCourierProviderCapabilities(env);
 
   if (provider === "steadfast" && caps.steadfast === "live") {
-    const res = await fetch("https://portal.packzy.com/api/v1/create_order", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Api-Key": env.STEADFAST_API_KEY!.trim(),
-        "Secret-Key": env.STEADFAST_SECRET_KEY!.trim(),
-      },
-      body: JSON.stringify({
-        invoice: order.orderCode,
-        recipient_name: order.customerName,
-        recipient_phone: order.customerPhone,
-        recipient_address: `${order.customerAddress}, ${order.customerDistrict}`,
-        cod_amount: Math.max(0, Math.round(order.codAmount)),
-        note: order.note || "Sadhyer Bazar perishable rural foods",
-      }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    const cons = (body.consignment ?? {}) as Record<string, unknown>;
-    if (res.ok && cons.consignment_id) {
+    try {
+      const res = await fetch("https://portal.packzy.com/api/v1/create_order", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Api-Key": env.STEADFAST_API_KEY!.trim(),
+          "Secret-Key": env.STEADFAST_SECRET_KEY!.trim(),
+        },
+        body: JSON.stringify({
+          invoice: order.orderCode,
+          recipient_name: order.customerName,
+          recipient_phone: order.customerPhone,
+          recipient_address: `${order.customerAddress}, ${order.customerDistrict}`,
+          cod_amount: Math.max(0, Math.round(order.codAmount)),
+          note: order.note || "Sadhyer Bazar perishable rural foods",
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      const cons = (body.consignment ?? {}) as Record<string, unknown>;
+      if (res.ok && cons.consignment_id) {
+        return {
+          provider: "steadfast",
+          mode: "live",
+          consignmentId: String(cons.consignment_id),
+          trackingCode: String(cons.tracking_code ?? cons.consignment_id),
+          status: "created",
+          rawResponse: { mode: "live", status: body.status ?? 200, consignment_id: cons.consignment_id },
+        };
+      }
       return {
         provider: "steadfast",
         mode: "live",
-        consignmentId: String(cons.consignment_id),
-        trackingCode: String(cons.tracking_code ?? cons.consignment_id),
-        status: "created",
-        rawResponse: { mode: "live", status: body.status ?? 200, consignment_id: cons.consignment_id },
+        consignmentId: "",
+        trackingCode: cleanManual || `SF-${randomShortToken()}`,
+        status: "failed",
+        rawResponse: { mode: "live", httpStatus: res.status, message: String(body.message ?? "Steadfast error") },
+      };
+    } catch (err) {
+      console.error("[courier/steadfast] network error:", err instanceof Error ? err.message : err);
+      return {
+        provider: "steadfast",
+        mode: "live",
+        consignmentId: "",
+        trackingCode: cleanManual || `SF-${randomShortToken()}`,
+        status: "failed",
+        rawResponse: { mode: "live", error: "Courier API timeout or network failure" },
       };
     }
-    return {
-      provider: "steadfast",
-      mode: "live",
-      consignmentId: "",
-      trackingCode: cleanManual || `SF-${randomShortToken()}`,
-      status: "failed",
-      rawResponse: { mode: "live", httpStatus: res.status, message: String(body.message ?? "Steadfast error") },
-    };
   }
 
   if (provider === "pathao" && caps.pathao === "live") {
-    const res = await fetch("https://api-hermes.pathao.com/aladdin/api/v1/orders", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${env.PATHAO_ACCESS_TOKEN!.trim()}`,
-      },
-      body: JSON.stringify({
-        store_id: Number(env.PATHAO_STORE_ID),
-        merchant_order_id: order.orderCode,
-        recipient_name: order.customerName,
-        recipient_phone: order.customerPhone,
-        recipient_address: `${order.customerAddress}, ${order.customerDistrict}`,
-        delivery_type: 48,
-        item_type: 2,
-        item_quantity: 1,
-        item_weight: 1,
-        amount_to_collect: Math.max(0, Math.round(order.codAmount)),
-        special_instruction: order.note || "Sadhyer Bazar order",
-      }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    const data = (body.data ?? {}) as Record<string, unknown>;
-    if (res.ok && data.consignment_id) {
+    const storeId = parsePositiveInt(env.PATHAO_STORE_ID)!;
+    try {
+      const res = await fetch("https://api-hermes.pathao.com/aladdin/api/v1/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${env.PATHAO_ACCESS_TOKEN!.trim()}`,
+        },
+        body: JSON.stringify({
+          store_id: storeId,
+          merchant_order_id: order.orderCode,
+          recipient_name: order.customerName,
+          recipient_phone: order.customerPhone,
+          recipient_address: `${order.customerAddress}, ${order.customerDistrict}`,
+          delivery_type: 48,
+          item_type: 2,
+          item_quantity: 1,
+          item_weight: 1,
+          amount_to_collect: Math.max(0, Math.round(order.codAmount)),
+          special_instruction: order.note || "Sadhyer Bazar order",
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      const data = (body.data ?? {}) as Record<string, unknown>;
+      if (res.ok && data.consignment_id) {
+        return {
+          provider: "pathao",
+          mode: "live",
+          consignmentId: String(data.consignment_id),
+          trackingCode: String(data.consignment_id),
+          status: "created",
+          rawResponse: { mode: "live", consignment_id: data.consignment_id },
+        };
+      }
       return {
         provider: "pathao",
         mode: "live",
-        consignmentId: String(data.consignment_id),
-        trackingCode: String(data.consignment_id),
-        status: "created",
-        rawResponse: { mode: "live", consignment_id: data.consignment_id },
+        consignmentId: "",
+        trackingCode: cleanManual || `PT-${randomShortToken()}`,
+        status: "failed",
+        rawResponse: { mode: "live", httpStatus: res.status, message: String(body.message ?? "Pathao error") },
+      };
+    } catch (err) {
+      console.error("[courier/pathao] network error:", err instanceof Error ? err.message : err);
+      return {
+        provider: "pathao",
+        mode: "live",
+        consignmentId: "",
+        trackingCode: cleanManual || `PT-${randomShortToken()}`,
+        status: "failed",
+        rawResponse: { mode: "live", error: "Courier API timeout or network failure" },
       };
     }
-    return {
-      provider: "pathao",
-      mode: "live",
-      consignmentId: "",
-      trackingCode: cleanManual || `PT-${randomShortToken()}`,
-      status: "failed",
-      rawResponse: { mode: "live", httpStatus: res.status, message: String(body.message ?? "Pathao error") },
-    };
   }
 
   if (provider === "redx" && caps.redx === "live") {
-    const res = await fetch("https://openapi.redx.com.bd/v1.0.0-beta/parcel", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "API-ACCESS-TOKEN": `Bearer ${env.REDX_API_TOKEN!.trim()}`,
-      },
-      body: JSON.stringify({
-        customer_name: order.customerName,
-        customer_phone: order.customerPhone,
-        delivery_area: order.customerDistrict,
-        customer_address: order.customerAddress,
-        merchant_invoice_id: order.orderCode,
-        cash_collection_amount: Math.max(0, Math.round(order.codAmount)),
-        parcel_weight: 1000,
-        instruction: order.note || "Sadhyer Bazar rural food parcel",
-      }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    if (res.ok && body.tracking_id) {
+    try {
+      const res = await fetch("https://openapi.redx.com.bd/v1.0.0-beta/parcel", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "API-ACCESS-TOKEN": `Bearer ${env.REDX_API_TOKEN!.trim()}`,
+        },
+        body: JSON.stringify({
+          customer_name: order.customerName,
+          customer_phone: order.customerPhone,
+          delivery_area: order.customerDistrict,
+          customer_address: order.customerAddress,
+          merchant_invoice_id: order.orderCode,
+          cash_collection_amount: Math.max(0, Math.round(order.codAmount)),
+          parcel_weight: 1000,
+          instruction: order.note || "Sadhyer Bazar rural food parcel",
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (res.ok && body.tracking_id) {
+        return {
+          provider: "redx",
+          mode: "live",
+          consignmentId: String(body.tracking_id),
+          trackingCode: String(body.tracking_id),
+          status: "created",
+          rawResponse: { mode: "live", tracking_id: body.tracking_id },
+        };
+      }
       return {
         provider: "redx",
         mode: "live",
-        consignmentId: String(body.tracking_id),
-        trackingCode: String(body.tracking_id),
-        status: "created",
-        rawResponse: { mode: "live", tracking_id: body.tracking_id },
+        consignmentId: "",
+        trackingCode: cleanManual || `RX-${randomShortToken()}`,
+        status: "failed",
+        rawResponse: { mode: "live", httpStatus: res.status, message: String(body.message ?? "RedX error") },
+      };
+    } catch (err) {
+      console.error("[courier/redx] network error:", err instanceof Error ? err.message : err);
+      return {
+        provider: "redx",
+        mode: "live",
+        consignmentId: "",
+        trackingCode: cleanManual || `RX-${randomShortToken()}`,
+        status: "failed",
+        rawResponse: { mode: "live", error: "Courier API timeout or network failure" },
       };
     }
-    return {
-      provider: "redx",
-      mode: "live",
-      consignmentId: "",
-      trackingCode: cleanManual || `RX-${randomShortToken()}`,
-      status: "failed",
-      rawResponse: { mode: "live", httpStatus: res.status, message: String(body.message ?? "RedX error") },
-    };
   }
 
   // Manual / ready mode (no live API credentials configured yet)

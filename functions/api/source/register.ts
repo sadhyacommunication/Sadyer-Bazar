@@ -113,10 +113,11 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
 
     const cleanEmail = data.email.toLowerCase();
 
-    // Layer 4 Pre-ATO: Reject any email listed in public.admins
+    // Layer 4 Pre-ATO: Reject any email listed in public.admins with identical 409 response
+    // to eliminate admin-email enumeration oracle.
     const existingAdmin = await lookupAdminByUserIdOrEmail(cfg, undefined, cleanEmail);
     if (existingAdmin) {
-      throw new HttpError(403, "forbidden_email", "This email address cannot be used for source registration.");
+      throw new HttpError(409, "email_exists", "An account with this email already exists. Please sign in instead.");
     }
 
     // Create user via Supabase Admin API with immutable `email_unverified` provenance

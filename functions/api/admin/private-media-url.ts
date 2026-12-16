@@ -103,7 +103,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
   }
 
   // purpose === "complaint_view" -> STRICTLY OWNER-ONLY (S8!)
-  if ((admin.role || "owner").toLowerCase() !== "owner") {
+  if ((admin.role ?? "").trim().toLowerCase() !== "owner") {
     throw new HttpError(
       403,
       "forbidden",

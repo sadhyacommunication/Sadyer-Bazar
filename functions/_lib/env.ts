@@ -159,13 +159,16 @@ export function loadConfig(env: Env, requestUrl: string): Config {
     "https://sadyerbazar.com",
     "https://www.sadyerbazar.com",
   ]);
-  try {
-    const reqUrl = new URL(requestUrl);
-    if (reqUrl.protocol === "https:") {
-      origins.add(reqUrl.origin);
+  // Only auto-trust requestUrl origin in non-production (preview/dev); production uses explicit ALLOWED_ORIGINS
+  if (!isProduction) {
+    try {
+      const reqUrl = new URL(requestUrl);
+      if (reqUrl.protocol === "https:") {
+        origins.add(reqUrl.origin);
+      }
+    } catch {
+      // Ignore malformed requestUrl in unit tests
     }
-  } catch {
-    // Ignore malformed requestUrl in unit tests
   }
   for (const raw of (env.ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
     const u = parseUrl(raw, "ALLOWED_ORIGINS entry");

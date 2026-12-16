@@ -5,7 +5,8 @@
  */
 import { z } from "zod";
 import { loadConfig } from "../../_lib/env";
-import { HttpError, json, readJsonBody } from "../../_lib/http";
+import { errorResponse, HttpError, json, readJsonBody } from "../../_lib/http";
+import { consume, REVIEW_ORDER_CODE_RULE } from "../../_lib/ratelimit";
 import { rpc } from "../../_lib/supabase";
 import type { PagesContext } from "../../_lib/types";
 
@@ -33,6 +34,19 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
   }
 
   const d = parsed.data;
+  const codeLimit = await consume(cfg, REVIEW_ORDER_CODE_RULE, d.orderCode);
+  if (!codeLimit.allowed) {
+    if (codeLimit.unavailable) {
+      throw new HttpError(503, "service_unavailable", "Service temporarily unavailable");
+    }
+    return errorResponse(
+      429,
+      "rate_limited",
+      "Too many review attempts for this order. Please wait and try again.",
+      { "Retry-After": String(codeLimit.retryAfter) }
+    );
+  }
+
   const result = await rpc(cfg, "submit_review_server", {
     p_order_code: d.orderCode,
     p_phone_last4: d.phoneLast4,

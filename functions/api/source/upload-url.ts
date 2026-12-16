@@ -85,6 +85,15 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
     if (currentStatus !== null && currentStatus !== "needs_info" && currentStatus !== "rejected") {
       throw new HttpError(403, "nid_upload_locked", "NID uploads are locked while your application is pending or approved");
     }
+  } else if (purpose === "profile_photo") {
+    // Block pending/suspended sources from minting public storage uploads
+    if (currentStatus === "pending" || currentStatus === "suspended") {
+      throw new HttpError(
+        403,
+        "upload_locked",
+        "Profile photo uploads are unavailable while your account is pending review or suspended"
+      );
+    }
   }
 
   const fileId = crypto.randomUUID();
