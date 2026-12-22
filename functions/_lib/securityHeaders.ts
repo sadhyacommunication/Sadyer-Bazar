@@ -15,6 +15,8 @@ export const DOCUMENT_CSP = [
   "img-src 'self' data: blob: https://uqyjtlndgnvfqjcdwbop.supabase.co https://*.supabase.co https://lh3.googleusercontent.com https://challenges.cloudflare.com",
   "connect-src 'self' https://uqyjtlndgnvfqjcdwbop.supabase.co wss://uqyjtlndgnvfqjcdwbop.supabase.co https://challenges.cloudflare.com https://cloudflareinsights.com https://fonts.googleapis.com https://fonts.gstatic.com https://*.bkash.com https://*.bka.sh https://*.nagad.com.bd https://*.mynagad.com",
   "frame-src 'self' https://challenges.cloudflare.com https://*.bkash.com https://*.bka.sh https://*.mynagad.com",
+  "worker-src 'self'",
+  "manifest-src 'self'",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",

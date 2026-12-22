@@ -1,16 +1,28 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { StoreProvider } from "@/context/StoreContext";
+import { PwaProvider } from "@/context/PwaContext";
 import { SITE_URL } from "@/i18n/seo";
 
 export const viewport: Viewport = {
   themeColor: "#0F3D2E",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  applicationName: "Sadhyer Bazar",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Sadhyer Bazar",
+  },
+  formatDetection: {
+    telephone: false,
+  },
   title: {
     default:
       "Sadhyer Bazar | Fresh Jamuna River Fish, Pure Gawa Ghee & Bogura Doi",
@@ -66,7 +78,9 @@ export default function RootLayout({
         />
       </head>
       <body className="antialiased min-h-screen flex flex-col">
-        <StoreProvider>{children}</StoreProvider>
+        <PwaProvider>
+          <StoreProvider>{children}</StoreProvider>
+        </PwaProvider>
       </body>
     </html>
   );

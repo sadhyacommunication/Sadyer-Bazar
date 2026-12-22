@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F3D2E" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Offline — Sadhyer Bazar</title>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: linear-gradient(160deg, #f8fbf9 0%, #eaf4ef 100%);
+      color: #13221c;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #ffffff;
+      border: 1px solid #d6ebe0;
+      border-radius: 24px;
+      padding: 32px 24px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(15, 61, 46, 0.08);
+    }
+    .badge {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 18px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #1b5e46, #0f3d2e);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 20px rgba(15, 61, 46, 0.22);
+    }
+    .pill {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    h1 {
+      font-size: 22px;
+      line-height: 1.3;
+      color: #0f3d2e;
+      margin-bottom: 10px;
+    }
+    p {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #4b5563;
+      margin-bottom: 22px;
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    button, a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+    }
+    .btn-primary {
+      background: #058e63;
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: #047852; }
+    .btn-secondary {
+      background: #f3f7f5;
+      color: #0f3d2e;
+      border: 1px solid #d1e7dc;
+    }
+    .meta {
+      margin-top: 18px;
+      font-size: 12px;
+      color: #6b7280;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge" aria-hidden="true">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#6EE7B7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+        <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+      </svg>
+    </div>
+    <span class="pill" id="offline-pill">No Internet Connection</span>
+    <h1 id="offline-title">You are currently offline</h1>
+    <p id="offline-desc">
+      Please check your mobile data or Wi-Fi connection and try again to browse fresh Jamuna river fish, pure gawa ghee, and Bogura doi.
+    </p>
+    <div class="actions">
+      <button type="button" class="btn-primary" id="retry-btn">Try Again</button>
+      <a class="btn-secondary" href="tel:01713477780" id="hotline-btn">Call Hotline: 01713-477780</a>
+    </div>
+    <p class="meta" id="offline-brand">Sadhyer Bazar • Village Freshness in the City</p>
+  </main>
+  <script>
+    (function () {
+      var isBn = /(?:^|;\s*)sb_locale=bn(?:;|$)/.test(document.cookie);
+      if (isBn) {
+        document.documentElement.lang = "bn";
+        document.title = "অফলাইন — সাধ্যের বাজার";
+        document.getElementById("offline-pill").textContent = "ইন্টারনেট সংযোগ নেই";
+        document.getElementById("offline-title").textContent = "আপনি এখন অফলাইনে আছেন";
+        document.getElementById("offline-desc").textContent =
+          "যমুনা নদীর তাজা মাছ, খাঁটি গাওয়া ঘি ও বগুড়ার দই দেখতে অনুগ্রহ করে আপনার মোবাইল ডাটা বা ওয়াই-ফাই সংযোগ চালু করে আবার চেষ্টা করুন।";
+        document.getElementById("retry-btn").textContent = "আবার চেষ্টা করুন";
+        document.getElementById("hotline-btn").textContent = "হটলাইনে কল করুন: ০১৭১৩-৪৭৭৭৮০";
+        document.getElementById("offline-brand").textContent = "সাধ্যের বাজার • গ্রামের পণ্য শহরে, আপনার ঘরে";
+      }
+      document.getElementById("retry-btn").addEventListener("click", function () {
+        window.location.reload();
+      });
+      window.addEventListener("online", function () {
+        window.location.reload();
+      });
+    })();
+  </script>
+</body>
+</html>

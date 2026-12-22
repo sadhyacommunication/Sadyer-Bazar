@@ -1,0 +1,73 @@
+{
+  "id": "/",
+  "name": "Sadhyer Bazar — Village Freshness in the City",
+  "short_name": "Sadhyer Bazar",
+  "description": "100% formalin and chemical-free Jamuna River Fish, Sirajganj Pure Gawa Ghee, Authentic Bogura Shahi Doi, Free-Range Deshi Chicken, Eggs & Heritage Rice delivered across Bangladesh.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#F8FBF9",
+  "theme_color": "#0F3D2E",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["shopping", "food", "lifestyle"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "All Products",
+      "short_name": "Shop",
+      "description": "Browse fresh river fish, ghee, Bogura doi & village groceries",
+      "url": "/shop?source=pwa-shortcut",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Pre-Orders",
+      "short_name": "Pre-Orders",
+      "description": "Reserve fresh catch & upcoming village harvest batches",
+      "url": "/pre-orders?source=pwa-shortcut",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Track Order",
+      "short_name": "Track",
+      "description": "Check live delivery status of your order",
+      "url": "/track-order?source=pwa-shortcut",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Source Portal",
+      "short_name": "Source",
+      "description": "Verified village producer & farmer dashboard",
+      "url": "/source?source=pwa-shortcut",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

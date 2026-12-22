@@ -14,8 +14,10 @@ import {
   Leaf,
   ArrowRight,
   MessageCircle,
+  Download,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
+import { usePwa } from "@/context/PwaContext";
 import { stripLocalePrefix } from "@/i18n/config";
 import { useI18n } from "@/i18n/context";
 import LocaleLink from "@/i18n/LocaleLink";
@@ -50,6 +52,7 @@ export default function Navbar() {
     products,
     toastMessage,
   } = useStore();
+  const { isInstalled, isPrompting, promptInstall } = usePwa();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
@@ -147,8 +150,23 @@ export default function Navbar() {
             </span>
           </div>
 
-          {/* Right: Cash on Delivery Indicator + Source Links + Compact EN | বাংলা Switcher */}
+          {/* Right: Cash on Delivery Indicator + Source Links + Install App + Compact EN | বাংলা Switcher */}
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            {!isInstalled && (
+              <button
+                type="button"
+                disabled={isPrompting}
+                onClick={() => {
+                  void promptInstall();
+                }}
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/95 hover:bg-amber-300 text-[#0F3D2E] font-extrabold transition whitespace-nowrap shadow-2xs cursor-pointer"
+                title={dict.common.pwa.bannerTitle}
+              >
+                <Download className="w-3 h-3 shrink-0" />
+                <span>{dict.common.pwa.installBtn}</span>
+              </button>
+            )}
+
             <LocaleLink
               href="/become-a-source"
               className="hidden md:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold transition whitespace-nowrap"
@@ -442,6 +460,20 @@ export default function Navbar() {
               >
                 {nav.sourceSignIn}
               </LocaleLink>
+              {!isInstalled && (
+                <button
+                  type="button"
+                  disabled={isPrompting}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    void promptInstall();
+                  }}
+                  className="col-span-2 px-3.5 py-2.5 rounded-xl bg-[#0F3D2E] hover:bg-[#045D41] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs transition cursor-pointer"
+                >
+                  <Download className="w-4 h-4 text-amber-300" />
+                  <span>{dict.common.pwa.installBtn}</span>
+                </button>
+              )}
               <a
                 href={`https://wa.me/${whatsappDigits}`}
                 target="_blank"

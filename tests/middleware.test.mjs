@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 
 const { onRequest } = await import(new URL("../functions/api/_middleware.ts", import.meta.url).href);
 const { loadConfig, requirePaymentMode, ConfigError } = await import(new URL("../functions/_lib/env.ts", import.meta.url).href);
@@ -318,6 +320,69 @@ await t("hardening: worker injects CSP/HSTS/XFO on static & dynamic pages and re
     assert.equal(missingSrcRes.status, 404);
   } finally {
     globalThis.fetch = origFetch;
+  }
+});
+
+await t("pwa: valid manifest, maskable icons, hardened sw.js, CSP worker/manifest directives, and edge pass-through", async () => {
+  const publicDir = path.resolve(process.cwd(), "public");
+  const manifestPath = path.join(publicDir, "manifest.webmanifest");
+  const swPath = path.join(publicDir, "sw.js");
+  const offlinePath = path.join(publicDir, "offline.html");
+  const headersPath = path.join(publicDir, "_headers");
+
+  assert.ok(fs.existsSync(manifestPath), "public/manifest.webmanifest must exist");
+  assert.ok(fs.existsSync(swPath), "public/sw.js must exist");
+  assert.ok(fs.existsSync(offlinePath), "public/offline.html must exist");
+
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.scope, "/");
+  assert.ok(String(manifest.start_url).startsWith("/"), "start_url must be within scope");
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 4);
+  const purposes = new Set(manifest.icons.map((i) => i.purpose));
+  assert.ok(purposes.has("any") && purposes.has("maskable"), "Manifest must include both any and maskable icons");
+  for (const icon of manifest.icons) {
+    const iconFile = path.join(publicDir, icon.src.replace(/^\/+/, ""));
+    assert.ok(fs.existsSync(iconFile), `Manifest icon missing: ${icon.src}`);
+  }
+  assert.ok(Array.isArray(manifest.shortcuts) && manifest.shortcuts.length >= 3);
+
+  const swSource = fs.readFileSync(swPath, "utf8");
+  for (const sensitive of ["/api", "/admin", "checkout", "login", "source", "track-order"]) {
+    assert.ok(swSource.includes(sensitive), `sw.js must explicitly bypass ${sensitive}`);
+  }
+  assert.ok(swSource.includes("/offline.html"), "sw.js must precache /offline.html");
+  assert.ok(swSource.includes("SKIP_WAITING"), "sw.js must support controlled update activation");
+
+  const headersText = fs.readFileSync(headersPath, "utf8");
+  assert.ok(headersText.includes("worker-src 'self'"), "_headers CSP must allow worker-src 'self'");
+  assert.ok(headersText.includes("manifest-src 'self'"), "_headers CSP must allow manifest-src 'self'");
+  assert.ok(headersText.includes("/sw.js") && headersText.includes("no-cache"), "_headers must disable HTTP caching for /sw.js");
+
+  const { DOCUMENT_CSP } = await import(new URL("../functions/_lib/securityHeaders.ts", import.meta.url).href);
+  assert.ok(DOCUMENT_CSP.includes("worker-src 'self'"), "DOCUMENT_CSP must allow worker-src 'self'");
+  assert.ok(DOCUMENT_CSP.includes("manifest-src 'self'"), "DOCUMENT_CSP must allow manifest-src 'self'");
+
+  // Edge routing: /?source=pwa preserves query param to /en?source=pwa or /bn?source=pwa
+  const pwaAssets = {
+    fetch: async (req) => new Response("asset:" + new URL(typeof req === "string" ? req : req.url).pathname, { status: 200 }),
+  };
+  const rEn = await worker.fetch(new Request("https://sadhyerbazar.com/?source=pwa"), { ...baseEnv(), ASSETS: pwaAssets });
+  assert.equal(rEn.status, 302);
+  assert.equal(rEn.headers.get("location"), "https://sadhyerbazar.com/en?source=pwa");
+
+  const rBn = await worker.fetch(
+    new Request("https://sadhyerbazar.com/?source=pwa", { headers: { Cookie: "sb_locale=bn" } }),
+    { ...baseEnv(), ASSETS: pwaAssets }
+  );
+  assert.equal(rBn.status, 302);
+  assert.equal(rBn.headers.get("location"), "https://sadhyerbazar.com/bn?source=pwa");
+
+  // PWA static files pass straight through to ASSETS (never 302 redirected)
+  for (const pwaPath of ["/sw.js", "/manifest.webmanifest", "/offline.html", "/icon-maskable-512.png"]) {
+    const r = await worker.fetch(new Request(`https://sadhyerbazar.com${pwaPath}`), { ...baseEnv(), ASSETS: pwaAssets });
+    assert.equal(r.status, 200, `${pwaPath} must pass through to ASSETS`);
+    assert.equal(await r.text(), `asset:${pwaPath}`);
   }
 });
 

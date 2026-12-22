@@ -18,8 +18,12 @@ import {
   Store,
   Flame,
   PackageSearch,
+  Download,
+  CheckCircle2,
+  Smartphone,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
+import { usePwa } from "@/context/PwaContext";
 import { stripLocalePrefix } from "@/i18n/config";
 import { useI18n } from "@/i18n/context";
 import LocaleLink from "@/i18n/LocaleLink";
@@ -28,6 +32,7 @@ export default function Footer() {
   const pathname = usePathname();
   const { dict, pick, formatPrice, formatPhone, toDigits } = useI18n();
   const { settings, cartCount, cartSubtotal, setIsCartOpen } = useStore();
+  const { isInstalled, isPrompting, promptInstall } = usePwa();
 
   if (pathname?.startsWith("/admin")) {
     return null;
@@ -155,6 +160,38 @@ export default function Footer() {
                   {f.villageHubAddress}
                 </span>
               </p>
+            </div>
+
+            {/* Install App Card */}
+            <div className="pt-2">
+              {isInstalled ? (
+                <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 border border-emerald-300/30 text-emerald-100 text-xs font-bold">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
+                  <span>{dict.common.pwa.installedBadge}</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isPrompting}
+                  onClick={() => {
+                    void promptInstall();
+                  }}
+                  className="w-full sm:w-auto inline-flex items-center gap-3 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-left transition cursor-pointer group"
+                >
+                  <span className="w-9 h-9 rounded-lg bg-amber-400 text-[#0F3D2E] flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                    <Smartphone className="w-4 h-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-extrabold text-white leading-tight">
+                      {dict.common.pwa.footerTitle}
+                    </span>
+                    <span className="block text-[11px] text-emerald-200 leading-tight mt-0.5">
+                      {dict.common.pwa.footerDesc}
+                    </span>
+                  </span>
+                  <Download className="w-4 h-4 text-amber-300 shrink-0" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -546,7 +583,7 @@ export default function Footer() {
       {cartCount === 0 &&
         currentRoute !== "/checkout" &&
         !currentRoute.startsWith("/product") && (
-          <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-2 py-1.5 shadow-lg flex items-center justify-around no-print">
+          <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-2 pt-1.5 pb-safe shadow-lg flex items-center justify-around no-print">
             <LocaleLink
               href="/"
               className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl transition ${
@@ -608,7 +645,7 @@ export default function Footer() {
 
       {/* Mobile Sticky Bottom Basket & Express 1-Click Checkout Ribbon */}
       {cartCount > 0 && currentRoute !== "/checkout" && (
-        <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-[#045D41] text-white border-t border-white/15 px-4 py-2.5 shadow-xl flex items-center justify-between gap-3 no-print">
+        <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-[#045D41] text-white border-t border-white/15 px-4 pt-2.5 pb-safe shadow-xl flex items-center justify-between gap-3 no-print">
           <button
             type="button"
             onClick={() => setIsCartOpen(true)}

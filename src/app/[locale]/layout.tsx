@@ -6,6 +6,7 @@ import { buildLocalizedMetadata, buildSiteSchemas } from "@/i18n/seo";
 import Navbar from "@/components/layout/Navbar";
 import SlideCart from "@/components/storefront/SlideCart";
 import Footer from "@/components/layout/Footer";
+import PwaInstallExperience from "@/components/pwa/PwaInstallExperience";
 
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
@@ -94,6 +95,7 @@ export default async function LocaleLayout({
       <SlideCart />
       <main className="flex-1">{children}</main>
       <Footer />
+      <PwaInstallExperience />
     </LocaleProvider>
   );
 }

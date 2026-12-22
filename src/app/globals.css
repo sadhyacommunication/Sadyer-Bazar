@@ -91,4 +91,15 @@ html[lang="bn"] body {
   scrollbar-width: none;
 }
 
+/* Safe-area padding for installed iOS/Android standalone PWA mode */
+.pb-safe {
+  padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+}
+
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: contain;
+  }
+}
+
 
