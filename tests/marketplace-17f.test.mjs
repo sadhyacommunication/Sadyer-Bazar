@@ -96,7 +96,10 @@ await db.exec(`
 `);
 
 const migDir = `${root}/migrations`;
-const migs = fs.readdirSync(migDir).filter((f) => f.endsWith(".sql")).sort();
+const migs = fs
+  .readdirSync(migDir)
+  .filter((f) => f.endsWith(".sql") && f <= "20261216120022_17f_production_readiness_hardening.sql")
+  .sort();
 for (const m of migs) await db.exec(read(`migrations/${m}`));
 await db.exec(`UPDATE public.site_settings SET qr_payment_enabled = true;`);
 

@@ -76,7 +76,10 @@ await db.exec(`
   UPDATE site_settings SET inside_dhaka_fee=70, outside_dhaka_fee=130, free_delivery_threshold=3000, preorder_advance_percent=25;
 `);
 
-const migFiles = fs.readdirSync(`${root}/migrations`).filter((f) => f.endsWith(".sql")).sort();
+const migFiles = fs
+  .readdirSync(`${root}/migrations`)
+  .filter((f) => f.endsWith(".sql") && f <= "20261208120017_17a_source_marketplace_core.sql")
+  .sort();
 for (const file of migFiles) {
   await db.exec(read(`migrations/${file}`));
 }
@@ -106,6 +109,7 @@ const checksRes = await db.exec(read("verify/post_migration_checks.sql"));
 const grid = checksRes.find((r) => r.fields?.some((f) => f.name === "verdict"));
 const fails = grid.rows.filter((r) => r.verdict !== "PASS");
 check("shipped post_migration_checks.sql: all PASS after 17a", fails.length === 0, `${grid.rows.length - fails.length}/${grid.rows.length}`);
+for (const f of fails) console.log("   FAIL:", f.test, "->", f.outcome);
 
 // Create test identities: 1 Owner Admin, 2 Sources (A & B), 1 Non-Owner Moderator stub
 const ownerId = (await db.query("INSERT INTO auth.users (email) VALUES ('owner@sadhyerbazar.com') RETURNING id")).rows[0].id;

@@ -162,6 +162,21 @@ check(
 const futureCheck = await db.query(`SELECT preorder_cutoff_at IS NOT NULL AS kept FROM public.products WHERE id = 'prod-doi-future'`);
 check("After 17g: genuinely active future preorder_cutoff_at is preserved", futureCheck.rows[0].kept === true);
 
+// Prove active cutoff enforcement remains intact after 17g when a batch later closes
+await db.exec(`UPDATE public.products SET preorder_cutoff_at = now() - interval '5 minutes' WHERE id = 'prod-doi-future';
+INSERT INTO public.product_variants (id, product_id, label, weight_grams, price, stock_qty, is_default)
+VALUES ('var-doi-future', 'prod-doi-future', '1 kg', 1000, 450, 40, true) ON CONFLICT (id) DO NOTHING;`);
+const closedBatchQuote = await asRole(
+  "service_role",
+  `SELECT public.quote_order_server($1::jsonb, 'inside_dhaka', NULL, 'cod', 'cod') AS q`,
+  [JSON.stringify([{ productId: "prod-doi-future", variantId: "var-doi-future", quantity: 1 }])]
+);
+check(
+  "After 17g: newly closed pre-order cutoff is still strictly enforced by quote_order_server",
+  !closedBatchQuote.ok && /closed/i.test(closedBatchQuote.err ?? ""),
+  closedBatchQuote.err
+);
+
 const psCheck = await db.query(`SELECT cutoff_time > now() AS fresh, closed_message_en FROM public.preorder_settings LIMIT 1`);
 check(
   "After 17g: expired preorder_settings.cutoff_time refreshed & closed_message_en populated",

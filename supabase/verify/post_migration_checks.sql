@@ -45,6 +45,7 @@ BEGIN
       ('anon  POSITIVE: read active products',         'anon',          'SELECT id FROM public.products WHERE is_active LIMIT 1',                                  'allow'),
       ('anon  contact form direct insert policy',      'anon',          'INSERT INTO public.contact_messages (id,name,phone,subject,message) VALUES (''t-attack-test'',''Test User'',''01712345678'',''hi'',''hello world'')',
         CASE WHEN EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'contact_messages' AND policyname = 'contact_public_insert')
+                  AND has_any_column_privilege('anon', 'public.contact_messages', 'INSERT')
              THEN 'allow' ELSE 'deny' END),
       ('authN non-admin SELECT orders',                'authenticated', 'SELECT * FROM public.orders',                                                             'zero'),
       ('authN non-admin UPDATE orders',                'authenticated', 'UPDATE public.orders SET payment_status = ''paid''',                                      'deny'),
