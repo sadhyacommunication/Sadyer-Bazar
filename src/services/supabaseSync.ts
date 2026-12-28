@@ -194,8 +194,13 @@ function mapSettingsFromRow(row: Record<string, unknown>): SiteSettings {
 }
 
 function stripInlineBanglaParens(str: string): string {
-  return str
-    .replace(/\s*\([^)]*[\u0980-\u09FF][^)]*\)/g, "")
+  let out = str;
+  for (let i = 0; i < 3; i++) {
+    const next = out.replace(/\([^()]*[\u0980-\u09FF][^()]*\)/g, "");
+    if (next === out) break;
+    out = next;
+  }
+  return out
     .replace(/\bdim\s+ভুনা/gi, "egg bhuna")
     .replace(/\s{2,}/g, " ")
     .trim();
@@ -880,29 +885,6 @@ export async function deleteCouponFromSupabase(
   if (!supabase) return false;
   const { error } = await supabase.from("coupons").delete().eq("id", couponId);
   return !error;
-}
-
-/**
- * Public contact form submission (INSERT-only on the 6 granted columns; no SELECT read-back).
- */
-export async function insertPublicContactMessageToSupabase(
-  msg: Pick<ContactMessage, "id" | "name" | "phone" | "email" | "subject" | "message">
-): Promise<boolean> {
-  const supabase = getSupabaseClient();
-  if (!supabase) return false;
-  try {
-    const { error } = await supabase.from("contact_messages").insert({
-      id: msg.id,
-      name: msg.name,
-      phone: msg.phone.replace(/[^0-9+]/g, ""),
-      email: msg.email || null,
-      subject: msg.subject,
-      message: msg.message,
-    });
-    return !error;
-  } catch {
-    return false;
-  }
 }
 
 /**

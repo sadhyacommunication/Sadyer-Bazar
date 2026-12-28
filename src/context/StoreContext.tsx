@@ -41,7 +41,6 @@ import {
   deleteProductFromSupabase,
   executeAdminActionViaEdgeApi,
   fetchLiveStoreFromSupabase,
-  insertPublicContactMessageToSupabase,
   PaymentAttemptRecord,
   seedFullDatabaseToSupabase,
   subscribeToRealtimeStore,
@@ -313,9 +312,6 @@ interface StoreContextValue {
   // Customer Helpdesk & Inquiries
   messages: ContactMessage[];
   unreadMessageCount: number;
-  addContactMessage: (
-    input: Omit<ContactMessage, "id" | "status" | "createdAt">
-  ) => Promise<ContactMessage>;
   updateMessageStatus: (
     id: string,
     status: ContactMessageStatus,
@@ -1721,26 +1717,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return messages.filter((m) => m.status === "unread").length;
   }, [messages]);
 
-  const addContactMessage = async (
-    input: Omit<ContactMessage, "id" | "status" | "createdAt">
-  ): Promise<ContactMessage> => {
-    const newMsg: ContactMessage = {
-      ...input,
-      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      status: "unread",
-      createdAt: new Date().toISOString(),
-    };
-    setMessages((prev) => [newMsg, ...prev]);
-    const isBn = typeof document !== "undefined" && document.documentElement.lang === "bn";
-    showToast(
-      isBn
-        ? "আপনার বার্তা সফলভাবে গৃহীত হয়েছে! শীঘ্রই আমাদের প্রতিনিধি যোগাযোগ করবেন।"
-        : "Your message has been received! Our support team will contact you shortly."
-    );
-    await insertPublicContactMessageToSupabase(newMsg);
-    return newMsg;
-  };
-
   const updateMessageStatus = async (
     id: string,
     status: ContactMessageStatus,
@@ -2334,7 +2310,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         updateSiteSettings,
         messages,
         unreadMessageCount,
-        addContactMessage,
         updateMessageStatus,
         deleteContactMessage,
         procurementSummary,

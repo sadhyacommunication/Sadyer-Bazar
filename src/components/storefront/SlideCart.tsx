@@ -51,7 +51,7 @@ export default function SlideCart() {
     Math.round((effectiveSubtotal / threshold) * 100)
   );
 
-  // Exclude coming_soon blocked and out-of-stock products from quick-add upsell
+  // Exclude coming_soon blocked, closed pre-orders, and out-of-stock products from quick-add upsell
   const upsellProduct = products.find((p) => {
     if (!p.isActive || cart.some((ci) => ci.productId === p.id)) return false;
     const isSourcePreorder =
@@ -61,6 +61,17 @@ export default function SlideCart() {
     const isComingSoonBlocked =
       !p.isPreorder && p.availabilityType === "coming_soon" && !isSourcePreorder;
     if (isComingSoonBlocked) return false;
+    if (
+      p.isPreorder &&
+      ((p.preorderCutoffAt &&
+        !Number.isNaN(Date.parse(p.preorderCutoffAt)) &&
+        Date.parse(p.preorderCutoffAt) < Date.now()) ||
+        (p.ownerType !== "source" &&
+          p.batchTargetQty > 0 &&
+          p.batchBookedQty >= p.batchTargetQty))
+    ) {
+      return false;
+    }
     const firstVar = p.variants[0];
     if (!firstVar) return false;
     return p.isPreorder || isSourcePreorder || firstVar.stockQty > 0;

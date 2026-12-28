@@ -120,3 +120,11 @@
 **Post-Rollback Verification:**
 - Verify live storefront loads `products`, `categories`, `site_settings`, `hero_slides`, `section_slides`, and `preorder_settings` with zero PostgREST errors.
 - Re-run `supabase/verify/post_migration_checks.sql` and `npm test` (`100%` pass).
+
+---
+
+## 5. Rollback of Migration `17g` (New Year Launch Hardening — Contact Spam Lock & Catalog Hygiene)
+
+**Notes:**
+- Do **NOT** re-enable direct `anon` `INSERT` on `public.contact_messages` unless rolling back `POST /api/contact/submit` as well; keeping public contact inserts behind Turnstile + edge rate-limiting prevents database spam.
+- If rolling back `POST /api/contact/submit`, restore `GRANT INSERT (id, name, phone, email, subject, message) ON public.contact_messages TO anon, authenticated;` and recreate `contact_public_insert` from Migration `17a`, then run `NOTIFY pgrst, 'reload schema';`.

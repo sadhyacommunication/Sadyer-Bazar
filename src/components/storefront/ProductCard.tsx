@@ -34,15 +34,27 @@ export default function ProductCard({ product }: { product: Product }) {
 
   const activeVariant =
     product.variants.find((v) => v.id === selectedVariantId) || defaultVariant;
+  const isPreorderExpired = Boolean(
+    product.isPreorder &&
+      product.preorderCutoffAt &&
+      !Number.isNaN(Date.parse(product.preorderCutoffAt)) &&
+      Date.parse(product.preorderCutoffAt) < Date.now()
+  );
+  const isBatchFull = Boolean(
+    product.isPreorder &&
+      product.ownerType !== "source" &&
+      product.batchTargetQty > 0 &&
+      product.batchBookedQty >= product.batchTargetQty
+  );
+  const isPreorderClosed = isPreorderExpired || isBatchFull;
   const isOutOfStock =
     !product.isPreorder &&
     !isSourcePreorder &&
     (!activeVariant || activeVariant.stockQty <= 0);
 
-  const remainingSlots = Math.max(
-    1,
-    product.batchTargetQty - product.batchBookedQty
-  );
+  const remainingSlots = isPreorderClosed
+    ? 0
+    : Math.max(1, product.batchTargetQty - product.batchBookedQty);
 
   const discountPercent =
     activeVariant?.compareAtPrice &&
@@ -63,7 +75,7 @@ export default function ProductCard({ product }: { product: Product }) {
     dict.common.units[product.unitType] || product.unitType;
 
   const handleOneClickOrder = () => {
-    if (!activeVariant || isOutOfStock || isComingSoonBlocked) return;
+    if (!activeVariant || isOutOfStock || isComingSoonBlocked || isPreorderClosed) return;
     addToCart(product, activeVariant, 1, undefined, false);
     router.push(href("/checkout"));
   };
@@ -188,12 +200,26 @@ export default function ProductCard({ product }: { product: Product }) {
 
           {/* Subtle Pre-Order Batch Line OR Coming Soon Date Line */}
           {product.isPreorder ? (
-            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#F6FBF8] border border-emerald-100 text-[10px] sm:text-[11px]">
+            <div
+              className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-[10px] sm:text-[11px] ${
+                isPreorderClosed
+                  ? "bg-amber-50/90 border-amber-200 text-amber-900"
+                  : "bg-[#F6FBF8] border-emerald-100"
+              }`}
+            >
               <span className="text-stone-600 font-medium truncate">
                 {displayDelivery}
               </span>
-              <span className="text-[#058E63] font-bold shrink-0">
-                {toDigits(remainingSlots)} {displayUnit} {pc.leftSuffix}
+              <span
+                className={`font-bold shrink-0 ${
+                  isPreorderClosed ? "text-amber-800" : "text-[#058E63]"
+                }`}
+              >
+                {isPreorderClosed
+                  ? isBn
+                    ? "বুকিং বন্ধ"
+                    : "Batch Closed"
+                  : `${toDigits(remainingSlots)} ${displayUnit} ${pc.leftSuffix}`}
               </span>
             </div>
           ) : isComingSoon && product.availableFromDate ? (
@@ -247,6 +273,10 @@ export default function ProductCard({ product }: { product: Product }) {
               >
                 {isBn ? "শীঘ্রই আসছে" : "Coming Soon"}
               </LocaleLink>
+            ) : isPreorderClosed ? (
+              <span className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-bold text-[10px] sm:text-xs flex items-center justify-center whitespace-nowrap">
+                {isBn ? "বুকিং শেষ" : "Batch Closed"}
+              </span>
             ) : isOutOfStock ? (
               <span className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-stone-100 border border-stone-200 text-stone-500 font-bold text-[10px] sm:text-xs flex items-center justify-center whitespace-nowrap">
                 {isBn ? "স্টক শেষ" : "Out of Stock"}

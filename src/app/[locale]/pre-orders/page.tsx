@@ -15,7 +15,7 @@ import { calculatePreorderCountdown } from "@/lib/preorder/content";
 
 export default function PreOrdersPage() {
   const { products, settings, preorderSettings, comingSoonOrderMode } = useStore();
-  const { dict, pick, formatPrice, formatPercent, pad2, toDigits } = useI18n();
+  const { dict, isBn, pick, formatPrice, formatPercent, pad2, toDigits } = useI18n();
   const p = dict.pages.preorders;
   const cu = dict.pages.home.countdownUnits;
 
@@ -44,10 +44,10 @@ export default function PreOrdersPage() {
   const advancePct =
     preorderSettings.advancePercent ?? settings.preorderAdvancePercent ?? 25;
 
-  const bannerAlert = pick(
-    preorderSettings.bannerAlertEn,
-    preorderSettings.bannerAlert
-  );
+  // Never fall back to Bangla CMS copy on English `/en/pre-orders` when the English CMS field is blank
+  const bannerAlert = isBn
+    ? preorderSettings.bannerAlert?.trim() || preorderSettings.bannerAlertEn?.trim() || ""
+    : preorderSettings.bannerAlertEn?.trim() || "";
   const badgeText =
     pick(preorderSettings.badgeText, preorderSettings.badgeTextBn) ||
     p.defaultBadge;
@@ -62,9 +62,9 @@ export default function PreOrdersPage() {
       preorderSettings.expectedDeliveryDate,
       preorderSettings.expectedDeliveryDateBn
     ) || p.scheduleFallback;
-  const closedMessage =
-    pick(preorderSettings.closedMessageEn, preorderSettings.closedMessage) ||
-    p.closedFallback;
+  const closedMessage = isBn
+    ? preorderSettings.closedMessage?.trim() || p.closedFallback
+    : preorderSettings.closedMessageEn?.trim() || p.closedFallback;
 
   const deliveryCopy = p.deliveryTemplate
     .replace("{insideFee}", formatPrice(settings.insideDhakaFee))

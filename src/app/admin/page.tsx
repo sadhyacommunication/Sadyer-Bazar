@@ -1078,10 +1078,17 @@ export default function AdminDashboardPage() {
           ? [prodImage, ...editingProduct.galleryImages.filter((u) => u !== prodImage)]
           : [prodImage],
       isPreorder: prodIsPreorder,
+      preorderCutoffAt: prodIsPreorder
+        ? editingProduct?.preorderCutoffAt &&
+          !Number.isNaN(Date.parse(editingProduct.preorderCutoffAt)) &&
+          Date.parse(editingProduct.preorderCutoffAt) > Date.now()
+          ? editingProduct.preorderCutoffAt
+          : undefined
+        : undefined,
       expectedDeliveryDate: prodDeliveryDate.trim(),
       expectedDeliveryDateBn: prodDeliveryDateBn.trim() || undefined,
       batchTargetQty: Number(prodTargetQty) || 50,
-      batchBookedQty: editingProduct ? editingProduct.batchBookedQty : 12,
+      batchBookedQty: editingProduct ? editingProduct.batchBookedQty : 0,
       unitType: editingProduct?.unitType || "kg",
       cuttingOptions: cuttingEnList,
       cuttingOptionsBn: cuttingBnList.length > 0 ? cuttingBnList : undefined,
@@ -1095,7 +1102,13 @@ export default function AdminDashboardPage() {
             ],
       nutritionHighlightsBn:
         highlightsBnList.length > 0 ? highlightsBnList : undefined,
-      seoTitle: prodSeoTitle.trim() || `${prodTitle.trim()} | Sadhyer Bazar`,
+      seoTitle: (
+        prodSeoTitle.trim() ||
+        `${prodTitle
+          .replace(/\([^()]*[\u0980-\u09FF][^()]*\)/g, "")
+          .replace(/\s{2,}/g, " ")
+          .trim() || prodTitle.trim()} | Sadhyer Bazar`
+      ).replace(/(\s*\|\s*Sadhyer Bazar\s*){2,}$/i, " | Sadhyer Bazar"),
       seoTitleBn:
         prodSeoTitleBn.trim() || `${prodTitleBn.trim()} | সাধ্যের বাজার`,
       seoDescription: prodSeoDesc.trim() || prodShortDesc.trim(),
@@ -1109,8 +1122,8 @@ export default function AdminDashboardPage() {
       ].filter(Boolean),
       isFeatured: editingProduct ? editingProduct.isFeatured : true,
       isActive: editingProduct ? editingProduct.isActive : true,
-      rating: editingProduct ? editingProduct.rating : 4.95,
-      reviewCount: editingProduct ? editingProduct.reviewCount : 18,
+      rating: editingProduct ? editingProduct.rating : 5.0,
+      reviewCount: editingProduct ? editingProduct.reviewCount : 0,
       variants: validVariants,
       createdAt: editingProduct
         ? editingProduct.createdAt

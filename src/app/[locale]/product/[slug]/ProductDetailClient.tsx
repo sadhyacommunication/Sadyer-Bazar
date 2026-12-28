@@ -183,15 +183,31 @@ export default function ProductDetailClient({
     !product.isPreorder &&
     product.availabilityType === "coming_soon" &&
     !isSourcePreorder;
+  const isPreorderExpired = Boolean(
+    product.isPreorder &&
+      product.preorderCutoffAt &&
+      !Number.isNaN(Date.parse(product.preorderCutoffAt)) &&
+      Date.parse(product.preorderCutoffAt) < Date.now()
+  );
+  const isBatchFull = Boolean(
+    product.isPreorder &&
+      product.ownerType !== "source" &&
+      product.batchTargetQty > 0 &&
+      product.batchBookedQty >= product.batchTargetQty
+  );
+  const isPreorderClosed = isPreorderExpired || isBatchFull;
   const isOutOfStock =
     !product.isPreorder &&
     !isSourcePreorder &&
     (!activeVariant || activeVariant.stockQty <= 0);
-  const maxOrderQty =
-    product.isPreorder || isSourcePreorder
-      ? 25
-      : Math.max(1, Math.min(25, activeVariant?.stockQty ?? 1));
-  const isOrderDisabled = isComingSoonBlocked || isOutOfStock;
+  const maxOrderQty = product.isPreorder
+    ? product.ownerType !== "source" && product.batchTargetQty > 0
+      ? Math.max(1, Math.min(25, product.batchTargetQty - product.batchBookedQty))
+      : 25
+    : isSourcePreorder
+    ? Math.max(1, Math.min(25, activeVariant?.stockQty ?? 25))
+    : Math.max(1, Math.min(25, activeVariant?.stockQty ?? 1));
+  const isOrderDisabled = isComingSoonBlocked || isOutOfStock || isPreorderClosed;
   const displayHighlights = pickList(
     product.nutritionHighlights,
     product.nutritionHighlightsBn
@@ -644,6 +660,10 @@ export default function ProductDetailClient({
                     ? isBn
                       ? "শীঘ্রই আসছে"
                       : "Coming Soon"
+                    : isPreorderClosed
+                    ? isBn
+                      ? "বুকিং বন্ধ"
+                      : "Batch Closed"
                     : isOutOfStock
                     ? isBn
                       ? "স্টক শেষ"
@@ -664,6 +684,10 @@ export default function ProductDetailClient({
                   ? isBn
                     ? `শীঘ্রই আসছে${product.availableFromDate ? ` (${product.availableFromDate})` : ""}`
                     : `Coming Soon${product.availableFromDate ? ` (${product.availableFromDate})` : ""}`
+                  : isPreorderClosed
+                  ? isBn
+                    ? "এই ব্যাচের প্রি-অর্ডার বুকিং শেষ — পরবর্তী ব্যাচ শীঘ্রই খুলবে"
+                    : "Pre-Order Batch Closed — Next Fresh Batch Opens Soon"
                   : isOutOfStock
                   ? isBn
                     ? "স্টক শেষ"
