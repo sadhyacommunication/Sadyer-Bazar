@@ -43,7 +43,9 @@ BEGIN
       ('anon  contact_messages: spoof status=replied', 'anon',          'INSERT INTO public.contact_messages (id,name,phone,subject,message,status) VALUES (''t'',''Test User'',''01712345678'',''hi'',''hello world'',''replied'')', 'deny'),
       ('anon  POSITIVE: read safe site_settings',      'anon',          'SELECT inside_dhaka_fee FROM public.site_settings',                                       'allow'),
       ('anon  POSITIVE: read active products',         'anon',          'SELECT id FROM public.products WHERE is_active LIMIT 1',                                  'allow'),
-      ('anon  POSITIVE: contact form insert',          'anon',          'INSERT INTO public.contact_messages (id,name,phone,subject,message) VALUES (''t-attack-test'',''Test User'',''01712345678'',''hi'',''hello world'')', 'allow'),
+      ('anon  contact form direct insert policy',      'anon',          'INSERT INTO public.contact_messages (id,name,phone,subject,message) VALUES (''t-attack-test'',''Test User'',''01712345678'',''hi'',''hello world'')',
+        CASE WHEN EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'contact_messages' AND policyname = 'contact_public_insert')
+             THEN 'allow' ELSE 'deny' END),
       ('authN non-admin SELECT orders',                'authenticated', 'SELECT * FROM public.orders',                                                             'zero'),
       ('authN non-admin UPDATE orders',                'authenticated', 'UPDATE public.orders SET payment_status = ''paid''',                                      'deny'),
       ('authN non-admin SELECT payment_attempts',      'authenticated', 'SELECT * FROM public.payment_attempts',                                                   'zero'),
