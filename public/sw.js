@@ -13,7 +13,7 @@
  *  - Network-First with cached-page / offline.html fallback for public storefront HTML.
  */
 
-const CACHE_VERSION = "v1";
+const CACHE_VERSION = "v2";
 const STATIC_CACHE = `sb-static-${CACHE_VERSION}`;
 const PAGES_CACHE = `sb-pages-${CACHE_VERSION}`;
 const IMAGES_CACHE = `sb-images-${CACHE_VERSION}`;
@@ -22,8 +22,9 @@ const ALLOWED_CACHES = new Set([STATIC_CACHE, PAGES_CACHE, IMAGES_CACHE]);
 const MAX_IMAGE_ENTRIES = 60;
 const MAX_PAGE_ENTRIES = 25;
 
+// Use "/offline" (Cloudflare Static Assets clean-URL canonical path; "/offline.html" 307-redirects to "/offline")
 const PRECACHE_URLS = [
-  "/offline.html",
+  "/offline",
   "/manifest.webmanifest",
   "/icon-192.png",
   "/icon-512.png",
@@ -73,15 +74,24 @@ function isCacheableResponse(response) {
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(STATIC_CACHE)
-      .then((cache) =>
-        Promise.allSettled(
-          PRECACHE_URLS.map((url) =>
-            cache.add(new Request(url, { cache: "reload" }))
-          )
-        )
+    caches.open(STATIC_CACHE).then((cache) =>
+      Promise.allSettled(
+        PRECACHE_URLS.map(async (url) => {
+          const resp = await fetch(new Request(url, { cache: "reload" }));
+          if (!resp || !resp.ok) return;
+          // Store a clean, non-redirected Response (`redirected === false`) so Chromium/WebKit
+          // never reject navigation fallbacks with ERR_FAILED!
+          const cleanResp = resp.redirected
+            ? new Response(await resp.arrayBuffer(), {
+                status: 200,
+                statusText: "OK",
+                headers: new Headers(resp.headers),
+              })
+            : resp;
+          await cache.put(url, cleanResp);
+        })
       )
+    )
   );
 });
 
@@ -145,8 +155,17 @@ self.addEventListener("fetch", (event) => {
           if (cachedPage) return cachedPage;
 
           const staticCache = await caches.open(STATIC_CACHE);
-          const offlinePage = await staticCache.match("/offline.html");
-          if (offlinePage) return offlinePage;
+          const offlinePage =
+            (await staticCache.match("/offline")) ||
+            (await staticCache.match("/offline.html"));
+          if (offlinePage) {
+            return offlinePage.redirected
+              ? new Response(await offlinePage.arrayBuffer(), {
+                  status: 200,
+                  headers: new Headers(offlinePage.headers),
+                })
+              : offlinePage;
+          }
 
           return new Response("Offline", {
             status: 503,

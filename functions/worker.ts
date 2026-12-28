@@ -137,6 +137,144 @@ function escapeHtml(input: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function stripParenthesizedBangla(input: string): string {
+  let out = input;
+  for (let i = 0; i < 3; i++) {
+    const next = out.replace(/\([^()]*[\u0980-\u09FF][^()]*\)/g, "");
+    if (next === out) break;
+    out = next;
+  }
+  return out.replace(/\s{2,}/g, " ").trim();
+}
+
+function formatBrandTitle(rawTitle: string, isBn: boolean): string {
+  const cleaned = (isBn ? rawTitle : stripParenthesizedBangla(rawTitle) || rawTitle)
+    .replace(/(\s*[|•—-]\s*(?:Sadhyer Bazar|সাধ্যের বাজার)\s*)+$/gi, "")
+    .trim();
+  const base = cleaned || (isBn ? "সাধ্যের বাজার" : "Sadhyer Bazar");
+  return isBn ? `${base} | সাধ্যের বাজার` : `${base} | Sadhyer Bazar`;
+}
+
+function resolveAbsoluteImageUrl(rawImg: string, siteOrigin: string): string | undefined {
+  const trimmed = rawImg.trim();
+  if (!trimmed) return undefined;
+  if (/^https:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith("/")) return `${siteOrigin}${trimmed}`;
+  return undefined;
+}
+
+const SITEMAP_STATIC_ROUTES: ReadonlyArray<{
+  routePath: string;
+  changefreq: string;
+  priority: string;
+}> = [
+  { routePath: "/", changefreq: "daily", priority: "1.0" },
+  { routePath: "/shop", changefreq: "daily", priority: "0.9" },
+  { routePath: "/pre-orders", changefreq: "hourly", priority: "0.95" },
+  { routePath: "/sources", changefreq: "daily", priority: "0.85" },
+  { routePath: "/become-a-source", changefreq: "weekly", priority: "0.85" },
+  { routePath: "/track-order", changefreq: "weekly", priority: "0.7" },
+  { routePath: "/contact", changefreq: "monthly", priority: "0.8" },
+  { routePath: "/about", changefreq: "monthly", priority: "0.85" },
+  { routePath: "/privacy-policy", changefreq: "monthly", priority: "0.6" },
+  { routePath: "/terms-and-conditions", changefreq: "monthly", priority: "0.6" },
+  { routePath: "/refund-policy", changefreq: "monthly", priority: "0.6" },
+];
+
+async function buildDynamicSitemapResponse(
+  env: WorkerEnv,
+  request: Request,
+  siteOrigin: string
+): Promise<Response | null> {
+  const supabaseUrl = (env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
+  const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+  if (!supabaseUrl || !serviceKey || /placeholder|your-/i.test(serviceKey)) {
+    return null;
+  }
+
+  try {
+    const headers = supabaseServiceHeaders(serviceKey, { Accept: "application/json" });
+    const [prodRes, srcRes] = await Promise.all([
+      fetch(
+        `${supabaseUrl}/rest/v1/products?is_active=eq.true&approval_status=eq.published&select=slug,updated_at,created_at&limit=1000`,
+        { method: "GET", headers, signal: AbortSignal.timeout(2_500) }
+      ),
+      fetch(
+        `${supabaseUrl}/rest/v1/public_source_profiles?select=slug&limit=500`,
+        { method: "GET", headers, signal: AbortSignal.timeout(2_500) }
+      ),
+    ]);
+
+    if (!prodRes.ok) return null;
+    const products = (await prodRes.json()) as Array<{
+      slug?: string;
+      updated_at?: string;
+      created_at?: string;
+    }>;
+    const sources = srcRes.ok
+      ? ((await srcRes.json()) as Array<{ slug?: string }>)
+      : [];
+
+    const nowIso = new Date().toISOString();
+    const urlEntries: string[] = [];
+
+    const pushBilingualRoute = (
+      routePath: string,
+      lastmodIso: string,
+      changefreq: string,
+      priority: string
+    ) => {
+      const suffix = routePath === "/" ? "" : routePath;
+      const enUrl = escapeHtml(`${siteOrigin}/en${suffix}`);
+      const bnUrl = escapeHtml(`${siteOrigin}/bn${suffix}`);
+      const safeLastmod = escapeHtml(lastmodIso);
+      for (const locUrl of [enUrl, bnUrl]) {
+        urlEntries.push(
+          `<url><loc>${locUrl}</loc><xhtml:link rel="alternate" hreflang="en" href="${enUrl}"/><xhtml:link rel="alternate" hreflang="bn" href="${bnUrl}"/><xhtml:link rel="alternate" hreflang="x-default" href="${enUrl}"/><lastmod>${safeLastmod}</lastmod><changefreq>${changefreq}</changefreq><priority>${priority}</priority></url>`
+        );
+      }
+    };
+
+    for (const r of SITEMAP_STATIC_ROUTES) {
+      pushBilingualRoute(r.routePath, nowIso, r.changefreq, r.priority);
+    }
+
+    const seenProducts = new Set<string>();
+    for (const p of Array.isArray(products) ? products : []) {
+      const slug = String(p?.slug ?? "").trim();
+      if (!slug || seenProducts.has(slug) || /[^a-zA-Z0-9._-]/.test(slug)) continue;
+      seenProducts.add(slug);
+      const rawDate = p.updated_at || p.created_at;
+      const lastmod =
+        rawDate && !Number.isNaN(Date.parse(rawDate))
+          ? new Date(rawDate).toISOString()
+          : nowIso;
+      pushBilingualRoute(`/product/${encodeURIComponent(slug)}`, lastmod, "daily", "0.85");
+    }
+
+    const seenSources = new Set<string>();
+    for (const s of Array.isArray(sources) ? sources : []) {
+      const slug = String(s?.slug ?? "").trim();
+      if (!slug || seenSources.has(slug) || /[^a-zA-Z0-9._-]/.test(slug)) continue;
+      seenSources.add(slug);
+      pushBilingualRoute(`/sources/${encodeURIComponent(slug)}`, nowIso, "weekly", "0.8");
+    }
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urlEntries.join("\n")}\n</urlset>`;
+    return applyDocumentSecurityHeaders(
+      new Response(request.method === "HEAD" ? null : xml, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/xml; charset=utf-8",
+          "Cache-Control": "public, max-age=3600, s-maxage=3600",
+        },
+      })
+    );
+  } catch {
+    return null;
+  }
+}
+
 interface DynamicSeoMeta {
   title: string;
   description: string;
@@ -234,28 +372,31 @@ async function serveNotFoundHtml(
   request: Request,
   url: URL
 ): Promise<Response> {
-  try {
-    const notFoundUrl = new URL("/404.html", url.origin);
-    const res = await assets.fetch(new Request(notFoundUrl.toString(), request));
-    if (res.status === 200 || res.status === 404) {
-      const headers = new Headers(res.headers);
-      if (!headers.get("Content-Type")) {
+  // Cloudflare Workers Static Assets canonicalizes `out/404.html` to `/404` (307 on `/404.html`),
+  // while unit-test mocks may serve `/404.html` directly — probe `/404` first, then `/404.html`.
+  for (const candidate of ["/404", "/404.html"]) {
+    try {
+      const notFoundUrl = new URL(candidate, url.origin);
+      const res = await assets.fetch(new Request(notFoundUrl.toString(), { method: "GET" }));
+      const ct = (res.headers.get("Content-Type") ?? "").toLowerCase();
+      if ((res.status === 200 || res.status === 404) && (!ct || ct.includes("text/html"))) {
+        const headers = new Headers(res.headers);
         headers.set("Content-Type", "text/html; charset=utf-8");
+        return applyDocumentSecurityHeaders(
+          new Response(request.method === "HEAD" ? null : res.body, {
+            status: 404,
+            headers,
+          })
+        );
       }
-      return applyDocumentSecurityHeaders(
-        new Response(request.method === "HEAD" ? null : res.body, {
-          status: 404,
-          headers,
-        })
-      );
+    } catch {
+      // Try next candidate
     }
-  } catch {
-    // Fallback to plain 404 below
   }
   return applyDocumentSecurityHeaders(
-    new Response("Not Found", {
+    new Response("<!doctype html><html><head><meta charset=\"utf-8\"/><title>Page Not Found | Sadhyer Bazar</title></head><body><h1>404 — Page Not Found</h1></body></html>", {
       status: 404,
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      headers: { "Content-Type": "text/html; charset=utf-8" },
     })
   );
 }
@@ -306,6 +447,48 @@ const worker = {
     }
 
     try {
+      const isProduction =
+        (env.APP_ENV ?? "production").trim().toLowerCase() === "production";
+      const canonicalSiteOrigin = (env.NEXT_PUBLIC_SITE_URL ?? "https://sadhyerbazar.com")
+        .trim()
+        .replace(/\/+$/, "");
+
+      // In production, never serve duplicate indexable pages on *.workers.dev / *.pages.dev
+      // or unencrypted http:// — 301-redirect straight to the canonical HTTPS domain!
+      const isWorkersOrPagesHost =
+        /\.(?:workers|pages)\.dev$/i.test(url.hostname);
+      if (isProduction && (isWorkersOrPagesHost || url.protocol === "http:")) {
+        const baseOrigin = isWorkersOrPagesHost
+          ? canonicalSiteOrigin
+          : `https://${url.host}`;
+        const locale = resolveLocaleFromRequest(request);
+        const normalizedTarget = isLegacyUnprefixedStorefrontPath(path)
+          ? path === "/"
+            ? `/${locale}`
+            : `/${locale}${path}`
+          : url.pathname;
+        return applyDocumentSecurityHeaders(
+          new Response(null, {
+            status: 301,
+            headers: {
+              Location: `${baseOrigin}${normalizedTarget}${url.search}`,
+              "Cache-Control": "no-store",
+              "X-Robots-Tag": "noindex, nofollow",
+            },
+          })
+        );
+      }
+
+      // Live dynamic bilingual sitemap (/sitemap.xml) including all published Admin & Source products
+      if ((request.method === "GET" || request.method === "HEAD") && path === "/sitemap.xml") {
+        const dynamicSitemap = await buildDynamicSitemapResponse(
+          env,
+          request,
+          isProduction ? canonicalSiteOrigin : url.origin
+        );
+        if (dynamicSitemap) return dynamicSitemap;
+      }
+
       // Edge i18n routing: redirect root `/` and legacy unprefixed storefront routes
       // to `/en/...` (default) or `/bn/...` (when `sb_locale=bn` cookie is present),
       // strictly preserving query parameters (e.g. `?code=SB-...&payment=success`).
@@ -316,6 +499,7 @@ const worker = {
         const locale = resolveLocaleFromRequest(request);
         const targetPath = path === "/" ? `/${locale}` : `/${locale}${path}`;
         const destination = new URL(`${targetPath}${url.search}`, url.origin);
+        if (isProduction) destination.protocol = "https:";
         return applyDocumentSecurityHeaders(
           new Response(null, {
             status: 302,
@@ -359,13 +543,14 @@ const worker = {
                     : `${name}${district ? `, ${district}` : ""} — Verified rural producer on Sadhyer Bazar.`)
               );
               const img = String(r.profile_photo_url || "");
+              const seoOrigin = isProduction ? canonicalSiteOrigin : url.origin;
               return withDynamicSeoHtml(res, request, {
                 title: isBn
                   ? `${name} | সাধ্যের বাজার ভেরিফায়েড সোর্স`
-                  : `${name} | Verified Source — Sadhyer Bazar`,
-                description: bio.slice(0, 160),
-                canonicalUrl: `${url.origin}/${loc}/sources/${encodeURIComponent(slug)}`,
-                imageUrl: /^https:\/\//i.test(img) ? img : undefined,
+                  : `${stripParenthesizedBangla(name) || name} | Verified Source — Sadhyer Bazar`,
+                description: (isBn ? bio : stripParenthesizedBangla(bio) || bio).slice(0, 160),
+                canonicalUrl: `${seoOrigin}/${loc}/sources/${encodeURIComponent(slug)}`,
+                imageUrl: resolveAbsoluteImageUrl(img, seoOrigin),
               });
             }
             return applyDocumentSecurityHeaders(res);
@@ -391,24 +576,26 @@ const worker = {
             if (lookup.status === "found") {
               const r = lookup.row;
               const isBn = loc === "bn";
-              const title = String(
+              const rawTitle = String(
                 (isBn ? r.seo_title_bn || r.title_bn : r.seo_title || r.title) ||
                   r.title ||
                   "Sadhyer Bazar"
               );
-              const desc = String(
+              const rawDesc = String(
                 (isBn
                   ? r.seo_description_bn || r.short_description_bn
                   : r.seo_description || r.short_description) ||
                   r.short_description ||
                   ""
               );
+              const cleanDesc = isBn ? rawDesc : stripParenthesizedBangla(rawDesc) || rawDesc;
               const img = String(r.primary_image || "");
+              const seoOrigin = isProduction ? canonicalSiteOrigin : url.origin;
               return withDynamicSeoHtml(fallbackRes, request, {
-                title: isBn ? `${title} | সাধ্যের বাজার` : `${title} | Sadhyer Bazar`,
-                description: desc.slice(0, 160),
-                canonicalUrl: `${url.origin}/${loc}/product/${encodeURIComponent(slug)}`,
-                imageUrl: /^https:\/\//i.test(img) ? img : undefined,
+                title: formatBrandTitle(rawTitle, isBn),
+                description: cleanDesc.slice(0, 160),
+                canonicalUrl: `${seoOrigin}/${loc}/product/${encodeURIComponent(slug)}`,
+                imageUrl: resolveAbsoluteImageUrl(img, seoOrigin),
               });
             }
             return applyDocumentSecurityHeaders(fallbackRes);

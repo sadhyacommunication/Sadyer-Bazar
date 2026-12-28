@@ -351,7 +351,8 @@ await t("pwa: valid manifest, maskable icons, hardened sw.js, CSP worker/manifes
   for (const sensitive of ["/api", "/admin", "checkout", "login", "source", "track-order"]) {
     assert.ok(swSource.includes(sensitive), `sw.js must explicitly bypass ${sensitive}`);
   }
-  assert.ok(swSource.includes("/offline.html"), "sw.js must precache /offline.html");
+  assert.ok(swSource.includes('"/offline"'), "sw.js must precache canonical /offline (avoiding 307 /offline.html redirect)");
+  assert.ok(swSource.includes("resp.redirected"), "sw.js must strip redirected flag before caching navigation fallbacks");
   assert.ok(swSource.includes("SKIP_WAITING"), "sw.js must support controlled update activation");
 
   const headersText = fs.readFileSync(headersPath, "utf8");
@@ -379,10 +380,112 @@ await t("pwa: valid manifest, maskable icons, hardened sw.js, CSP worker/manifes
   assert.equal(rBn.headers.get("location"), "https://sadhyerbazar.com/bn?source=pwa");
 
   // PWA static files pass straight through to ASSETS (never 302 redirected)
-  for (const pwaPath of ["/sw.js", "/manifest.webmanifest", "/offline.html", "/icon-maskable-512.png"]) {
+  for (const pwaPath of ["/sw.js", "/manifest.webmanifest", "/offline", "/icon-maskable-512.png"]) {
     const r = await worker.fetch(new Request(`https://sadhyerbazar.com${pwaPath}`), { ...baseEnv(), ASSETS: pwaAssets });
     assert.equal(r.status, 200, `${pwaPath} must pass through to ASSETS`);
     assert.equal(await r.text(), `asset:${pwaPath}`);
+  }
+});
+
+await t("new-year launch: http->https & *.workers.dev 301 redirect, /404 canonical HTML+CSP, EN title sanitize, and live /sitemap.xml", async () => {
+  const origFetch = globalThis.fetch;
+  try {
+    // 1. Plain http://sadhyerbazar.com/ -> 301 https://sadhyerbazar.com/en
+    const httpRes = await worker.fetch(new Request("http://sadhyerbazar.com/"), { ...baseEnv() });
+    assert.equal(httpRes.status, 301);
+    assert.equal(httpRes.headers.get("location"), "https://sadhyerbazar.com/en");
+
+    // 2. Duplicate *.workers.dev host -> 301 https://sadhyerbazar.com/en/shop?q=fish + X-Robots-Tag: noindex
+    const wdevRes = await worker.fetch(
+      new Request("https://sadyer-bazar.sadhyacommunication.workers.dev/en/shop?q=fish"),
+      { ...baseEnv() }
+    );
+    assert.equal(wdevRes.status, 301);
+    assert.equal(wdevRes.headers.get("location"), "https://sadhyerbazar.com/en/shop?q=fish");
+    assert.equal(wdevRes.headers.get("x-robots-tag"), "noindex, nofollow");
+
+    // 3. Cloudflare Assets canonical /404 (where /404.html returns 307 -> /404) serves branded 404 HTML + CSP!
+    const cfAssets = {
+      fetch: async (req) => {
+        const p = new URL(typeof req === "string" ? req : req.url).pathname;
+        if (p === "/404.html") {
+          return new Response(null, { status: 307, headers: { Location: "/404" } });
+        }
+        if (p === "/404") {
+          return new Response("<!doctype html><html><head><title>Styled 404</title></head><body>404</body></html>", {
+            status: 200,
+            headers: { "Content-Type": "text/html; charset=utf-8" },
+          });
+        }
+        if (p === "/en/product/view") {
+          return new Response(
+            `<!doctype html><html><head><title>Default</title><meta name="description" content="d"/><meta property="og:title" content="o"/><meta property="og:description" content="od"/><link rel="canonical" href="https://sadhyerbazar.com/en/product/view"/></head><body>ok</body></html>`,
+            { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } }
+          );
+        }
+        return new Response("Not Found", { status: 404 });
+      },
+    };
+
+    globalThis.fetch = async () => new Response(JSON.stringify([]), { status: 200 });
+    const nfRes = await worker.fetch(
+      new Request("https://sadhyerbazar.com/en/product/missing-item-2027"),
+      { ...baseEnv(), ASSETS: cfAssets }
+    );
+    assert.equal(nfRes.status, 404);
+    assert.ok((nfRes.headers.get("content-security-policy") ?? "").includes("frame-ancestors 'none'"));
+    assert.ok((await nfRes.text()).includes("Styled 404"));
+
+    // 4. Dynamic /en/product/<slug> strips nested Bangla & deduplicates '| Sadhyer Bazar'
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify([{
+          title: "Homemade Mustard Oil (Ghani Broken) ((খাঁটি) সরিষার তেল)",
+          seo_title: "Homemade Mustard Oil (Ghani Broken) ((খাঁটি) সরিষার তেল) | Sadhyer Bazar | Sadhyer Bazar",
+          short_description: "Pure wood-pressed mustard oil (সরিষার তেল)",
+          primary_image: "/images/products/gawa-ghee.jpg",
+        }]),
+        { status: 200 }
+      );
+    const prodRes = await worker.fetch(
+      new Request("https://sadhyerbazar.com/en/product/homemade-mustard-oil-762"),
+      { ...baseEnv(), ASSETS: cfAssets }
+    );
+    assert.equal(prodRes.status, 200);
+    const prodHtml = await prodRes.text();
+    assert.ok(
+      prodHtml.includes("<title>Homemade Mustard Oil (Ghani Broken) | Sadhyer Bazar</title>"),
+      `Unexpected dynamic title in: ${prodHtml}`
+    );
+    assert.ok(!/[\u0980-\u09FF]/.test(prodHtml), "Dynamic /en head must contain zero leaked Bangla script");
+    assert.ok(prodHtml.includes('content="https://sadhyerbazar.com/images/products/gawa-ghee.jpg"'));
+
+    // 5. Dynamic /sitemap.xml includes newly published Admin/Source products & verified source profiles
+    globalThis.fetch = async (input) => {
+      const u = String(input);
+      if (u.includes("/rest/v1/products?")) {
+        return new Response(
+          JSON.stringify([{ slug: "homemade-mustard-oil-762", updated_at: "2026-12-28T10:00:00Z" }]),
+          { status: 200 }
+        );
+      }
+      if (u.includes("/rest/v1/public_source_profiles?")) {
+        return new Response(JSON.stringify([{ slug: "bogura-dairy-farm" }]), { status: 200 });
+      }
+      return new Response("[]", { status: 200 });
+    };
+    const smRes = await worker.fetch(new Request("https://sadhyerbazar.com/sitemap.xml"), {
+      ...baseEnv(),
+      ASSETS: cfAssets,
+    });
+    assert.equal(smRes.status, 200);
+    assert.ok((smRes.headers.get("content-type") ?? "").includes("application/xml"));
+    const smXml = await smRes.text();
+    assert.ok(smXml.includes("https://sadhyerbazar.com/en/product/homemade-mustard-oil-762"));
+    assert.ok(smXml.includes("https://sadhyerbazar.com/bn/product/homemade-mustard-oil-762"));
+    assert.ok(smXml.includes("https://sadhyerbazar.com/en/sources/bogura-dairy-farm"));
+  } finally {
+    globalThis.fetch = origFetch;
   }
 });
 

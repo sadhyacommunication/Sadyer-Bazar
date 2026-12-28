@@ -16,6 +16,20 @@ export interface VerifiedAdmin {
   role: string;
   displayName?: string;
   isActive?: boolean;
+  aal?: string;
+}
+
+function extractJwtAal(jwt: string): string | null {
+  const parts = jwt.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64.padEnd(Math.ceil(b64.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(padded)) as { aal?: unknown };
+    return typeof payload.aal === "string" ? payload.aal : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function requireAdmin(request: Request, cfg: Config): Promise<VerifiedAdmin> {
@@ -47,9 +61,26 @@ export async function requireAdmin(request: Request, cfg: Config): Promise<Verif
     throw new HttpError(401, "unauthorized", "Your admin session has expired. Please sign in again.");
   }
 
-  const user = (await userRes.json()) as { id?: string; email?: string };
+  const user = (await userRes.json()) as {
+    id?: string;
+    email?: string;
+    factors?: Array<{ id?: string; factor_type?: string; status?: string }>;
+  };
   if (!user.id || !/^[0-9a-f-]{36}$/i.test(user.id)) {
     throw new HttpError(401, "unauthorized", "Invalid admin user identity");
+  }
+
+  // Enforce server-side TOTP 2FA (AAL2) whenever the admin account has any verified MFA factor enrolled!
+  const hasVerifiedMfa =
+    Array.isArray(user.factors) &&
+    user.factors.some((f) => (f?.status ?? "").toLowerCase() === "verified");
+  const tokenAal = extractJwtAal(accessToken);
+  if (hasVerifiedMfa && tokenAal !== "aal2") {
+    throw new HttpError(
+      403,
+      "mfa_required",
+      "Two-factor authentication verification (AAL2) is required"
+    );
   }
 
   // 2. Verify user is listed in public.admins allow-list table (and active after Migration 17d)

@@ -1724,6 +1724,81 @@ function makeServiceRoleJwt() {
         }),
       (err) => err instanceof HttpError && err.status === 422
     );
+
+    // 16i. Server-side Admin TOTP 2FA (AAL2) enforcement: aal1 JWT rejected when verified MFA factor exists!
+    const mkUserJwt = (aal) => {
+      const h = Buffer.from(JSON.stringify({ alg: "HS256" })).toString("base64url");
+      const p = Buffer.from(JSON.stringify({ sub: "33333333-3333-4333-8333-333333333333", aal })).toString("base64url");
+      return `${h}.${p}.sig`;
+    };
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        return new Response(
+          JSON.stringify({
+            id: "33333333-3333-4333-8333-333333333333",
+            email: "owner@sadhyerbazar.com",
+            factors: [{ id: "fac-1", factor_type: "totp", status: "verified" }],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/rest/v1/admins")) {
+        return new Response(
+          JSON.stringify([{ user_id: "33333333-3333-4333-8333-333333333333", email: "owner@sadhyerbazar.com", role: "owner", is_active: true }]),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/rest/v1/orders?")) {
+        return new Response(
+          JSON.stringify([{ id: "ord_qr_1", manual_pay_proof_url: "qr-proofs/ord_qr_1/abc123.jpg" }]),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/storage/v1/object/sign/order-qr-proofs-private/")) {
+        return new Response(
+          JSON.stringify({ signedURL: "/object/sign/order-qr-proofs-private/qr-proofs/ord_qr_1/abc123.jpg?token=dl2" }),
+          { status: 200 }
+        );
+      }
+      return new Response("{}", { status: 200 });
+    };
+
+    await assert.rejects(
+      () =>
+        adminPrivateMediaPost({
+          request: new Request("http://localhost:3000/api/admin/private-media-url", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${mkUserJwt("aal1")}`,
+            },
+            body: JSON.stringify({ purpose: "qr_proof_view", orderId: "ord_qr_1" }),
+          }),
+          env: devEnv,
+          params: {},
+          data: { requestId: "req-h13", ipHash: "ip" },
+          next: async () => new Response(),
+        }),
+      (err) => err instanceof HttpError && err.status === 403 && err.code === "mfa_required",
+      "Admin with verified TOTP factor must be rejected on aal1 password-only JWT"
+    );
+
+    const aal2Ok = await adminPrivateMediaPost({
+      request: new Request("http://localhost:3000/api/admin/private-media-url", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${mkUserJwt("aal2")}`,
+        },
+        body: JSON.stringify({ purpose: "qr_proof_view", orderId: "ord_qr_1" }),
+      }),
+      env: devEnv,
+      params: {},
+      data: { requestId: "req-h14", ipHash: "ip" },
+      next: async () => new Response(),
+    });
+    assert.equal(aal2Ok.status, 200);
   } finally {
     globalThis.fetch = origFetch;
   }
