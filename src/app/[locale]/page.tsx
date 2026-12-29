@@ -48,10 +48,17 @@ export default function HomePage() {
     href,
   } = useI18n();
   const h = dict.pages.home;
-  const { products, categories, settings, heroSettings, preorderSettings } =
-    useStore();
+  const {
+    products,
+    categories,
+    settings,
+    heroSettings,
+    preorderSettings,
+    comingSoonOrderMode,
+  } = useStore();
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [quickTrackCode, setQuickTrackCode] = useState("");
+  const [recentOrderCode, setRecentOrderCode] = useState<string | null>(null);
   const [todayDate, setTodayDate] = useState<Date>(() => new Date());
 
   const [countdown, setCountdown] = useState(() =>
@@ -60,6 +67,14 @@ export default function HomePage() {
 
   useEffect(() => {
     setTodayDate(new Date());
+    try {
+      const raw = sessionStorage.getItem("sb_recent_orders");
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, string>;
+        const latestCode = Object.keys(parsed).pop();
+        if (latestCode) setRecentOrderCode(latestCode);
+      }
+    } catch {}
   }, []);
 
   useEffect(() => {
@@ -75,13 +90,37 @@ export default function HomePage() {
     [products]
   );
 
-  // Top 4 discounted products for the "Today's offers" hero sidebar card
+  // Top 4 available discounted/featured products for the "Today's offers" hero sidebar card
   const todaysOffers = useMemo(() => {
     const scored = activeProducts
       .map((product) => {
         const defaultVar =
           product.variants.find((v) => v.isDefault) || product.variants[0];
         if (!defaultVar) return null;
+        const isSourcePreorder =
+          product.ownerType === "source" &&
+          !product.isPreorder &&
+          product.availabilityType === "coming_soon" &&
+          (Boolean(product.sourcePreorderEnabled) ||
+            comingSoonOrderMode === "preorder");
+        const isComingSoonBlocked =
+          !product.isPreorder &&
+          product.availabilityType === "coming_soon" &&
+          !isSourcePreorder;
+        const isPreorderClosed = Boolean(
+          product.isPreorder &&
+            ((product.preorderCutoffAt &&
+              !Number.isNaN(Date.parse(product.preorderCutoffAt)) &&
+              Date.parse(product.preorderCutoffAt) < Date.now()) ||
+              (product.ownerType !== "source" &&
+                product.batchTargetQty > 0 &&
+                product.batchBookedQty >= product.batchTargetQty))
+        );
+        const isOutOfStock =
+          !product.isPreorder && !isSourcePreorder && defaultVar.stockQty <= 0;
+        if (isComingSoonBlocked || isPreorderClosed || isOutOfStock) {
+          return null;
+        }
         const price = defaultVar.price;
         const compareAt =
           defaultVar.compareAtPrice && defaultVar.compareAtPrice > price
@@ -95,9 +134,13 @@ export default function HomePage() {
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
 
-    scored.sort((a, b) => b.discountPct - a.discountPct);
+    scored.sort(
+      (a, b) =>
+        b.discountPct - a.discountPct ||
+        Number(b.product.isFeatured) - Number(a.product.isFeatured)
+    );
     return scored.slice(0, 4);
-  }, [activeProducts]);
+  }, [activeProducts, comingSoonOrderMode]);
 
   const datePillLabel = formatBanglaCalendarPill(todayDate, locale);
   const preorderProducts = activeProducts.filter((p) => p.isPreorder);
@@ -257,15 +300,19 @@ export default function HomePage() {
                             </div>
                           </div>
 
-                          {discountPct > 0 && (
-                            <div className="text-right shrink-0 leading-tight pl-1">
-                              <span className="block text-xs font-extrabold text-[#D95D24]">
+                          {discountPct > 0 ? (
+                            <div className="text-right shrink-0 leading-tight pl-1 tabular-nums">
+                              <span className="block text-xs font-extrabold text-[#D97706]">
                                 {formatPercent(discountPct)}
                               </span>
-                              <span className="block text-[9px] font-bold uppercase text-[#D95D24]/80">
+                              <span className="block text-[9px] font-bold uppercase text-[#B45309]">
                                 {h.offers.offLabel}
                               </span>
                             </div>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-[#ECF8F3] text-[#046245] text-[10px] font-bold shrink-0">
+                              {isBn ? "সেরা বাছাই" : "Top Pick"}
+                            </span>
                           )}
                         </LocaleLink>
                       );
@@ -415,6 +462,27 @@ export default function HomePage() {
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
+
+          {preorderProducts.length > 4 && (
+            <div className="pt-5 mt-5 border-t border-stone-100 flex items-center justify-between gap-3 flex-wrap">
+              <span className="text-xs text-stone-500 font-medium">
+                {isBn
+                  ? `এই ব্যাচে মোট ${toDigits(preorderProducts.length)}টি প্রি-অর্ডার পণ্য বুকিং চলছে`
+                  : `${preorderProducts.length} fresh village pre-order items available in this batch`}
+              </span>
+              <LocaleLink
+                href="/pre-orders"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#ECF8F3] hover:bg-[#058E63] text-[#045D41] hover:text-white border border-emerald-200/80 text-xs font-extrabold transition"
+              >
+                <span>
+                  {isBn
+                    ? `সব প্রি-অর্ডার দেখুন (${toDigits(preorderProducts.length)})`
+                    : `View All Pre-Orders (${preorderProducts.length})`}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </LocaleLink>
+            </div>
+          )}
         </div>
       </section>
 
@@ -699,17 +767,41 @@ export default function HomePage() {
             </button>
           </form>
 
-          <div className="pt-3 border-t border-stone-100 flex items-center justify-between text-xs text-stone-500">
-            <span>{h.trackerDemoLabel}</span>
-            <button
-              type="button"
-              onClick={() =>
-                router.push(href("/track-order?code=SB-2610-8K4M2"))
-              }
-              className="font-mono font-bold text-[#058E63] hover:underline cursor-pointer"
-            >
-              SB-2610-8K4M2 →
-            </button>
+          <div className="pt-3 border-t border-stone-100 flex items-center justify-between gap-2 text-xs text-stone-500">
+            {recentOrderCode ? (
+              <>
+                <span>
+                  {isBn ? "আপনার সাম্প্রতিক অর্ডার:" : "Your recent order:"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    router.push(
+                      href(
+                        `/track-order?code=${encodeURIComponent(recentOrderCode)}`
+                      )
+                    )
+                  }
+                  className="font-mono font-bold text-[#058E63] hover:underline cursor-pointer"
+                >
+                  {recentOrderCode} →
+                </button>
+              </>
+            ) : (
+              <>
+                <span>
+                  {isBn ? "অর্ডার সহায়তা প্রয়োজন?" : "Need help finding your order?"}
+                </span>
+                <a
+                  href={`https://wa.me/${(settings.whatsappNumber || "8801713477780").replace(/\D/g, "")}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-[#058E63] hover:underline"
+                >
+                  {dict.common.nav.whatsapp} →
+                </a>
+              </>
+            )}
           </div>
         </div>
 

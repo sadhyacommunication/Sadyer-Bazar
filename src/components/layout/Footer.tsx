@@ -30,8 +30,15 @@ import LocaleLink from "@/i18n/LocaleLink";
 
 export default function Footer() {
   const pathname = usePathname();
-  const { dict, pick, formatPrice, formatPhone, toDigits } = useI18n();
-  const { settings, cartCount, cartSubtotal, setIsCartOpen } = useStore();
+  const { dict, isBn, pick, formatPrice, formatPhone, toDigits } = useI18n();
+  const {
+    settings,
+    cart,
+    products,
+    cartCount,
+    cartSubtotal,
+    setIsCartOpen,
+  } = useStore();
   const { isInstalled, isPrompting, promptInstall } = usePwa();
 
   if (pathname?.startsWith("/admin")) {
@@ -60,6 +67,13 @@ export default function Footer() {
 
   const waDisplayPhone = `0${settings.whatsappNumber.replace(/^88/, "")}`;
   const currentYear = toDigits(new Date().getFullYear());
+  const liveCartSubtotal = cart.reduce((sum, item) => {
+    const liveProd = products.find((p) => p.id === item.productId);
+    const liveVar = liveProd?.variants.find((v) => v.id === item.variantId);
+    return sum + (liveVar?.price ?? item.unitPrice) * item.quantity;
+  }, 0);
+  const effectiveBasketSubtotal =
+    liveCartSubtotal > 0 ? liveCartSubtotal : cartSubtotal;
 
   return (
     <>
@@ -297,14 +311,6 @@ export default function Footer() {
                   {dict.common.nav.sourceSignIn}
                 </LocaleLink>
               </li>
-              <li>
-                <LocaleLink
-                  href="/admin"
-                  className="hover:text-amber-300 transition text-emerald-200/70 hover:text-emerald-100"
-                >
-                  {f.customerCareLinks.adminPortal}
-                </LocaleLink>
-              </li>
             </ul>
           </div>
 
@@ -372,138 +378,56 @@ export default function Footer() {
             <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
               {/* Cash on Delivery (Primary Active) */}
               <div
-                className="h-9 px-3.5 bg-[#034933] text-white rounded-xl border border-emerald-300/60 flex items-center gap-2 select-none cursor-default"
+                className="h-10 px-3.5 bg-[#034933] text-white rounded-xl border border-emerald-300/60 flex items-center gap-2.5 select-none cursor-default"
                 title={f.codBadgeTitle}
               >
-                <div className="w-5 h-5 rounded-md bg-[#058E63] text-white flex items-center justify-center shrink-0">
+                <div className="w-6 h-6 rounded-lg bg-[#058E63] text-white flex items-center justify-center shrink-0">
                   <Banknote className="w-3.5 h-3.5" />
                 </div>
                 <div className="flex flex-col text-left">
-                  <span className="text-white font-bold text-[11px] leading-tight flex items-center gap-1">
+                  <span className="text-white font-bold text-[11px] leading-tight flex items-center gap-1.5">
                     {f.codBadgeTitle}
-                    <span className="text-[9px] font-bold px-1.5 py-0.2 bg-emerald-300 text-[#034933] rounded">
+                    <span className="text-[9px] font-extrabold px-1.5 py-0.2 bg-emerald-300 text-[#034933] rounded">
                       {f.codBadgeActive}
                     </span>
                   </span>
-                  <span className="text-emerald-200 font-medium text-[9px] leading-none">
+                  <span className="text-emerald-200 font-medium text-[9px] leading-none mt-0.5">
                     {f.codBadgeSubtitle}
                   </span>
                 </div>
               </div>
 
-              {/* bKash (On Hold) */}
-              <div className="h-9 px-3 bg-white/90 rounded-xl border border-white/20 flex items-center gap-1.5 select-none opacity-65 cursor-default">
-                <svg
-                  viewBox="0 0 45 40"
-                  className="h-5 w-auto shrink-0"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-label="bKash"
-                >
-                  <path d="M21.5 2L35 15.5L21.5 29L21.5 2Z" fill="#D12053" />
-                  <path d="M21.5 2L8 15.5L21.5 29L21.5 2Z" fill="#E2136E" />
-                  <path d="M21.5 29L35 15.5L28 37L21.5 29Z" fill="#9E0836" />
-                  <path d="M21.5 29L8 15.5L15 37L21.5 29Z" fill="#C4164B" />
-                  <path d="M35 15.5L43 12.5L38 19L35 15.5Z" fill="#E2136E" />
-                </svg>
-                <span className="text-[#D12053] font-black text-xs tracking-tight">
-                  bKash
-                </span>
-                <span className="text-[8px] font-extrabold bg-stone-200 text-stone-600 px-1 rounded">
-                  {f.onHoldBadge}
-                </span>
-              </div>
-
-              {/* Nagad (On Hold) */}
-              <div className="h-9 px-3 bg-white/90 rounded-xl border border-white/20 flex items-center gap-1.5 select-none opacity-65 cursor-default">
-                <svg
-                  viewBox="0 0 36 32"
-                  className="h-5 w-auto shrink-0"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-label="Nagad"
-                >
-                  <path
-                    d="M18 2C11 2 5.5 7.5 5.5 14C5.5 21.5 13 27.5 18 30C23 27.5 30.5 21.5 30.5 14C30.5 7.5 25 2 18 2Z"
-                    fill="url(#nagad-grad-footer)"
-                  />
-                  <path
-                    d="M18 8C14.5 8 11.8 10.7 11.8 14C11.8 18.5 18 23.5 18 23.5C18 23.5 24.2 18.5 24.2 14C24.2 10.7 21.5 8 18 8Z"
-                    fill="#FFFFFF"
-                  />
-                  <circle cx="18" cy="14" r="3.8" fill="#ED1C24" />
-                  <defs>
-                    <linearGradient
-                      id="nagad-grad-footer"
-                      x1="5"
-                      y1="2"
-                      x2="30"
-                      y2="30"
-                      gradientUnits="userSpaceOnUse"
-                    >
-                      <stop stopColor="#F7931E" />
-                      <stop offset="1" stopColor="#ED1C24" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-                <span className="text-[#ED1C24] font-black text-xs tracking-tight">
-                  nagad
-                </span>
-                <span className="text-[8px] font-extrabold bg-stone-200 text-stone-600 px-1 rounded">
-                  {f.onHoldBadge}
-                </span>
-              </div>
-
-              {/* Visa */}
-              <div className="h-9 px-3.5 bg-white/90 rounded-xl border border-white/20 flex items-center justify-center select-none opacity-65 cursor-default">
-                <svg
-                  viewBox="0 0 54 18"
-                  className="h-4 w-auto shrink-0"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-label="Visa"
-                >
-                  <path
-                    d="M21.2 1.2L14.2 16.8H9.9L6.1 3.7C5.8 2.7 5.6 2.3 4.8 1.9C3.4 1.2 1.6 0.6 0 0.3L0.2 0H7.7C8.7 0 9.7 0.7 9.9 1.8L11.8 11.2L16.1 1.2H21.2ZM39.8 10.8C39.8 6.7 34.2 6.4 34.2 4.6C34.2 4 34.8 3.3 36.1 3.1C36.8 3 38.6 2.9 40.4 3.8L41.2 0.7C40.1 0.3 38.7 0 37 0C32.4 0 29.2 2.4 29.2 5.9C29.2 11 36.2 11.3 36.2 13.4C36.2 14.1 35.5 14.8 34.1 14.8C32.4 14.8 30.6 14.3 29.3 13.6L28.5 16.9C30 17.6 32.3 18 34.6 18C39.4 18 42.6 15.6 42.6 12L39.8 10.8ZM51.8 16.8H56.5L52.4 1.2H48.1C47.2 1.2 46.4 1.7 46.1 2.6L39.4 16.8H43.9L44.8 14.3H51.2L51.8 16.8ZM46.1 11L48.8 3.6L50.4 11H46.1ZM28.2 1.2L24.6 16.8H20.4L24 1.2H28.2Z"
-                    fill="#1A1F71"
-                  />
-                  <path
-                    d="M7.7 0H0.2L0 0.3C3 1.1 5.9 2.2 7.7 4.5L9.9 1.8C9.7 0.7 8.7 0 7.7 0Z"
-                    fill="#F7B600"
-                  />
-                </svg>
-              </div>
-
-              {/* Mastercard */}
-              <div className="h-9 px-3 bg-white/90 rounded-xl border border-white/20 flex items-center gap-1.5 select-none opacity-65 cursor-default">
-                <svg
-                  viewBox="0 0 36 22"
-                  className="h-4.5 w-auto shrink-0"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-label="Mastercard"
-                >
-                  <circle cx="11" cy="11" r="9" fill="#EB001B" />
-                  <circle cx="25" cy="11" r="9" fill="#F79E1B" />
-                  <path
-                    d="M18 4.2C20.2 5.9 21.6 8.8 21.6 11C21.6 13.2 20.2 16.1 18 17.8C15.8 16.1 14.4 13.2 14.4 11C14.4 8.8 15.8 5.9 18 4.2Z"
-                    fill="#FF5F00"
-                  />
-                </svg>
-                <span className="text-stone-900 font-bold text-[11px] tracking-tight">
-                  mastercard
-                </span>
-              </div>
-
-              {/* Bangla QR Scan & Pay (Active) */}
-              <div className="h-9 px-3 bg-white rounded-xl border border-emerald-200 flex items-center gap-1.5 select-none cursor-default">
-                <div className="w-5 h-5 rounded-md bg-[#058E63] text-white flex items-center justify-center font-extrabold text-[9px] shrink-0">
+              {/* Official Bangla QR Scan & Pay (Supports bKash, Nagad, Upay & Bank Apps) */}
+              <div className="h-10 px-3.5 bg-white rounded-xl border border-emerald-200 shadow-2xs flex items-center gap-2.5 select-none cursor-default">
+                <div className="w-6 h-6 rounded-lg bg-[#0F3D2E] text-amber-300 flex items-center justify-center font-black text-[10px] shrink-0">
                   QR
                 </div>
                 <div className="flex flex-col text-left">
-                  <span className="text-[#045D41] font-black text-[11px] tracking-tight leading-tight">
-                    Bangla QR
+                  <span className="text-[#0F3D2E] font-black text-[11px] tracking-tight leading-tight flex items-center gap-1.5">
+                    <span>Bangla QR</span>
+                    <span className="text-[9px] font-extrabold px-1.5 py-0.2 bg-[#ECF8F3] text-[#058E63] border border-emerald-200 rounded uppercase">
+                      {f.codBadgeActive}
+                    </span>
                   </span>
-                  <span className="text-emerald-700 font-semibold text-[8px] leading-none uppercase">
-                    {f.codBadgeActive}
+                  <span className="text-stone-600 font-semibold text-[9px] leading-none mt-0.5">
+                    {isBn
+                      ? "বিকাশ · নগদ · উপায় · ব্যাংক অ্যাপ"
+                      : "bKash · Nagad · Upay · Bank Apps"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Zero-Client-Trust SSL & Verified Checkout */}
+              <div className="h-10 px-3.5 bg-white/10 rounded-xl border border-white/20 flex items-center gap-2 select-none cursor-default">
+                <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
+                <div className="flex flex-col text-left">
+                  <span className="text-white font-bold text-[11px] leading-tight">
+                    {f.sslVerified}
+                  </span>
+                  <span className="text-emerald-200 font-medium text-[9px] leading-none mt-0.5">
+                    {isBn
+                      ? "TLS এনক্রিপ্টেড ও যাচাইকৃত"
+                      : "TLS Encrypted & Audited"}
                   </span>
                 </div>
               </div>
@@ -643,39 +567,41 @@ export default function Footer() {
           </div>
         )}
 
-      {/* Mobile Sticky Bottom Basket & Express 1-Click Checkout Ribbon */}
-      {cartCount > 0 && currentRoute !== "/checkout" && (
-        <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-[#045D41] text-white border-t border-white/15 px-4 pt-2.5 pb-safe shadow-xl flex items-center justify-between gap-3 no-print">
-          <button
-            type="button"
-            onClick={() => setIsCartOpen(true)}
-            className="flex items-center gap-2.5 text-left cursor-pointer"
-          >
-            <div className="relative w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center font-extrabold">
-              <ShoppingBag className="w-4 h-4" />
-              <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#D97706] text-white text-[9px] font-extrabold flex items-center justify-center">
-                {toDigits(cartCount)}
-              </span>
-            </div>
-            <div>
-              <span className="text-[10px] text-emerald-200 block leading-none">
-                {f.mobileDock.yourBasket}
-              </span>
-              <strong className="text-sm font-extrabold text-white">
-                {formatPrice(cartSubtotal)}
-              </strong>
-            </div>
-          </button>
+      {/* Mobile Sticky Bottom Basket & Express 1-Click Checkout Ribbon (Suppressed on /checkout & /product/* where PDP bar handles actions) */}
+      {cartCount > 0 &&
+        currentRoute !== "/checkout" &&
+        !currentRoute.startsWith("/product") && (
+          <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-[#0F3D2E] text-white border-t border-white/15 px-4 pt-2.5 pb-safe shadow-xl flex items-center justify-between gap-3 no-print">
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              className="flex items-center gap-2.5 text-left cursor-pointer tabular-nums"
+            >
+              <div className="relative w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center font-extrabold">
+                <ShoppingBag className="w-4 h-4" />
+                <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#D97706] text-white text-[9px] font-extrabold flex items-center justify-center">
+                  {toDigits(cartCount)}
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] text-emerald-200 block leading-none">
+                  {f.mobileDock.yourBasket}
+                </span>
+                <strong className="text-sm font-extrabold text-white">
+                  {formatPrice(effectiveBasketSubtotal)}
+                </strong>
+              </div>
+            </button>
 
-          <LocaleLink
-            href="/checkout"
-            className="px-4 py-2 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
-          >
-            <span>{f.mobileDock.oneClickCheckout}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </LocaleLink>
-        </div>
-      )}
+            <LocaleLink
+              href="/checkout"
+              className="px-4 py-2 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+            >
+              <span>{f.mobileDock.oneClickCheckout}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </LocaleLink>
+          </div>
+        )}
     </>
   );
 }

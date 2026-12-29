@@ -816,7 +816,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <div className="max-w-[1820px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 pb-24 lg:pb-12">
       {/* Page Title */}
       <div className="mb-8">
         <LocaleLink
@@ -1474,11 +1474,64 @@ export default function CheckoutPage() {
         </div>
 
         {/* Right 5 Columns: Order Summary, Promo Code Engine & 1-Click Submit */}
-        <div className="lg:col-span-5 bg-white rounded-3xl border border-stone-200/90 p-6 sm:p-7 shadow-sm space-y-6 sticky top-24">
-          <h2 className="text-lg font-extrabold text-stone-900 border-b border-stone-100 pb-3">
+        <div className="lg:col-span-5 bg-white rounded-3xl border border-stone-200/90 p-6 sm:p-7 shadow-sm space-y-5 sticky top-24">
+          <h2 className="text-lg font-extrabold text-[#0F3D2E] border-b border-stone-100 pb-3">
             {t.summary.headingPrefix} ({toLocaleDigits(cart.length, locale)}{" "}
             {t.summary.itemsWord})
           </h2>
+
+          {/* Free Home Delivery Progress / Unlocked Nudge */}
+          {settings.enableFreeDelivery && settings.freeDeliveryThreshold > 0 && (
+            <div className="p-3.5 rounded-2xl bg-[#EFF8F4] border border-emerald-200/80 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 font-semibold text-[#0F3D2E]">
+                  <Truck className="w-4 h-4 text-[#058E63] shrink-0" />
+                  {isFreeDelivery ? (
+                    <span className="font-extrabold text-[#046245]">
+                      {dict.storefront.cart.freeDeliveryUnlocked}
+                    </span>
+                  ) : (
+                    <span>
+                      {dict.storefront.cart.addMorePrefix}{" "}
+                      <strong className="text-[#058E63] tabular-nums">
+                        {formatPrice(
+                          Math.max(
+                            0,
+                            settings.freeDeliveryThreshold - effectiveSubtotal
+                          ),
+                          locale
+                        )}
+                      </strong>{" "}
+                      {dict.storefront.cart.addMoreSuffix}{" "}
+                      <strong>{dict.storefront.cart.freeHomeDelivery}</strong>
+                    </span>
+                  )}
+                </span>
+                {!isFreeDelivery && (
+                  <LocaleLink
+                    href="/shop"
+                    className="text-[11px] font-extrabold text-[#058E63] hover:underline whitespace-nowrap shrink-0"
+                  >
+                    + {dict.common.nav.shopShort}
+                  </LocaleLink>
+                )}
+              </div>
+              <div className="w-full h-1.5 bg-emerald-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#058E63] transition-all duration-300"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.round(
+                        (effectiveSubtotal / settings.freeDeliveryThreshold) *
+                          100
+                      )
+                    )}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
 
           {/* Items */}
           <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
@@ -1591,7 +1644,7 @@ export default function CheckoutPage() {
           </div>
 
           {/* Pricing Breakdown */}
-          <div className="space-y-2.5 pt-3 border-t border-stone-200 text-xs sm:text-sm">
+          <div className="space-y-2.5 pt-3 border-t border-stone-200 text-xs sm:text-sm tabular-nums">
             <div className="flex justify-between text-stone-600">
               <span>{t.summary.productsSubtotal}</span>
               <span className="font-bold text-stone-900">

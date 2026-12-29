@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   ShoppingBag,
+  ShoppingCart,
+  Sparkles,
   Star,
   MapPin,
   ShieldCheck,
@@ -60,6 +62,8 @@ export default function ProductDetailClient({
     supabaseStatus,
     sourceProfilesById,
     comingSoonOrderMode,
+    cartCount,
+    setIsCartOpen,
     addToCart,
     addProductReview,
   } = useStore();
@@ -362,11 +366,24 @@ export default function ProductDetailClient({
                 <MapPin className="w-3.5 h-3.5 text-[#058E63]" />
                 {pd.sourceLabel} {displayOrigin}
               </span>
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-stone-600">
-                <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                <strong className="text-stone-900">{toDigits(product.rating)}</strong>{" "}
-                ({toDigits(product.reviewCount)} {pd.verifiedReviewsSuffix})
-              </span>
+              {(product.reviewCount || 0) > 0 ? (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-stone-600 tabular-nums">
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                  <strong className="text-stone-900">
+                    {toDigits(Number(product.rating).toFixed(1))}
+                  </strong>{" "}
+                  ({toDigits(product.reviewCount)} {pd.verifiedReviewsSuffix})
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-amber-900 text-xs font-bold">
+                  <Sparkles className="w-3.5 h-3.5 text-[#D97706]" />
+                  <span>
+                    {isBn
+                      ? "নতুন সংযোজন · ১০০% বিশুদ্ধতা যাচাইকৃত"
+                      : "Fresh Arrival · 100% Purity Checked"}
+                  </span>
+                </span>
+              )}
             </div>
 
             <p className="text-xs font-bold text-[#058E63] pt-1">
@@ -517,8 +534,8 @@ export default function ProductDetailClient({
           )}
 
           {/* Price Display */}
-          <div className="flex items-baseline gap-3 py-3 border-y border-stone-100">
-            <span className="text-3xl sm:text-4xl font-extrabold text-[#058E63]">
+          <div className="flex items-baseline gap-3 py-3 border-y border-stone-100 tabular-nums">
+            <span className="text-3xl sm:text-4xl font-extrabold text-[#0F3D2E]">
               {formatPrice((activeVariant?.price || 0) * quantity)}
             </span>
             {activeVariant?.compareAtPrice &&
@@ -941,53 +958,87 @@ export default function ProductDetailClient({
         </div>
       </div>
 
-      {/* Mobile Sticky Bottom Quick-Buy Bar */}
-      <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-2.5 no-print">
+      {/* Mobile Sticky Bottom Quick-Buy Bar (Safe-Area Aware + Unavailable Protected + Basket Trigger) */}
+      <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-white/97 backdrop-blur-md border-t border-stone-200/90 px-3.5 pt-2.5 pb-safe shadow-xl flex items-center justify-between gap-2.5 no-print">
         <div className="min-w-0 flex items-center gap-2">
           <img
             src={product.primaryImage}
             alt={displayTitle}
             className="w-10 h-10 rounded-xl object-contain bg-[#F4F8F6] p-1 border border-stone-200/80 shrink-0"
           />
-          <div className="min-w-0">
+          <div className="min-w-0 tabular-nums">
             <span className="text-[10px] font-semibold text-stone-500 block truncate">
               {activeVariantLabel}
             </span>
-            <span className="text-base font-extrabold text-[#058E63] block leading-tight">
+            <span className="text-base font-extrabold text-[#0F3D2E] block leading-tight">
               {formatPrice((activeVariant?.price || 0) * quantity)}
             </span>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() =>
-              activeVariant &&
-              addToCart(
-                product,
-                activeVariant,
-                quantity,
-                selectedCutting || undefined,
-                true
-              )
-            }
-            className="p-2.5 rounded-xl bg-white text-[#058E63] border border-[#058E63] active:scale-95 transition cursor-pointer"
-            title={pd.addToBasket}
-            aria-label={pd.addToBasket}
-          >
-            <ShoppingBag className="w-4 h-4" />
-          </button>
+          {cartCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              className="relative p-2.5 rounded-xl bg-[#ECF8F3] text-[#045D41] border border-emerald-200 active:scale-95 transition cursor-pointer"
+              aria-label={dict.common.nav.basket}
+            >
+              <ShoppingCart className="w-4 h-4" />
+              <span className="absolute -top-1.5 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#D97706] text-white text-[9px] font-extrabold flex items-center justify-center tabular-nums">
+                {toDigits(cartCount)}
+              </span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={handleDirectOrder}
-            className="py-2.5 px-4 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white font-bold text-xs flex items-center gap-1 active:scale-95 transition cursor-pointer"
-          >
-            <span>
-              {product.isPreorder ? pd.mobilePreOrderBtn : pd.mobileOrderBtn}
+          {isOrderDisabled ? (
+            <span className="py-2.5 px-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-bold text-xs whitespace-nowrap">
+              {isComingSoonBlocked
+                ? isBn
+                  ? "শীঘ্রই আসছে"
+                  : "Coming Soon"
+                : isPreorderClosed
+                ? isBn
+                  ? "বুকিং বন্ধ"
+                  : "Batch Closed"
+                : isBn
+                ? "স্টক শেষ"
+                : "Out of Stock"}
             </span>
-          </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  activeVariant &&
+                  addToCart(
+                    product,
+                    activeVariant,
+                    Math.min(quantity, maxOrderQty),
+                    selectedCutting || undefined,
+                    true
+                  )
+                }
+                className="p-2.5 rounded-xl bg-white text-[#058E63] border border-[#058E63] active:scale-95 transition cursor-pointer"
+                title={pd.addToBasket}
+                aria-label={pd.addToBasket}
+              >
+                <ShoppingBag className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDirectOrder}
+                className="py-2.5 px-4 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white font-bold text-xs flex items-center gap-1 active:scale-95 transition cursor-pointer whitespace-nowrap"
+              >
+                <span>
+                  {product.isPreorder || isSourcePreorder
+                    ? pd.mobilePreOrderBtn
+                    : pd.mobileOrderBtn}
+                </span>
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

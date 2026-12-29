@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   X,
@@ -32,6 +32,15 @@ export default function SlideCart() {
     comingSoonOrderMode,
     addToCart,
   } = useStore();
+
+  useEffect(() => {
+    if (!isCartOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsCartOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isCartOpen, setIsCartOpen]);
 
   if (!isCartOpen) return null;
 
@@ -72,10 +81,15 @@ export default function SlideCart() {
     ) {
       return false;
     }
-    const firstVar = p.variants[0];
+    const firstVar =
+      p.variants.find((v) => v.isDefault) || p.variants[0];
     if (!firstVar) return false;
     return p.isPreorder || isSourcePreorder || firstVar.stockQty > 0;
   });
+  const upsellVariant = upsellProduct
+    ? upsellProduct.variants.find((v) => v.isDefault) ||
+      upsellProduct.variants[0]
+    : undefined;
 
   const handleProceedToCheckout = () => {
     setIsCartOpen(false);
@@ -282,7 +296,7 @@ export default function SlideCart() {
                             </button>
                           </div>
 
-                          <span className="text-sm font-extrabold text-[#058E63]">
+                          <span className="text-sm font-extrabold text-[#0F3D2E] tabular-nums">
                             {formatPrice(liveUnitPrice * item.quantity)}
                           </span>
                         </div>
@@ -292,7 +306,7 @@ export default function SlideCart() {
                 })}
 
                 {/* Smart Upsell Card */}
-                {upsellProduct && upsellProduct.variants[0] && (
+                {upsellProduct && upsellVariant && (
                   <div className="mt-4 p-3.5 rounded-2xl bg-[#EFF8F4] border border-emerald-200/80">
                     <div className="text-[11px] font-bold text-[#046245] mb-2">
                       {c.upsellHeading}
@@ -307,20 +321,17 @@ export default function SlideCart() {
                         <p className="text-xs font-bold text-stone-900 line-clamp-1">
                           {pick(upsellProduct.title, upsellProduct.titleBn)}
                         </p>
-                        <p className="text-xs font-bold text-[#058E63] mt-0.5">
-                          {formatPrice(upsellProduct.variants[0].price)} (
-                          {pick(
-                            upsellProduct.variants[0].label,
-                            upsellProduct.variants[0].labelBn
-                          )}
-                          )
+                        <p className="text-xs font-bold text-[#058E63] mt-0.5 tabular-nums">
+                          {formatPrice(upsellVariant.price)} (
+                          {pick(upsellVariant.label, upsellVariant.labelBn)})
                         </p>
                       </div>
                       <button
+                        type="button"
                         onClick={() =>
                           addToCart(
                             upsellProduct,
-                            upsellProduct.variants[0],
+                            upsellVariant,
                             1,
                             undefined,
                             true

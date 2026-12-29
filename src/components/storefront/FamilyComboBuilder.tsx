@@ -8,11 +8,40 @@ import { useI18n } from "@/i18n/context";
 
 export default function FamilyComboBuilder() {
   const router = useRouter();
-  const { products, addToCart, showToast } = useStore();
-  const { dict, pick, formatPrice, formatPercent, toDigits, href } = useI18n();
+  const { products, comingSoonOrderMode, addToCart, showToast } = useStore();
+  const { dict, isBn, pick, formatPrice, formatPercent, toDigits, href } =
+    useI18n();
   const cb = dict.storefront.combo;
 
-  const activeProducts = products.filter((p) => p.isActive);
+  const getDefaultVariant = (p: (typeof products)[number]) =>
+    p.variants.find((v) => v.isDefault) || p.variants[0];
+
+  // Offer strictly orderable items so a Family Box never injects sold-out or closed items
+  const activeProducts = products.filter((p) => {
+    if (!p.isActive) return false;
+    const defVar = getDefaultVariant(p);
+    if (!defVar) return false;
+    const isSourcePreorder =
+      p.ownerType === "source" &&
+      !p.isPreorder &&
+      p.availabilityType === "coming_soon" &&
+      (Boolean(p.sourcePreorderEnabled) || comingSoonOrderMode === "preorder");
+    const isComingSoonBlocked =
+      !p.isPreorder && p.availabilityType === "coming_soon" && !isSourcePreorder;
+    if (isComingSoonBlocked) return false;
+    if (
+      p.isPreorder &&
+      ((p.preorderCutoffAt &&
+        !Number.isNaN(Date.parse(p.preorderCutoffAt)) &&
+        Date.parse(p.preorderCutoffAt) < Date.now()) ||
+        (p.ownerType !== "source" &&
+          p.batchTargetQty > 0 &&
+          p.batchBookedQty >= p.batchTargetQty))
+    ) {
+      return false;
+    }
+    return p.isPreorder || isSourcePreorder || defVar.stockQty > 0;
+  });
   const [selectedIds, setSelectedIds] = useState<string[]>([
     "prod-jamuna-small-fish",
     "prod-gawa-ghee",
@@ -30,7 +59,7 @@ export default function FamilyComboBuilder() {
   );
 
   const rawBundleTotal = selectedProducts.reduce(
-    (sum, p) => sum + (p.variants[0]?.price || 0),
+    (sum, p) => sum + (getDefaultVariant(p)?.price || 0),
     0
   );
 
@@ -42,7 +71,7 @@ export default function FamilyComboBuilder() {
   const handleAddCustomBundle = (directCheckout: boolean) => {
     if (selectedProducts.length === 0) return;
     selectedProducts.forEach((prod, idx) => {
-      const variant = prod.variants[0];
+      const variant = getDefaultVariant(prod);
       if (variant) {
         addToCart(
           prod,
@@ -66,11 +95,13 @@ export default function FamilyComboBuilder() {
 
   const handleQuickCuratedCombo = (productIds: string[], comboName: string) => {
     const comboProds = activeProducts.filter((p) => productIds.includes(p.id));
+    if (comboProds.length === 0) return;
     comboProds.forEach((prod, idx) => {
-      if (prod.variants[0]) {
+      const defVar = getDefaultVariant(prod);
+      if (defVar) {
         addToCart(
           prod,
-          prod.variants[0],
+          defVar,
           1,
           prod.cuttingOptions[0],
           idx === comboProds.length - 1
@@ -182,7 +213,7 @@ export default function FamilyComboBuilder() {
           <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
             {activeProducts.slice(0, 8).map((prod) => {
               const isSelected = selectedIds.includes(prod.id);
-              const firstVar = prod.variants[0];
+              const firstVar = getDefaultVariant(prod);
               const pTitle = pick(prod.title, prod.titleBn);
               const pCat = pick(prod.categoryName, prod.categoryNameBn);
               const vLabel = firstVar ? pick(firstVar.label, firstVar.labelBn) : "";
@@ -261,26 +292,37 @@ export default function FamilyComboBuilder() {
             <div className="space-y-1.5 max-h-44 overflow-y-auto text-xs">
               {selectedProducts.map((item) => {
                 const iTitle = pick(item.title, item.titleBn);
-                const iVar = item.variants[0]
-                  ? pick(item.variants[0].label, item.variants[0].labelBn)
+                const defVar = getDefaultVariant(item);
+                const iVar = defVar
+                  ? pick(defVar.label, defVar.labelBn)
                   : "";
                 return (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between py-1.5 border-b border-stone-100 last:border-b-0"
+                    className="flex items-center justify-between py-1.5 border-b border-stone-100 last:border-b-0 tabular-nums"
                   >
                     <span className="font-medium text-stone-700 truncate pr-2">
                       {iTitle} ({iVar})
                     </span>
                     <span className="font-bold text-stone-900 shrink-0">
-                      {formatPrice(item.variants[0]?.price || 0)}
+                      {formatPrice(defVar?.price || 0)}
                     </span>
                   </div>
                 );
               })}
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#F8FBF9] border border-emerald-100 space-y-1.5 text-xs">
+            {selectedProducts.length < 3 && (
+              <p className="text-[11px] font-semibold text-[#B45309] bg-amber-50/90 border border-amber-200/80 rounded-xl px-3 py-2">
+                {isBn
+                  ? `৫%–৮% বান্ডেল ছাড় পেতে আরও ${toDigits(3 - selectedProducts.length)}টি পণ্য বেছে নিন`
+                  : `Select ${3 - selectedProducts.length} more item${
+                      3 - selectedProducts.length === 1 ? "" : "s"
+                    } to unlock 5%–8% bundle savings`}
+              </p>
+            )}
+
+            <div className="p-3.5 rounded-xl bg-[#F8FBF9] border border-emerald-100 space-y-1.5 text-xs tabular-nums">
               <div className="flex justify-between text-stone-500">
                 <span>{cb.regularPrice}</span>
                 <span>{formatPrice(rawBundleTotal)}</span>
@@ -300,16 +342,18 @@ export default function FamilyComboBuilder() {
             <div className="space-y-2">
               <button
                 type="button"
+                disabled={selectedProducts.length === 0}
                 onClick={() => handleAddCustomBundle(true)}
-                className="w-full py-3 px-4 rounded-xl bg-[#058E63] hover:bg-[#047852] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full py-3 px-4 rounded-xl bg-[#058E63] hover:bg-[#047852] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <span>{cb.orderNowCta}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
                 type="button"
+                disabled={selectedProducts.length === 0}
                 onClick={() => handleAddCustomBundle(false)}
-                className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-[#ECF8F3] border border-[#058E63] text-[#058E63] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-[#ECF8F3] disabled:opacity-50 disabled:cursor-not-allowed border border-[#058E63] text-[#058E63] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4" />
                 <span>{cb.addToBasketCta}</span>
